@@ -285,6 +285,27 @@ heights.
 Only ground-level maps (Z = 0) take part. Children much smaller than one parent cell are left
 out.
 
+### The whole world
+
+The server keeps a **height raster** of each world: its ground sampled on a regular grid in
+[world coordinates](world-coordinates.md), so other tools can read the height anywhere without
+opening every map. The [Godot and Python libraries](world-coordinates.md#using-the-libraries)
+read it with `world_height(root, x, y)`, and the API serves it.
+
+- **What's in it:** the ground as the editor shows it, at the finest detail there: the root
+  map's heights, with each Z = 0 map below it blended in (the most detailed map covering a point
+  wins, easing into its parent at its edge). Maps smaller than a quarter of the sample spacing
+  are left out.
+- **Spacing:** 25 km, finer for small worlds (at least 64 samples along the root's longer side)
+  and coarser for huge ones (at most 4096). A world set can set its own with
+  `worldHeightSpacingM` in its [file](file-format.md#world-set-file).
+- **Worlds that wrap** east–west: the raster covers one turn, and lookups continue round.
+- **Kept up to date:** the server rebuilds it a moment after heights, maps or the world set
+  change, when it starts, and before serving it if anything changed since. Building the world map
+  of an Earth-sized world (1600 × 800 samples) takes about two seconds.
+
+It needs heights on the root map: a world whose root has none gets no raster.
+
 ### Fitting a child to its parent
 
 A child's edges should meet its parent's ground. When they're off by more than one contour band
@@ -396,6 +417,7 @@ Heights are saved next to the map, in the world set folder:
 |---|---|
 | `heights/<map>.tif` | 32-bit integer TIFF, whole centimeters, absolute |
 | `heights/<map>.mask.png` | Which heights are hand-set |
+| `world_heights/<root>.r32`, `.json` | [The whole world](#the-whole-world), built by the server |
 
 The map links to them with a Tiled `file` custom property, `heights`. See
 [File Format](file-format.md#elevation-files).

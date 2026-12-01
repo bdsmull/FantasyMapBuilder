@@ -233,6 +233,7 @@ Heights (z) are already absolute: meters above sea level, in each map's height f
     var cell = ws.world_to_cell("nauram-town", w.x, w.y)  # Vector2i, or null
     for m in ws.maps_at(ws.roots()[0], w.x, w.y):         # most detailed first
         print(m.name, " z ", m.z, " at pixel ", m.pixel)
+    var h = ws.world_height(ws.roots()[0], w.x, w.y)     # ground height in meters, or null
     ```
 
 === "Python"
@@ -248,11 +249,17 @@ Heights (z) are already absolute: meters above sea level, in each map's height f
     x, y = ws.cell_to_world("nauram-town", 12, 7)
     ws.world_to_cell("nauram-town", x, y)      # (col, row) or None
     [m.name for m in ws.maps_at(ws.roots[0], x, y)]
+    ws.world_height(ws.roots[0], x, y)         # ground height in meters, or None
     ```
 
 Both offer: `cell_size`, `roots`, `frame`, `pixel_to_world`, `cell_to_world`, `world_to_pixel`,
 `world_to_cell`, `world_rect` (west, east, south, north) and `maps_at`, and for worlds that wrap
 `world_width` (Godot: 0, Python: `None` when it doesn't) and `wrap_delta`.
+
+`world_height(root, x, y)` reads the ground height in meters from the world's
+[height raster](elevation.md#the-whole-world), which the editor's server keeps in the world set
+folder ([format](file-format.md#world-heights)); `world_heights(root)` gives the raster itself. Both
+give `null` / `None` when the root has no heights, or off the raster.
 
 ---
 
@@ -269,11 +276,16 @@ both read. The libraries embed copies so they work on their own, and the table
 [above](#1-cell-size) is another. Tests fail if any of them differs from the source. To change a
 scale, edit the source, then update those three.
 
+World heights have their own answers, `expected_heights.json`, and rasters in
+`Conformance/world_heights/`, made by the reference (`frontend/src/utils/worldHeights.ts`) from
+heights given by a formula to some of the maps. The server's builder is checked against those
+rasters, and the libraries' `world_height` against the answers.
+
 After changing the reference, regenerate the answers:
 
 ```bash
 cd frontend
-UPDATE_CONFORMANCE=1 npx vitest run src/__tests__/worldCoords.test.ts   # PowerShell: $env:UPDATE_CONFORMANCE=1
+UPDATE_CONFORMANCE=1 npx vitest run src/__tests__/worldCoords.test.ts src/__tests__/worldHeights.test.ts   # PowerShell: $env:UPDATE_CONFORMANCE=1
 ```
 
 Run the Godot tests locally with:

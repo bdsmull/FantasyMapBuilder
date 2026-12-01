@@ -33,6 +33,12 @@ export interface WorldSet {
    * of the level above less this. A map's own `slab` property overrides it. Absent = 0.3 m.
    */
   floorSlabM?: number;
+  /**
+   * Spacing of the whole-world height raster, in meters (#47, utils/worldHeights.ts).
+   * Absent = 25 km. The server makes it finer or coarser to keep 64 to 4096 samples
+   * along the root map's longer side.
+   */
+  worldHeightSpacingM?: number;
   nodes: WorldSetNode[];
 }
 

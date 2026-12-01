@@ -89,3 +89,7 @@ On Windows, set `PYTHONUTF8=1` first.
 - When cutting a release, rename `[Unreleased]` to the version and date, then add a fresh empty
   `[Unreleased]` block above it. Set the same version in `frontend/package.json`,
   `frontend/package-lock.json` (twice, near the top) and `server/main.py`.
+- The world-coordinate libraries have their own version, shared by both: `clients/python/pyproject.toml`,
+  `__version__` in `clients/python/worldset_coords/__init__.py`, and `VERSION` in
+  `clients/godot/addons/worldset_coords/worldset_coords.gd`. Bump it when they change; a test
+  fails if the three differ.

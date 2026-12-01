@@ -116,6 +116,7 @@ so edits are shared. A color-only tileset gets a generated swatch PNG next to it
 | `generation` | Height generation settings shared by the world set ([Generate](elevation.md#generate)); absent until used. `roughness` absent = 0.5 |
 | `lineClasses` | Road and river classes; absent = the built-in set |
 | `floorSlabM` | Floor thickness between Z levels, in meters ([Ceilings](elevation.md#ceilings)); absent = 0.3 |
+| `worldHeightSpacingM` | Spacing of the [world heights](#world-heights), in meters; absent = 25 km |
 | `nodes` | One entry per placed map |
 | `nodes[].parentAnchor` | The parent cell it sits on; `null` for a root |
 | `nodes[].parentOffset` | Optional fine position: how far, in parent cells, its centre is moved from its default spot (centred on the anchor) |
@@ -165,6 +166,37 @@ Square maps export their corner samples as they are; hex maps are sampled onto a
 through the hex centres, one sample per hex each way. The **2ⁿ + 1** size stretches either to a
 square of 33 … 4097 samples.
 
+### World heights
+
+The server keeps one height raster per root map with heights
+([The whole world](elevation.md#the-whole-world)) in `world_heights/`:
+
+| File | Format |
+|---|---|
+| `world_heights/<root>.r32` | 32-bit floats, little-endian, no header: height in **meters**, row-major from the north-west |
+| `world_heights/<root>.json` | The grid |
+| `world_heights/.source` | A fingerprint of the files it was built from (the server's, to tell when to rebuild) |
+
+```json
+{
+  "root": "world", "format": "float32le", "units": "m", "cols": 1600, "rows": 800,
+  "west": -20000000, "north": 10000000, "east": 20000000, "south": -10000000,
+  "spacingX": 25000, "spacingY": 25000, "wrapsX": true, "min": -4080.02, "max": 4986.86
+}
+```
+
+Positions are [world coordinates](world-coordinates.md) (meters, x east, y north). Sample
+`(i, j)` is at `(west + (i + 0.5) × spacingX, north − (j + 0.5) × spacingY)`: the grid's cells
+tile the root map's extent, from `west` to `east` and `north` to `south`. With `wrapsX` the
+world repeats every `east − west` meters, and sample `cols − 1` is followed by sample 0.
+
+Reading a height between samples: bilinear between the four around it, holding the edge value
+past the outer sample centres (and wrapping round with `wrapsX`). That's what the libraries'
+`world_height` does.
+
+The files are derived: the server rebuilds them when their sources change, and `.mapset`
+packages leave them out. Changing them by hand has no effect on the maps.
+
 ---
 
 ## World set folders and `.mapset` packages
@@ -179,6 +211,7 @@ Each world set is a self-contained folder in the data folder (default `world_set
   tilesets/*.tsj              shared Tiled external tilesets
   tilesets/*.png              generated color swatches and uploaded sprite sheets
   heights/*.tif, *.mask.png   elevation
+  world_heights/*.r32, *.json the whole world's heights, built by the server
 ```
 
 Maps reference tilesets and heights by relative path, so Tiled can open any map in the folder
@@ -209,7 +242,8 @@ Notes for readers (e.g. a game-engine importer):
 
 - Images and height files (`.png`, `.jpg`, `.gif`, `.webp`, `.tif`) are stored uncompressed, so
   they can be read in place; everything else is deflated.
-- Hidden files (names starting with `.`) are never included.
+- Hidden files (names starting with `.`) are never included, nor are the
+  [world heights](#world-heights): the editor rebuilds them after an import.
 - Extracting the zip gives a normal world set folder that Tiled can open.
 - On import the editor refuses a name that already exists (HTTP 409) and can import under a new
   name, which renames the folder, the `.worldset.json` file and its `name` field.

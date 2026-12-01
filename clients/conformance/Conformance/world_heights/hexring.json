@@ -1,0 +1,16 @@
+{
+  "root": "hexring",
+  "format": "float32le",
+  "units": "m",
+  "cols": 64,
+  "rows": 44,
+  "west": -8333.333333333334,
+  "north": 5000,
+  "east": 7666.666666666666,
+  "south": -6000,
+  "spacingX": 250,
+  "spacingY": 250,
+  "wrapsX": true,
+  "min": 4.349999904632568,
+  "max": 92.95999908447266
+}

@@ -10,6 +10,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.1.0] - 2026-12-01
+
+### Added
+- **A height raster of the whole world** (issue #47): the server keeps each world's ground,
+  sampled on a regular grid in world coordinates, in `world_heights/<root>.r32` (32-bit floats,
+  meters) with a `.json` describing the grid.
+  - It's the ground as the editor shows it, the most detailed map covering each point winning.
+    Samples are 25 km apart (finer for small worlds; a world set can set its own spacing), and a
+    world that wraps east–west continues round.
+  - It's rebuilt a moment after heights, maps or the world set change, and when the server starts.
+  - The Godot and Python libraries read it: `world_height(root, x, y)` gives the ground height in
+    meters anywhere in the world. Both are now version 0.2.0: the Godot addon has a version for
+    the first time (`WorldSetCoords.VERSION`), kept the same as the Python package's.
+  - `GET /api/world_sets/{ws}/world_heights` and `…/world_heights/{root}` serve it. `.mapset`
+    packages leave it out; it's rebuilt after an import.
+
+### Changed
+- The server now uses the Python library in `clients/python`, installed by `requirements.txt`. After
+  updating, run `pip install -r requirements.txt` again.
+
+---
+
 ## [2.0.0] - 2026-11-24
 
 Everything since World Sets (1.1.0): elevation, water, roads and rivers, world coordinates and worlds

@@ -13,14 +13,17 @@ clients/conformance checks that this and the other implementations agree.
 
 from __future__ import annotations
 
+import array
 import json
 import math
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Union
 
 WORLD_ORIGIN_TYPE = "world-origin"
 WORLD_SET_SUFFIX = ".worldset.json"
+WORLD_HEIGHTS_DIR = "world_heights"
 
 _METERS_PER_FOOT = 0.3048
 _FEET_PER_MILE = 5280
@@ -216,6 +219,48 @@ def wrap_delta(start: float, end: float, circumference: Optional[float]) -> floa
     return d - circumference * math.floor(d / circumference + 0.5) if circumference else d
 
 
+@dataclass(frozen=True)
+class WorldHeights:
+    """
+    A world's height raster, as the editor's server builds it (``world_heights/<root>.r32``
+    and ``.json``): the ground in meters on a regular grid. Sample (i, j) is at world
+    (west + (i + 0.5) * spacing_x, north - (j + 0.5) * spacing_y).
+    """
+    root: str
+    cols: int
+    rows: int
+    west: float
+    north: float
+    spacing_x: float
+    spacing_y: float
+    #: Whether x repeats every cols * spacing_x meters (the root wraps east-west)
+    wraps_x: bool
+    #: Heights in meters, row-major from the north-west
+    values: Tuple[float, ...]
+
+    def height_at(self, x: float, y: float) -> Optional[float]:
+        """
+        Ground height (meters) at world point (x, y): bilinear between the samples around
+        it, holding the edge value past the outer ones. None off the raster; a world that
+        wraps continues round.
+        """
+        east = self.west + self.cols * self.spacing_x
+        south = self.north - self.rows * self.spacing_y
+        if y > self.north or y < south or (not self.wraps_x and not self.west <= x <= east):
+            return None
+        fx = (x - self.west) / self.spacing_x - 0.5
+        fx = fx % self.cols if self.wraps_x else min(max(fx, 0.0), self.cols - 1)
+        fy = min(max((self.north - y) / self.spacing_y - 0.5, 0.0), self.rows - 1)
+        c0, r0 = math.floor(fx), math.floor(fy)
+        tx, ty = fx - c0, fy - r0
+        c1 = (c0 + 1) % self.cols if self.wraps_x else min(c0 + 1, self.cols - 1)
+        r1 = min(r0 + 1, self.rows - 1)
+        v = self.values
+        n = self.cols
+        return ((v[r0 * n + c0] * (1 - tx) + v[r0 * n + c1] * tx) * (1 - ty)
+                + (v[r1 * n + c0] * (1 - tx) + v[r1 * n + c1] * tx) * ty)
+
+
 def _prop(data: dict, name: str):
     for p in data.get("properties") or []:
         if isinstance(p, dict) and p.get("name") == name:
@@ -239,6 +284,7 @@ class WorldSet:
         self._by_name = {n.get("mapName"): n for n in self.nodes}
         self._maps: Dict[str, Optional[dict]] = {}
         self._geometry: Dict[str, MapGeometry] = {}
+        self._heights: Dict[str, Optional[WorldHeights]] = {}
 
     @classmethod
     def load(cls, path: Union[str, Path]) -> "WorldSet":
@@ -411,3 +457,37 @@ class WorldSet:
             found.append(MapAtPoint(name, int(node.get("z") or 0), f.meters_per_cell, pixel))
         found.sort(key=lambda m: (m.meters_per_cell, m.z != 0, m.name))
         return found
+
+    # Heights
+    def world_heights(self, root: str) -> Optional[WorldHeights]:
+        """
+        The height raster of ``root``'s world, or None if there isn't one (the root has no
+        heights, or the editor hasn't built it). Read once; open the world set again for
+        a fresh copy.
+        """
+        if root not in self._heights:
+            self._heights[root] = self._read_world_heights(root)
+        return self._heights[root]
+
+    def world_height(self, root: str, x: float, y: float) -> Optional[float]:
+        """Ground height (meters) at world point (x, y) of ``root``'s world, or None (see WorldHeights)."""
+        heights = self.world_heights(root)
+        return None if heights is None else heights.height_at(x, y)
+
+    def _read_world_heights(self, root: str) -> Optional[WorldHeights]:
+        folder = self.folder / WORLD_HEIGHTS_DIR
+        try:
+            meta = json.loads((folder / f"{root}.json").read_text(encoding="utf-8"))
+            raw = (folder / f"{root}.r32").read_bytes()
+        except (OSError, ValueError):
+            return None
+        values = array.array("f")
+        values.frombytes(raw[: len(raw) - len(raw) % 4])
+        if sys.byteorder == "big":
+            values.byteswap()
+        cols, rows = int(meta["cols"]), int(meta["rows"])
+        if meta.get("format") != "float32le" or cols < 1 or rows < 1 or len(values) != cols * rows:
+            return None
+        return WorldHeights(root, cols, rows, float(meta["west"]), float(meta["north"]),
+                            float(meta["spacingX"]), float(meta["spacingY"]), bool(meta.get("wrapsX")),
+                            tuple(values))

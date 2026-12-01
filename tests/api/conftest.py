@@ -10,6 +10,7 @@ from pathlib import Path
 from httpx import AsyncClient, ASGITransport
 
 import server.data_dir as data_dir_module
+import server.world_heights as world_heights_module
 
 #: World set that map tests save into (created by the patch_maps_dir fixture).
 TEST_WORLD_SET = "ws"
@@ -22,6 +23,12 @@ def patch_data_dir(tmp_path: Path, monkeypatch):
     data.mkdir()
     monkeypatch.setattr(data_dir_module, "DATA_DIR", data)
     return data
+
+
+@pytest.fixture(autouse=True)
+def no_background_rebuilds(monkeypatch):
+    """World heights aren't rebuilt after changes unless a test turns it on (DELAY_S = 0)."""
+    monkeypatch.setattr(world_heights_module, "DELAY_S", None)
 
 
 @pytest.fixture

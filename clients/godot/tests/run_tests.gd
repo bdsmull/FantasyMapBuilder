@@ -22,6 +22,11 @@ func _init() -> void:
 		quit(1)
 		return
 	_run(ws, expected)
+	var expected_heights = JSON.parse_string(FileAccess.get_file_as_string(conformance.path_join("expected_heights.json")))
+	if typeof(expected_heights) != TYPE_DICTIONARY:
+		_check(false, "can't read expected_heights.json")
+	else:
+		_run_heights(ws, expected_heights)
 	_check_scales(conformance.path_join("../../frontend/src/data/mapScales.json").simplify_path())
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -123,3 +128,14 @@ func _run(ws: WorldSetCoords, expected: Dictionary) -> void:
 
 	_check(ws.pixel_to_world("loose", 0, 0) == null, "unplaced map has no world position")
 	_check(ws.frame("no-such-map") == null, "unknown map has no frame")
+
+
+func _run_heights(ws: WorldSetCoords, expected: Dictionary) -> void:
+	for root in ws.roots():
+		_check((ws.world_heights(root) != null) == (root in expected["rasters"]), "world heights of %s" % root)
+	_check(ws.world_height("band", 0, 0) == null, "a map that isn't a root has no world heights")
+	for c in expected["worldHeight"]:
+		var got = ws.world_height(c["root"], c["world"][0], c["world"][1])
+		var want = c["height"]
+		var ok: bool = (want == null and got == null) or (want != null and got != null and absf(got - float(want)) <= TOL)
+		_check(ok, "world_height %s %s: got %s, want %s" % [c["root"], c["world"], str(got), str(want)])

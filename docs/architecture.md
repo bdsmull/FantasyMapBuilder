@@ -31,7 +31,7 @@ tilesets, encodes height TIFFs, and builds or reads `.mapset` zips; it doesn't m
 ```
 FantasyMapBuilder/
 ├── main.py                      # Starts uvicorn on 0.0.0.0:8000 (--dev reload, --data-dir PATH)
-├── requirements.txt             # fastapi, uvicorn, python-multipart, Pillow
+├── requirements.txt             # fastapi, uvicorn, python-multipart, Pillow, clients/python
 ├── requirements-dev.txt         # pytest, pytest-asyncio, pytest-cov, httpx, mkdocs, mkdocs-material
 │
 ├── server/
@@ -39,6 +39,7 @@ FantasyMapBuilder/
 │   ├── data_dir.py              # Where the data folder is; safe names
 │   ├── tileset_files.py         # Inline / externalize .tsj tilesets, swatch images
 │   ├── heights.py               # Height TIFF + mask read/write
+│   ├── world_heights.py         # Whole-world height rasters: build, rebuild after changes
 │   ├── map_scales.py            # Scale presets; writes each map's metersPerUnit on save
 │   ├── heightmap_image.py       # 16-bit heightmap PNG encode, heightmap image decode
 │   ├── map_import.py            # Single-map import planning (tileset merge, GID remap)
@@ -48,6 +49,7 @@ FantasyMapBuilder/
 │       ├── tilesets.py          # Tileset image upload and serving
 │       ├── heights.py           # Binary height patch GET / PUT / DELETE
 │       ├── heightmaps.py        # Engine heightmap image conversion (nothing stored)
+│       ├── world_heights.py     # World height rasters GET
 │       ├── mapsets.py           # .mapset export / import
 │       └── map_imports.py       # Inspect a .mapset, plan and run a map import
 │
@@ -72,7 +74,7 @@ FantasyMapBuilder/
 │   │                            # line (roads, rivers), point
 │   ├── utils/                   # heightGrid, heightBrush, terrainHeights, heightGeneration,
 │   │                            # spotHeights, contours, surfaceFit, water, flow, carve, elevationFit,
-│   │                            # worldSurface, worldSetUtils, worldWrap, ceilings, heightmap,
+│   │                            # worldSurface, worldHeights, worldSetUtils, worldWrap, ceilings, heightmap,
 │   │                            # lines, crossScaleLines, inspect, importPlan, navigation, …
 │   ├── components/              # MapCanvas, LayerPanel + ShowPanel (left), ToolPanel (right:
 │   │                            # Terrain, HeightPanel, WaterPanel, LineControls), dialogs, hooks
@@ -106,6 +108,8 @@ All routes are under `/api`. Names are world set and map names (URL-encoded).
 | `GET` | `/world_sets/{ws}/tilesets/{file}` | Serve a tileset image |
 | `GET` | `/tilesets/{path}` | Serve an image by absolute path (old maps) |
 | `GET` / `PUT` / `DELETE` | `/world_sets/{ws}/heights/{name}` | Height patch as binary: little-endian int32 cm, then one mask byte per sample; size in `X-Height-Cols` / `X-Height-Rows` headers |
+| `GET` | `/world_sets/{ws}/world_heights` | The world height rasters' grids (rebuilt first if their sources changed) |
+| `GET` | `/world_sets/{ws}/world_heights/{root}` | A root's world heights as binary: little-endian float32 meters, row-major from the north-west; size in `X-Height-Cols` / `X-Height-Rows` |
 | `POST` | `/heightmaps/png` | Pack 16-bit heightmap steps (multipart `values`, `width`, `height`, `info`) into a grayscale PNG |
 | `POST` | `/heightmaps/decode` | Unpack a heightmap image (multipart `file`): samples as binary; size and layout in `X-Heightmap-*` headers |
 | `GET` | `/mapsets/{ws}` | Export a world set as `.mapset` |

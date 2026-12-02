@@ -12,6 +12,7 @@ from worldset_coords import SCALES, WorldSet
 CONFORMANCE = Path(__file__).resolve().parents[2] / "conformance"
 SHARED_SCALES = Path(__file__).resolve().parents[3] / "frontend" / "src" / "data" / "mapScales.json"
 EXPECTED = json.loads((CONFORMANCE / "expected.json").read_text(encoding="utf-8"))
+EXPECTED_HEIGHTS = json.loads((CONFORMANCE / "expected_heights.json").read_text(encoding="utf-8"))
 TOL = 1e-6
 
 
@@ -59,6 +60,19 @@ def test_embedded_scale_table_matches_the_editors():
             ws._maps[scale] = {**blank, "properties": [{"name": "scale", "type": "string", "value": scale}]}
             want = meters if units == "metric" else feet * 0.3048
             assert ws.cell_size(scale) == pytest.approx(want, rel=1e-12), (scale, units)
+
+
+def test_versions_match():
+    """The package, its metadata and the Godot addon share one version."""
+    import re
+    import worldset_coords
+
+    pyproject = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+    addon = (CONFORMANCE.parent / "godot" / "addons" / "worldset_coords" / "worldset_coords.gd").read_text(encoding="utf-8")
+    meta = re.search(r'^version = "([^"]+)"', pyproject, re.M)
+    gd = re.search(r'^const VERSION := "([^"]+)"', addon, re.M)
+    assert meta and gd
+    assert worldset_coords.__version__ == meta.group(1) == gd.group(1)
 
 
 def test_roots(ws):
@@ -120,3 +134,18 @@ def test_unplaced_and_unknown_maps(ws):
     assert ws.pixel_to_world("loose", 0, 0) is None
     assert ws.frame("no-such-map") is None
     assert ws.maps_at("world", 1e12, 0) == []
+
+
+def test_world_heights(ws):
+    for want in EXPECTED_HEIGHTS["worldHeight"]:
+        got = ws.world_height(want["root"], *want["world"])
+        if want["height"] is None:
+            assert got is None, want
+        else:
+            assert got == pytest.approx(want["height"], abs=TOL), want
+
+
+def test_world_heights_only_for_roots_with_a_raster(ws):
+    for root in ws.roots:
+        assert (ws.world_heights(root) is not None) == (root in EXPECTED_HEIGHTS["rasters"]), root
+    assert ws.world_height("band", 0, 0) is None

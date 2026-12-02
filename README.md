@@ -26,7 +26,8 @@ works from other devices on the same network, such as an iPad.
 - **Elevation** — a height surface per map: paint it, build it from terrain types, generate
   natural detail, fit it to known spot heights and traced contour lines, and see child maps'
   heights on their parents; headroom on Z levels (floors, caves) from the level above; export
-  and import 16-bit heightmaps for game engines
+  and import 16-bit heightmaps for game engines; a height raster of the whole world, kept up to
+  date by the server
 - **Water** — lakes and seas that fill their basins, an automatic sea below 0 m, streams and
   hollows worked out from the heights (each stream can become a drawn river), and drawn rivers
   carved into the ground
@@ -34,7 +35,7 @@ works from other devices on the same network, such as an iPad.
   and can be copied down to a more detailed map and refined there
 - **World coordinates** — every point has a position in meters east and north of a world
   origin, shown in the status bar and Inspect card; Godot 4 and Python libraries read the same
-  positions straight from the files ([World Coordinates](docs/world-coordinates.md))
+  positions, and the ground height anywhere, straight from the files ([World Coordinates](docs/world-coordinates.md))
 - **Inspect tool** — click anywhere to see terrain, elevation, objects and child maps
 - **Undo / redo** for every edit
 - **Portable** — export or import a whole world set as one `.mapset` file, or import a single map
@@ -116,8 +117,8 @@ The data folder is not committed to git.
 
 ```bash
 pip install -r requirements-dev.txt
-pytest                         # Python: models, TMJ I/O, API, Python client (281 tests)
-cd frontend && npm test        # Frontend: Vitest (539 tests)
+pytest                         # Python: models, TMJ I/O, API, Python client (316 tests)
+cd frontend && npm test        # Frontend: Vitest (552 tests)
 ```
 
 ---

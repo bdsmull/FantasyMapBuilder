@@ -2,6 +2,7 @@
   "name": "Conformance",
   "version": "1.0",
   "units": "metric",
+  "worldHeightSpacingM": 200000,
   "nodes": [
     {
       "mapName": "world",

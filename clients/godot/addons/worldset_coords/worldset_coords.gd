@@ -12,6 +12,7 @@
 ## var w = ws.cell_to_world("nauram-town", 12, 7)   # {x, y} meters, or null
 ## var cell = ws.world_to_cell("nauram-town", w.x, w.y)
 ## for m in ws.maps_at(ws.roots()[0], w.x, w.y): print(m.name)
+## var h = ws.world_height(ws.roots()[0], w.x, w.y)   # ground height in meters, or null
 ## [/codeblock]
 ##
 ## The algorithm is specified in docs/coordinates.md of the Fantasy Map Builder
@@ -20,8 +21,12 @@
 class_name WorldSetCoords
 extends RefCounted
 
+## The addon's version: the same as the Python package's (clients/python), as both
+## implement the same features and pass the same shared tests.
+const VERSION := "0.2.0"
 const WORLD_ORIGIN_TYPE := "world-origin"
 const WORLD_SET_SUFFIX := ".worldset.json"
+const WORLD_HEIGHTS_DIR := "world_heights"
 
 const _METERS_PER_FOOT := 0.3048
 const _FEET_PER_MILE := 5280.0
@@ -198,6 +203,7 @@ var nodes: Array = []
 var _by_name := {}
 var _maps := {}
 var _geometry := {}
+var _heights := {}
 
 
 ## Open a world set from its folder or its .worldset.json file (res://, user:// or an
@@ -481,3 +487,63 @@ static func _more_detailed(a: Dictionary, b: Dictionary) -> bool:
 	if (a.z != 0) != (b.z != 0):
 		return a.z == 0
 	return a.name < b.name
+
+
+# ---------------------------------------------------------------------------
+# Heights
+# ---------------------------------------------------------------------------
+
+## The height raster of root's world, as the editor's server builds it
+## (world_heights/<root>.r32 and .json): {root, cols, rows, west, north, spacing_x,
+## spacing_y, wraps_x, values: PackedFloat32Array of meters, row-major from the north-west}.
+## Sample (i, j) is at (west + (i + 0.5) * spacing_x, north - (j + 0.5) * spacing_y).
+## null if there isn't one (the root has no heights, or the editor hasn't built it).
+## Read once; open the world set again for a fresh copy.
+func world_heights(root: String) -> Variant:
+	if not _heights.has(root):
+		_heights[root] = _read_world_heights(root)
+	return _heights[root]
+
+
+## Ground height (meters) at world point (x, y) of root's world: bilinear between the
+## samples around it, holding the edge value past the outer ones. null off the raster or
+## without one; a world that wraps continues round.
+func world_height(root: String, x: float, y: float) -> Variant:
+	var h = world_heights(root)
+	if h == null:
+		return null
+	var cols: int = h.cols
+	var rows: int = h.rows
+	var east: float = h.west + cols * h.spacing_x
+	var south: float = h.north - rows * h.spacing_y
+	if y > h.north or y < south or (not h.wraps_x and (x < h.west or x > east)):
+		return null
+	var fx: float = (x - h.west) / h.spacing_x - 0.5
+	fx = fposmod(fx, cols) if h.wraps_x else clampf(fx, 0.0, cols - 1)
+	var fy: float = clampf((h.north - y) / h.spacing_y - 0.5, 0.0, rows - 1)
+	var c0 := floori(fx)
+	var r0 := floori(fy)
+	var tx := fx - c0
+	var ty := fy - r0
+	var c1: int = (c0 + 1) % cols if h.wraps_x else mini(c0 + 1, cols - 1)
+	var r1 := mini(r0 + 1, rows - 1)
+	var v: PackedFloat32Array = h.values
+	return ((v[r0 * cols + c0] * (1 - tx) + v[r0 * cols + c1] * tx) * (1 - ty)
+		+ (v[r1 * cols + c0] * (1 - tx) + v[r1 * cols + c1] * tx) * ty)
+
+
+func _read_world_heights(root: String) -> Variant:
+	var base := folder.path_join(WORLD_HEIGHTS_DIR).path_join(root)
+	if not FileAccess.file_exists(base + ".json") or not FileAccess.file_exists(base + ".r32"):
+		return null
+	var meta = JSON.parse_string(FileAccess.get_file_as_string(base + ".json"))
+	if typeof(meta) != TYPE_DICTIONARY or meta.get("format") != "float32le":
+		return null
+	var values := FileAccess.get_file_as_bytes(base + ".r32").to_float32_array()
+	var cols := int(meta.get("cols", 0))
+	var rows := int(meta.get("rows", 0))
+	if cols < 1 or rows < 1 or values.size() != cols * rows:
+		return null
+	return {"root": root, "cols": cols, "rows": rows, "west": float(meta["west"]), "north": float(meta["north"]),
+		"spacing_x": float(meta["spacingX"]), "spacing_y": float(meta["spacingY"]),
+		"wraps_x": bool(meta.get("wrapsX", false)), "values": values}

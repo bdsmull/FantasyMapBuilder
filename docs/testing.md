@@ -11,7 +11,7 @@ cd frontend && npm ci
 
 ## Running the tests
 
-**Python** (281 tests: models, TMJ I/O, API, and the `clients/python` world-coordinate library):
+**Python** (316 tests: models, TMJ I/O, API, and the `clients/python` world-coordinate library):
 
 ```bash
 pytest
@@ -19,7 +19,7 @@ pytest
 pytest --cov=map_editor --cov=server --cov-report=term-missing
 ```
 
-**Frontend** (539 Vitest tests):
+**Frontend** (552 Vitest tests):
 
 ```bash
 cd frontend
@@ -28,7 +28,7 @@ npm run test:watch    # watch mode
 npx tsc --noEmit -p . # type check (also part of npm run build)
 ```
 
-**Godot addon** (world coordinates, 674 checks; needs Godot 4):
+**Godot addon** (world coordinates, 705 checks; needs Godot 4):
 
 ```bash
 godot --headless --path clients/godot --import
@@ -70,6 +70,7 @@ branch cancels the run still in progress.
 | `tests/api/test_world_sets.py` | World set CRUD, data folder |
 | `tests/api/test_tilesets.py` | External `.tsj` tilesets, swatches, image upload and serving |
 | `tests/api/test_heights.py` | Height TIFF and mask storage, binary API |
+| `tests/api/test_world_heights.py` | World height rasters: the build against the shared test suite, rebuilding after changes, API |
 | `tests/api/test_mapsets.py` | `.mapset` export and import |
 | `tests/api/test_map_import.py` | Single-map import: tileset merge, keep both, GID remapping |
 
@@ -84,7 +85,7 @@ branch cancels the run still in progress.
 | Tiled format | `tmjFile`, `tilesetRefs`, `hexGeometry` |
 | World sets | `worldSetStore`, `worldSetUtils`, `hierarchyPanelLogic`, `worldHierarchyPanel`, `worldSetDialog`, `navigation`, `canvasContextMenu`, `placement` |
 | Import / export | `mapset`, `importPlan` |
-| Elevation | `heightGrid`, `elevation`, `heightBrush`, `worldSurface`, `elevationFit`, `terrainHeights`, `heightGeneration`, `spotHeights`, `contours`, `water`, `streamTrace` |
+| Elevation | `heightGrid`, `elevation`, `heightBrush`, `worldSurface`, `worldHeights`, `elevationFit`, `terrainHeights`, `heightGeneration`, `spotHeights`, `contours`, `water`, `streamTrace` |
 | Roads and rivers | `lines`, `crossScaleLines`, `lineFit` |
 | Inspect | `inspect` |
 

@@ -1,0 +1,16 @@
+{
+  "root": "ring",
+  "format": "float32le",
+  "units": "m",
+  "cols": 64,
+  "rows": 32,
+  "west": -12500,
+  "north": 3125,
+  "east": 3500,
+  "south": -4875,
+  "spacingX": 250,
+  "spacingY": 250,
+  "wrapsX": true,
+  "min": -37.752967834472656,
+  "max": 94.52359008789062
+}

@@ -10,9 +10,12 @@ Access from iPad:
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Optional
+from urllib.parse import unquote
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.responses import Response
@@ -25,11 +28,22 @@ from server.api import mapsets as mapsets_router
 from server.api import map_imports as map_imports_router
 from server.api import heights as heights_router
 from server.api import heightmaps as heightmaps_router
+from server.api import world_heights as world_heights_router
+from server import world_heights
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    # World sets may have changed while the server was off
+    world_heights.schedule(None)
+    yield
+
 
 app = FastAPI(
     title="Fantasy RPG Map Editor API",
-    version="2.0.0",
+    version="2.1.0",
     description="REST API for the Fantasy RPG Map Editor web app.",
+    lifespan=_lifespan,
 )
 
 # Allow all origins — safe for a local LAN-only server.
@@ -49,6 +63,36 @@ app.include_router(map_imports_router.router, prefix="/api")
 app.include_router(heights_router.router, prefix="/api")
 app.include_router(heightmaps_router.router, prefix="/api")
 app.include_router(mapsets_router.router, prefix="/api")
+app.include_router(world_heights_router.router, prefix="/api")
+
+
+_ALL = "*"
+
+
+def changed_world_set(method: str, path: str) -> Optional[str]:
+    """
+    The world set a successful request may have changed: its name, ``_ALL`` when it
+    could be any (importing a .mapset), or None for requests that change nothing.
+    """
+    if method not in ("POST", "PUT", "DELETE", "PATCH"):
+        return None
+    parts = path.split("/")
+    if len(parts) > 3 and parts[1] == "api" and parts[2] == "world_sets" and parts[3]:
+        return unquote(parts[3])
+    if len(parts) > 2 and parts[1] == "api" and parts[2] == "mapsets":
+        return _ALL
+    return None
+
+
+@app.middleware("http")
+async def _rebuild_world_heights(request: Request, call_next):
+    """After a change to a world set, rebuild its world heights once changes settle."""
+    response = await call_next(request)
+    if response.status_code < 400:
+        changed = changed_world_set(request.method, request.url.path)
+        if changed is not None:
+            world_heights.schedule(None if changed == _ALL else changed)
+    return response
 
 class SpaFiles(StaticFiles):
     """

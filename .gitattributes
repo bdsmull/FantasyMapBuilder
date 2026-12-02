@@ -1,0 +1,3 @@
+# Raw height rasters: never convert line endings
+*.r32 binary
+*.r16 binary

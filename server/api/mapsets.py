@@ -8,7 +8,9 @@ A .mapset is a plain zip:
     <World set>/<World set>.worldset.json
     <World set>/maps/*.tmj
     <World set>/tilesets/*.tsj, *.png
-    <World set>/heights/*.tif         (later)
+    <World set>/heights/*.tif, *.mask.png
+
+World heights (world_heights/) are left out: they're rebuilt from the rest.
 
 Extracting it by hand gives a normal world set folder that Tiled can open.
 Images and height files are stored uncompressed so readers can seek into them.
@@ -36,6 +38,7 @@ from fastapi import APIRouter, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 
 from server import data_dir as dd
+from server import world_heights as wh
 
 router = APIRouter(tags=["mapsets"])
 
@@ -50,10 +53,11 @@ MAX_UNCOMPRESSED_BYTES = 2 * 1024 ** 3
 
 
 def _package_files(folder: Path) -> list[Path]:
-    """Files in a world set folder to package (hidden files and folders skipped)."""
+    """Files in a world set folder to package (hidden files and folders, and world heights, skipped)."""
     return sorted(
         p for p in folder.rglob("*")
         if p.is_file() and not any(part.startswith(".") for part in p.relative_to(folder).parts)
+        and p.relative_to(folder).parts[0] != wh.FOLDER
     )
 
 

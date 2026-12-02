@@ -17,7 +17,12 @@ ws.world_to_cell("nauram-town", x, y)            # (col, row), or None off the m
 ws.world_to_pixel("nauram-town", x, y)
 ws.world_rect("nauram-town")                     # {"west", "east", "south", "north"}
 [m.name for m in ws.maps_at(ws.roots[0], x, y)]  # most detailed map first
+ws.world_height(ws.roots[0], x, y)               # ground height in meters, or None
 ```
+
+`world_height` reads the world's height raster (`world_heights/<root>.r32`), which the editor's
+server builds and keeps up to date. It's `None` when the root map has no heights, or off the
+raster.
 
 Methods return `None` for maps that aren't placed in the world set.
 

@@ -249,6 +249,8 @@ export interface MapStore {
   commitPendingTiles: () => void;
   /** Apply a flood-fill result as one atomic undo step (single data copy). */
   applyFill: (layerIndex: number, cells: [number, number][], newGid: number) => void;
+  /** Set tiles on any tile layers as one undo step (e.g. Update from child maps). */
+  applyTileChanges: (changes: { layerIndex: number; col: number; row: number; newGid: number }[]) => void;
 
   // ---- Object editing ----
   addObject: (layerIndex: number, obj: TmjObject) => void;
@@ -1052,6 +1054,34 @@ export const useMapStore = create<MapStore>((set, get) => ({
     const newLayers = mapData.layers.map((l, i) =>
       i === layerIndex && isTileLayer(l) ? { ...l, data } : l,
     );
+    set({
+      mapData: { ...mapData, layers: newLayers },
+      isDirty: true,
+      past: [...past, { type: 'tiles', changes }],
+      future: [],
+    });
+  },
+
+  applyTileChanges: (cells) => {
+    const { mapData, past } = get();
+    if (!mapData) return;
+    const data = new Map<number, number[]>();
+    const changes: TileChange[] = [];
+    for (const { layerIndex, col, row, newGid } of cells) {
+      const layer = mapData.layers[layerIndex];
+      if (!layer || !isTileLayer(layer) || col < 0 || row < 0 || col >= layer.width || row >= layer.height) continue;
+      let d = data.get(layerIndex);
+      if (!d) { d = [...layer.data]; data.set(layerIndex, d); }
+      const idx = row * layer.width + col;
+      if (d[idx] === newGid) continue;
+      changes.push({ layerIndex, col, row, oldGid: d[idx], newGid });
+      d[idx] = newGid;
+    }
+    if (changes.length === 0) return;
+    const newLayers = mapData.layers.map((l, i) => {
+      const d = data.get(i);
+      return d && isTileLayer(l) ? { ...l, data: d } : l;
+    });
     set({
       mapData: { ...mapData, layers: newLayers },
       isDirty: true,

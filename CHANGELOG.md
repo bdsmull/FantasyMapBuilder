@@ -8,6 +8,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Parent terrain checked against child maps** (issue #11): a parent map's cells are compared
+  with the more detailed child maps placed on them, and the editor offers to update them. Nothing
+  changes on its own; every map's terrain is still painted by hand.
+  - A cell disagrees when its terrain makes up less than a quarter of the child's ground under it.
+    Tiles compare by legend code, so built-in tiles from before 2.2.0 match the coded tiles that
+    replaced them. Variants count as the same terrain (deep or shallow water, large or small
+    mountains, high or low ice). Where the parent has no tile for the child's terrain, only water
+    vs. land is compared.
+  - Cells that disagree are outlined on the parent (**Show → Terrain vs. child maps** turns this
+    off). **Inspect** says why, and the hierarchy panel warns on the child (**Terrain mismatch**).
+  - **Update from child maps**, in the Terrain tool's panel, paints them with each child's main
+    terrain there (one undo step).
+
 ---
 
 ## [2.2.0] - 2026-12-09

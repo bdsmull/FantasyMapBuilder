@@ -178,6 +178,8 @@ changes the map:
 
 - **Roads & rivers** — every road and river on the map, plus those from parent and child maps
   (see [Roads & Rivers](roads-rivers.md#showing-lines))
+- **Terrain vs. child maps** — outlines on cells whose terrain disagrees with the child map over
+  them (see [World Sets](world-sets.md#terrain)); shown when the map has child maps
 - **Elevation** with its opacity, hillshade and child maps; **Water**; **Flow** with its stream
   detail (see [Elevation](elevation.md#viewing-heights))
 

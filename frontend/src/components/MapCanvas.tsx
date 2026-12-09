@@ -44,6 +44,8 @@ const _WATER_ALPHA_PAINTING = 0.35;
 import { useViewStore } from '../store/viewStore';
 import { InspectorCard } from './InspectorCard';
 import { cellAt } from '../utils/inspect';
+import { useTerrainCheckStore } from '../store/terrainCheckStore';
+import type { TerrainMismatch } from '../utils/terrainMismatch';
 import { readSpots } from '../utils/spotHeights';
 import { readContours, contourPath } from '../utils/contours';
 import { readCeilings, ceilingPath, headroomGrid, mapHeadroomCm } from '../utils/ceilings';
@@ -91,6 +93,23 @@ interface MapCanvasProps {
   onOpenWorldSetDialog: (args: OpenWorldSetDialogArgs) => void;
 }
 
+const _NO_MISMATCHES: TerrainMismatch[] = [];
+
+/** Trace cell (col, row)'s outline in screen pixels (relative to the pan), square or hex. */
+function _cellPath(ctx: CanvasRenderingContext2D, map: TmjMap, col: number, row: number, zoom: number): void {
+  if (map.orientation === 'hexagonal') {
+    const layout = hexLayout(map);
+    const tl = hexTopLeft(layout, col, row);
+    hexPolygon(layout).forEach((p, i) => {
+      const x = (tl.x + p.x) * zoom, y = (tl.y + p.y) * zoom;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+  } else {
+    ctx.rect(col * map.tilewidth * zoom, row * map.tileheight * zoom, map.tilewidth * zoom, map.tileheight * zoom);
+  }
+}
+
 /** The cell at a pixel of a wrapped map, any number of turns round; its row may be off the map. */
 function _wrappedTile(map: TmjMap, p: MapPoint): { col: number; row: number } {
   if (map.orientation !== 'hexagonal') {
@@ -132,6 +151,10 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
   // Roads and rivers from ancestor and descendant maps (when they belong to this map)
   const cross = useCrossScaleStore();
   const refinementChecks = useRefinementChecks();
+  // Cells whose terrain disagrees with the child map over them (#11)
+  const showTerrainChecks = useViewStore((s) => s.showTerrainChecks);
+  const terrainChecks = useTerrainCheckStore();
+  const terrainMismatches = showTerrainChecks && terrainChecks.key === surfaceKey(store.mapWorldSet, store.mapName) ? terrainChecks.cells : _NO_MISMATCHES;
   const crossOk = cross.key === surfaceKey(store.mapWorldSet, store.mapName) && showLines;
   const related = crossOk ? cross.related : [];
   const ghosts = crossOk ? cross.ghosts : [];
@@ -338,6 +361,26 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
       const children = mapName ? worldSetStore.childrenOf(mapName) : [];
       if (children.length > 0) {
         renderedFootprintsRef.current.push(...renderFootprintOverlay(ctx, children, map, view, hoveredFootprint, footprintMap));
+      }
+
+      // Cells whose terrain disagrees with the child map over them: dashed amber outlines
+      // over a dark halo; ones Update can't fix (water vs. land only) in orange-red
+      if (terrainMismatches.length) {
+        ctx.save();
+        ctx.translate(view.pan.x, view.pan.y);
+        for (const fixable of [true, false]) {
+          ctx.beginPath();
+          for (const m of terrainMismatches) if (!!m.fix === fixable) _cellPath(ctx, map, m.col, m.row, view.zoom);
+          ctx.setLineDash([]);
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)';
+          ctx.stroke();
+          ctx.setLineDash([4, 3]);
+          ctx.lineWidth = 1.75;
+          ctx.strokeStyle = fixable ? '#ffb000' : '#ff5a3c';
+          ctx.stroke();
+        }
+        ctx.restore();
       }
 
       // Contour lines (in visible layers): a thin brown line with its height
@@ -638,18 +681,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
         ctx.save();
         ctx.translate(view.pan.x, view.pan.y);
         ctx.beginPath();
-        if (map.orientation === 'hexagonal') {
-          const layout = hexLayout(map);
-          const tl = hexTopLeft(layout, cell.col, cell.row);
-          hexPolygon(layout).forEach((p, i) => {
-            const x = (tl.x + p.x) * view.zoom, y = (tl.y + p.y) * view.zoom;
-            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-          });
-          ctx.closePath();
-        } else {
-          ctx.rect(cell.col * map.tilewidth * view.zoom, cell.row * map.tileheight * view.zoom,
-            map.tilewidth * view.zoom, map.tileheight * view.zoom);
-        }
+        _cellPath(ctx, map, cell.col, cell.row, view.zoom);
         ctx.lineWidth = 2;
         ctx.strokeStyle = '#ffd400';
         ctx.stroke();
@@ -692,7 +724,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     }
     for (const k of wrap.marks) drawMarks(turn(k));
     ctx.restore();
-  }, [originDrag, refinementChecks, showLines, showSymbols, ghosts, related, refIndex, selectedGhost, inspected, selectedSpotId, selectedWaterId, selectedObjectId, waterMode, waterView, hoverRiver, selectedLineId, selectedContourId, contourMode, selectedCeilingId, ceilingMode, headroom, selectedPoint, draftLine, dragPoints, cursorPos, activeWorldSetName, store.mapData, store.selectedTool, store.zoom, store.pan, store.showGrid, store.heights, store.heightsRev, store.elevationView, surfaceOverrides, defaultUnits, hoveredFootprint, worldSetStore, mapName, footprintMap]);
+  }, [originDrag, refinementChecks, terrainMismatches, showLines, showSymbols, ghosts, related, refIndex, selectedGhost, inspected, selectedSpotId, selectedWaterId, selectedObjectId, waterMode, waterView, hoverRiver, selectedLineId, selectedContourId, contourMode, selectedCeilingId, ceilingMode, headroom, selectedPoint, draftLine, dragPoints, cursorPos, activeWorldSetName, store.mapData, store.selectedTool, store.zoom, store.pan, store.showGrid, store.heights, store.heightsRev, store.elevationView, surfaceOverrides, defaultUnits, hoveredFootprint, worldSetStore, mapName, footprintMap]);
 
   // Fetch child map data and pre-compute footprints whenever the children or
   // parent's cell size changes. Results are cached so navigation doesn't re-fetch.

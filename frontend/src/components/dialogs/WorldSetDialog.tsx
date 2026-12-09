@@ -3,6 +3,7 @@ import { useWorldSetStore } from '../../store/worldSetStore';
 import { useMapStore } from '../../store/mapStore';
 import { activateWorldSet } from '../../utils/navigation';
 import { ImportMapDialog } from './ImportMapDialog';
+import { NewMapDialog } from './NewMapDialog';
 import {
   listWorldSets,
   saveWorldSet as apiSaveWorldSet,
@@ -44,17 +45,11 @@ interface Props {
   initialAnchor?: { col: number; row: number };
   /** When true, hides (not disables) the Parent field in configure view (Plan 7-02). */
   hideParent?: boolean;
-  /**
-   * When provided, renders a "Create new map…" button in configure view.
-   * The callback receives a function the caller uses to supply the new map name
-   * back to this dialog via handleMapSelect.
-   */
-  onRequestNewMap?: (onCreated: (name: string) => void) => void;
 }
 
 export const WorldSetDialog: React.FC<Props> = ({
   onClose, initialView, initialParentMapName, initialMapName,
-  initialAnchor, hideParent, onRequestNewMap,
+  initialAnchor, hideParent,
 }) => {
   type View = 'list' | 'nodes' | 'configure';
   const [view, setView] = useState<View>(initialView ?? 'list');
@@ -68,6 +63,9 @@ export const WorldSetDialog: React.FC<Props> = ({
   const [importName, setImportName] = useState('');
   const [notice, setNotice] = useState('');
   const [showImportMap, setShowImportMap] = useState(false);
+  // "Create new map…" in configure view. The New Map dialog opens on top of this one, which
+  // stays open: the new map is then selected here, ready to add as a node.
+  const [showNewMap, setShowNewMap] = useState(false);
 
   // Cached TmjMap data for any map referenced by the active world set.
   // Keyed by mapName. Loaded lazily when entering nodes view.
@@ -692,16 +690,26 @@ export const WorldSetDialog: React.FC<Props> = ({
               </select>
             </div>
 
-            {onRequestNewMap && !initialMapName && (
+            {!initialMapName && (
               <div className="dialog-row">
                 <button
                   className="btn-secondary"
-                  onClick={() => onRequestNewMap((name) => handleMapSelect(name))}
+                  onClick={() => setShowNewMap(true)}
                   disabled={loading}
                 >
                   Create new map…
                 </button>
               </div>
+            )}
+            {showNewMap && (
+              <NewMapDialog
+                onClose={() => setShowNewMap(false)}
+                onCreated={(name) => {
+                  // The map list was read before the map existed
+                  setAllMaps((prev) => (prev.includes(name) ? prev : [...prev, name].sort()));
+                  handleMapSelect(name);
+                }}
+              />
             )}
 
             {needsScale && (

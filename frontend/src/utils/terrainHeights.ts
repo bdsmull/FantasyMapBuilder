@@ -274,7 +274,8 @@ export function describeTerrainGaps(gaps: TerrainGap[], emptyCells: number): str
 /** [name keywords, base m, relief m], most specific first. */
 const _SUGGESTIONS: [string[], number, number][] = [
   [['deep ocean', 'abyss', 'deep sea'], -3000, 500],
-  [['ocean', 'sea'], -200, 50],
+  [['ocean', 'sea', 'deep salt water'], -200, 50],
+  [['shallow salt water', 'shallows'], -5, 2],
   [['lake', 'water', 'river', 'pond'], -2, 1],
   [['swamp', 'marsh', 'bog', 'fen', 'wetland'], 2, 1],
   [['beach', 'coast', 'shore', 'sand'], 2, 1],
@@ -283,6 +284,7 @@ const _SUGGESTIONS: [string[], number, number][] = [
   [['volcano'], 2500, 1000],
   [['mountain'], 2000, 800],
   [['highland', 'plateau', 'mesa'], 1000, 200],
+  [['foothill'], 800, 250],
   [['hill'], 400, 150],
   [['glacier', 'ice', 'snow', 'tundra'], 200, 50],
   [['dune', 'desert'], 300, 50],

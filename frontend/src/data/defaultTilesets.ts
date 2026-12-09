@@ -2,8 +2,19 @@
  * Built-in tileset definitions, by level of detail rather than map shape (squares and
  * hexes work at any scale):
  *   Fine Detail   – ground, floors, walls and objects, for Site scale and smaller
- *   Coarse Detail – landscape types (plains, forest, mountains, ocean…), for Town scale and larger
+ *   Coarse Detail – landscape types (plains, forest, mountains, salt water…), for Town scale and larger
  * Mirrors the placeholder tile data from map_editor/models/tileset.py.
+ *
+ * Coarse Detail has a tile for every terrain type of the world legend, and a tile that
+ * matches a legend type carries its letter as the `code` property (e.g. "M"):
+ *   M/m rocky mountains (large/small)   L/l forested mountains (large/small)
+ *   H/h grassy foothills/hills  R/r rocky foothills/hills  T/t forested foothills/hills
+ *   P/p grassy plateau/plains   D/d sandy/rocky desert     F/f dense forest/forested plains
+ *   W/w deep/shallow fresh water         O/o deep/shallow salt water
+ *   I/i high/low ice                     S/s wetlands/swamp
+ * Coarse Detail lists the legend's types in the legend's order, with the other types beside the
+ * nearest legend type (Volcano after the rocky mountains, Tundra after the ice). A world set keeps
+ * the copy it was given, so changing these doesn't change maps already painted.
  * Tiles render as solid-colored blocks using their color_r/g/b properties.
  * They used to be named "Default Tile" and "Default Hex"; world sets made then keep those names.
  */
@@ -11,10 +22,14 @@
 import type { TmjTileset, TmjTileEntry } from '../types/tmj';
 import { MAP_SCALE_BY_ID } from './mapScales';
 
+/** Tile property holding the world-legend letter of a terrain type. */
+export const TILE_CODE = 'code';
+
 function t(
   id: number, type: string,
   r: number, g: number, b: number,
   cat: string,
+  code?: string,
 ): TmjTileEntry {
   return {
     id,
@@ -24,6 +39,7 @@ function t(
       { name: 'color_g', type: 'int', value: g },
       { name: 'color_b', type: 'int', value: b },
       { name: 'category', type: 'string', value: cat },
+      ...(code ? [{ name: TILE_CODE, type: 'string' as const, value: code }] : []),
     ],
   };
 }
@@ -44,9 +60,9 @@ export const FINE_DETAIL_TILESET: TmjTileset = {
     t(1,  'Dirt',        180, 122,  63, 'TERRAIN'),
     t(2,  'Sand',        230, 210, 140, 'TERRAIN'),
     t(3,  'Stone Floor', 160, 160, 160, 'TERRAIN'),
-    t(4,  'Water',        66, 133, 244, 'TERRAIN'),
-    t(5,  'Deep Water',   30,  80, 180, 'TERRAIN'),
-    t(6,  'Snow',        230, 240, 255, 'TERRAIN'),
+    t(4,  'Water',        66, 133, 244, 'TERRAIN', 'w'),
+    t(5,  'Deep Water',   30,  80, 180, 'TERRAIN', 'W'),
+    t(6,  'Snow',        230, 240, 255, 'TERRAIN', 'i'),
     t(7,  'Lava',        220,  80,  20, 'TERRAIN'),
     t(8,  'Stone Wall',   90,  90,  90, 'WALL'),
     t(9,  'Brick Wall',  140,  70,  50, 'WALL'),
@@ -59,30 +75,46 @@ export const FINE_DETAIL_TILESET: TmjTileset = {
   ],
 };
 
-/** 12 landscape types, for overview maps (Town scale and larger). */
+/** 28 landscape types, for overview maps (Town scale and larger): every legend terrain type, and more. */
 export const COARSE_DETAIL_TILESET: TmjTileset = {
   firstgid: 1,
   name: 'Coarse Detail',
   tilewidth: 32,
   tileheight: 32,
-  tilecount: 12,
+  tilecount: 28,
   columns: 8,
   image: '',
   imagewidth: 256,
-  imageheight: 64,
+  imageheight: 128,
   tiles: [
-    t(0,  'Plains',    144, 200,  80, 'TERRAIN'),
-    t(1,  'Forest',     34, 120,  34, 'TERRAIN'),
-    t(2,  'Hills',     160, 140,  90, 'TERRAIN'),
-    t(3,  'Mountains', 110, 100, 110, 'TERRAIN'),
-    t(4,  'Ocean',      30,  80, 180, 'TERRAIN'),
-    t(5,  'Coast',      90, 160, 220, 'TERRAIN'),
-    t(6,  'Desert',    220, 195, 110, 'TERRAIN'),
-    t(7,  'Swamp',      80, 110,  60, 'TERRAIN'),
-    t(8,  'Tundra',    190, 210, 220, 'TERRAIN'),
-    t(9,  'Volcano',   180,  50,  20, 'TERRAIN'),
-    t(10, 'City',      190, 190, 190, 'OBJECT'),
-    t(11, 'Dungeon',    80,  60,  80, 'SPECIAL'),
+    t(0,  'Large Rocky Mountains',   110, 100, 110, 'TERRAIN', 'M'),
+    t(1,  'Small Rocky Mountains',   140, 130, 135, 'TERRAIN', 'm'),
+    t(2,  'Volcano',                 180,  50,  20, 'TERRAIN'),
+    t(3,  'Large Forested Mountains', 40,  75,  55, 'TERRAIN', 'L'),
+    t(4,  'Small Forested Mountains', 60,  95,  65, 'TERRAIN', 'l'),
+    t(5,  'Grassy Foothills',        125, 150,  75, 'TERRAIN', 'H'),
+    t(6,  'Grassy Hills',            160, 140,  90, 'TERRAIN', 'h'),
+    t(7,  'Rocky Foothills',         130, 115, 100, 'TERRAIN', 'R'),
+    t(8,  'Rocky Hills',             150, 135, 115, 'TERRAIN', 'r'),
+    t(9,  'Forested Foothills',       55, 110,  50, 'TERRAIN', 'T'),
+    t(10, 'Forested Hills',           75, 130,  60, 'TERRAIN', 't'),
+    t(11, 'Grassy Plateau',          170, 200, 110, 'TERRAIN', 'P'),
+    t(12, 'Grassy Plains',           144, 200,  80, 'TERRAIN', 'p'),
+    t(13, 'Sandy Desert',            220, 195, 110, 'TERRAIN', 'D'),
+    t(14, 'Rocky Desert',            185, 160, 120, 'TERRAIN', 'd'),
+    t(15, 'Dense Forest',             20,  80,  30, 'TERRAIN', 'F'),
+    t(16, 'Forested Plains',          34, 120,  34, 'TERRAIN', 'f'),
+    t(17, 'Deep Fresh Water',         35, 115, 140, 'TERRAIN', 'W'),
+    t(18, 'Shallow Fresh Water',      95, 170, 175, 'TERRAIN', 'w'),
+    t(19, 'Deep Salt Water',          30,  80, 180, 'TERRAIN', 'O'),
+    t(20, 'Shallow Salt Water',       90, 160, 220, 'TERRAIN', 'o'),
+    t(21, 'High Ice',                200, 235, 255, 'TERRAIN', 'I'),
+    t(22, 'Low Ice',                 236, 244, 252, 'TERRAIN', 'i'),
+    t(23, 'Tundra',                  190, 210, 220, 'TERRAIN'),
+    t(24, 'Wetlands',                 95, 135, 105, 'TERRAIN', 'S'),
+    t(25, 'Swamp',                    80, 110,  60, 'TERRAIN', 's'),
+    t(26, 'City',                    190, 190, 190, 'OBJECT'),
+    t(27, 'Dungeon',                  80,  60,  80, 'SPECIAL'),
   ],
 };
 

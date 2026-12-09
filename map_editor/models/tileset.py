@@ -39,9 +39,9 @@ _PLACEHOLDER_TILES: list[dict] = [
     {"id": 2,  "name": "Dirt",         "color": (180, 122,  63), "category": TileCategory.TERRAIN},
     {"id": 3,  "name": "Sand",         "color": (230, 210, 140), "category": TileCategory.TERRAIN},
     {"id": 4,  "name": "Stone Floor",  "color": (160, 160, 160), "category": TileCategory.TERRAIN},
-    {"id": 5,  "name": "Water",        "color": ( 66, 133, 244), "category": TileCategory.TERRAIN},
-    {"id": 6,  "name": "Deep Water",   "color": ( 30,  80, 180), "category": TileCategory.TERRAIN},
-    {"id": 7,  "name": "Snow",         "color": (230, 240, 255), "category": TileCategory.TERRAIN},
+    {"id": 5,  "name": "Water",        "color": ( 66, 133, 244), "category": TileCategory.TERRAIN, "code": "w"},
+    {"id": 6,  "name": "Deep Water",   "color": ( 30,  80, 180), "category": TileCategory.TERRAIN, "code": "W"},
+    {"id": 7,  "name": "Snow",         "color": (230, 240, 255), "category": TileCategory.TERRAIN, "code": "i"},
     {"id": 8,  "name": "Lava",         "color": (220,  80,  20), "category": TileCategory.TERRAIN},
     {"id": 9,  "name": "Stone Wall",   "color": ( 90,  90,  90), "category": TileCategory.WALL},
     {"id": 10, "name": "Brick Wall",   "color": (140,  70,  50), "category": TileCategory.WALL},
@@ -53,20 +53,43 @@ _PLACEHOLDER_TILES: list[dict] = [
     {"id": 16, "name": "Spawn",        "color": (255,  80, 180), "category": TileCategory.SPECIAL},
 ]
 
-# Hex-world-scale placeholder tiles (coarser terrain types)
+# Landscape placeholder tiles (Town scale and larger). Every terrain type of the
+# world legend is here, with its letter as `code`:
+#   M/m rocky mountains (large/small)   L/l forested mountains (large/small)
+#   H/h grassy foothills/hills  R/r rocky foothills/hills  T/t forested foothills/hills
+#   P/p grassy plateau/plains   D/d sandy/rocky desert     F/f dense forest/forested plains
+#   W/w deep/shallow fresh water         O/o deep/shallow salt water
+#   I/i high/low ice                     S/s wetlands/swamp
+# In the legend's order, with the other types beside the nearest legend type.
 _PLACEHOLDER_HEX_TILES: list[dict] = [
-    {"id": 1,  "name": "Plains",       "color": (144, 200,  80), "category": TileCategory.TERRAIN},
-    {"id": 2,  "name": "Forest",       "color": ( 34, 120,  34), "category": TileCategory.TERRAIN},
-    {"id": 3,  "name": "Hills",        "color": (160, 140,  90), "category": TileCategory.TERRAIN},
-    {"id": 4,  "name": "Mountains",    "color": (110, 100, 110), "category": TileCategory.TERRAIN},
-    {"id": 5,  "name": "Ocean",        "color": ( 30,  80, 180), "category": TileCategory.TERRAIN},
-    {"id": 6,  "name": "Coast",        "color": ( 90, 160, 220), "category": TileCategory.TERRAIN},
-    {"id": 7,  "name": "Desert",       "color": (220, 195, 110), "category": TileCategory.TERRAIN},
-    {"id": 8,  "name": "Swamp",        "color": ( 80, 110,  60), "category": TileCategory.TERRAIN},
-    {"id": 9,  "name": "Tundra",       "color": (190, 210, 220), "category": TileCategory.TERRAIN},
-    {"id": 10, "name": "Volcano",      "color": (180,  50,  20), "category": TileCategory.TERRAIN},
-    {"id": 11, "name": "City",         "color": (190, 190, 190), "category": TileCategory.OBJECT},
-    {"id": 12, "name": "Dungeon",      "color": ( 80,  60,  80), "category": TileCategory.SPECIAL},
+    {"id": 1, "name": "Large Rocky Mountains",    "color": (110, 100, 110), "category": TileCategory.TERRAIN, "code": "M"},
+    {"id": 2, "name": "Small Rocky Mountains",    "color": (140, 130, 135), "category": TileCategory.TERRAIN, "code": "m"},
+    {"id": 3, "name": "Volcano",                  "color": (180,  50,  20), "category": TileCategory.TERRAIN},
+    {"id": 4, "name": "Large Forested Mountains", "color": ( 40,  75,  55), "category": TileCategory.TERRAIN, "code": "L"},
+    {"id": 5, "name": "Small Forested Mountains", "color": ( 60,  95,  65), "category": TileCategory.TERRAIN, "code": "l"},
+    {"id": 6, "name": "Grassy Foothills",         "color": (125, 150,  75), "category": TileCategory.TERRAIN, "code": "H"},
+    {"id": 7, "name": "Grassy Hills",             "color": (160, 140,  90), "category": TileCategory.TERRAIN, "code": "h"},
+    {"id": 8, "name": "Rocky Foothills",          "color": (130, 115, 100), "category": TileCategory.TERRAIN, "code": "R"},
+    {"id": 9, "name": "Rocky Hills",              "color": (150, 135, 115), "category": TileCategory.TERRAIN, "code": "r"},
+    {"id": 10, "name": "Forested Foothills",       "color": ( 55, 110,  50), "category": TileCategory.TERRAIN, "code": "T"},
+    {"id": 11, "name": "Forested Hills",           "color": ( 75, 130,  60), "category": TileCategory.TERRAIN, "code": "t"},
+    {"id": 12, "name": "Grassy Plateau",           "color": (170, 200, 110), "category": TileCategory.TERRAIN, "code": "P"},
+    {"id": 13, "name": "Grassy Plains",            "color": (144, 200,  80), "category": TileCategory.TERRAIN, "code": "p"},
+    {"id": 14, "name": "Sandy Desert",             "color": (220, 195, 110), "category": TileCategory.TERRAIN, "code": "D"},
+    {"id": 15, "name": "Rocky Desert",             "color": (185, 160, 120), "category": TileCategory.TERRAIN, "code": "d"},
+    {"id": 16, "name": "Dense Forest",             "color": ( 20,  80,  30), "category": TileCategory.TERRAIN, "code": "F"},
+    {"id": 17, "name": "Forested Plains",          "color": ( 34, 120,  34), "category": TileCategory.TERRAIN, "code": "f"},
+    {"id": 18, "name": "Deep Fresh Water",         "color": ( 35, 115, 140), "category": TileCategory.TERRAIN, "code": "W"},
+    {"id": 19, "name": "Shallow Fresh Water",      "color": ( 95, 170, 175), "category": TileCategory.TERRAIN, "code": "w"},
+    {"id": 20, "name": "Deep Salt Water",          "color": ( 30,  80, 180), "category": TileCategory.TERRAIN, "code": "O"},
+    {"id": 21, "name": "Shallow Salt Water",       "color": ( 90, 160, 220), "category": TileCategory.TERRAIN, "code": "o"},
+    {"id": 22, "name": "High Ice",                 "color": (200, 235, 255), "category": TileCategory.TERRAIN, "code": "I"},
+    {"id": 23, "name": "Low Ice",                  "color": (236, 244, 252), "category": TileCategory.TERRAIN, "code": "i"},
+    {"id": 24, "name": "Tundra",                   "color": (190, 210, 220), "category": TileCategory.TERRAIN},
+    {"id": 25, "name": "Wetlands",                 "color": ( 95, 135, 105), "category": TileCategory.TERRAIN, "code": "S"},
+    {"id": 26, "name": "Swamp",                    "color": ( 80, 110,  60), "category": TileCategory.TERRAIN, "code": "s"},
+    {"id": 27, "name": "City",                     "color": (190, 190, 190), "category": TileCategory.OBJECT},
+    {"id": 28, "name": "Dungeon",                  "color": ( 80,  60,  80), "category": TileCategory.SPECIAL},
 ]
 
 
@@ -78,6 +101,7 @@ class TileDefinition:
     name: str
     color: tuple[int, int, int]      # RGB, used for placeholder rendering
     category: TileCategory = TileCategory.TERRAIN
+    code: Optional[str] = None       # world-legend letter (e.g. "M"), stored as the `code` property
     # Pixel rect within the sprite sheet image (col, row) — set after loading
     sheet_col: int = 0
     sheet_row: int = 0
@@ -154,7 +178,7 @@ class Tileset:
         hex_shaped: bool = False,
     ) -> "Tileset":
         """
-        Build a Tileset from *tile_defs* (list of dicts with id/name/color/category)
+        Build a Tileset from *tile_defs* (list of dicts with id/name/color/category, optional code)
         and generate a PNG sprite sheet saved to *output_dir*.
 
         Parameters
@@ -176,6 +200,7 @@ class Tileset:
                 name=entry["name"],
                 color=entry["color"],
                 category=entry["category"],
+                code=entry.get("code"),
             )
             tiles.append(t)
 

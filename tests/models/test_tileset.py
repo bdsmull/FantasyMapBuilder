@@ -133,3 +133,31 @@ class TestDefaultTilesets:
     def test_make_default_hex_tileset_first_id(self):
         ts = make_default_hex_tileset(output_dir=None)
         assert ts.tiles[0].id == 1
+
+
+# The terrain types of the world legend (geography.md), by letter
+_LEGEND_CODES = set("MmLlHhRrTtPpDdFfWwOoIiSs")
+
+
+class TestLegendCodes:
+    def test_coarse_detail_has_every_legend_code_once(self):
+        codes = [t.code for t in make_default_hex_tileset(output_dir=None).tiles if t.code]
+        assert sorted(codes) == sorted(_LEGEND_CODES)
+
+    def test_coarse_detail_in_legend_order(self):
+        ts = make_default_hex_tileset(output_dir=None)
+        assert "".join(t.code for t in ts.tiles if t.code) == "MmLlHhRrTtPpDdFfWwOoIiSs"
+        names = [t.name for t in ts.tiles]
+        assert names[:5] == ["Large Rocky Mountains", "Small Rocky Mountains", "Volcano",
+                             "Large Forested Mountains", "Small Forested Mountains"]
+        assert names.index("Tundra") == names.index("Low Ice") + 1
+        assert names[-2:] == ["City", "Dungeon"]
+        assert [t.id for t in ts.tiles] == list(range(1, 29))
+
+    def test_fine_detail_codes_only_matching_tiles(self):
+        ts = make_default_tile_tileset(output_dir=None)
+        assert {t.name: t.code for t in ts.tiles if t.code} == {"Water": "w", "Deep Water": "W", "Snow": "i"}
+        assert ts.count == 16
+
+    def test_codes_default_to_none(self):
+        assert TileDefinition(id=1, name="Grass", color=(0, 0, 0)).code is None

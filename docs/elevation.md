@@ -99,8 +99,9 @@ Each terrain type in a tileset can have a **base height** (typical ground height
 
 1. **Edit → Manage Tilesets… → Heights…** on a tileset.
 2. Enter values in the map's units, or click **Suggest values** to fill blanks for common
-   names (Plains 100 m / 20 m, Hills 400 m / 150 m, Mountains 2,000 m / 800 m,
-   Ocean −200 m / 50 m …). Nothing changes until you click **Apply**. Types like *Canyon*
+   names (Grassy Plains 100 m / 20 m, Grassy Hills 400 m / 150 m, Foothills 800 m / 250 m,
+   Mountains 2,000 m / 800 m, Deep Salt Water or Ocean −200 m / 50 m, Shallow Salt Water
+   −5 m / 2 m …). Nothing changes until you click **Apply**. Types like *Canyon*
    or *Sunken Land* get no suggestion, because their height depends on their surroundings.
 3. In the Height tool's Elevation section, click **Heights from terrain**.
 
@@ -113,7 +114,7 @@ height. One undo step.
 The settings are stored in the world set's shared tileset, so a terrain type means the same on
 every map. If nothing happens, the panel explains why, e.g. no base heights set yet. If some
 painted types have no base height, the panel warns which ones (and in which tileset) and how
-many cells kept their height, e.g. *No base height for Plains, Forest (Coarse Detail): 3,456
+many cells kept their height, e.g. *No base height for Grassy Plains, Forested Plains (Coarse Detail): 3,456
 cells kept their current height*. A map often uses several tilesets; each needs its own
 settings.
 

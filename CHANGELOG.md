@@ -8,6 +8,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Every terrain type of the world legend in Coarse Detail** (issue #7): the built-in tileset for
+  Town scale and larger now has 28 tiles, with new tiles for small rocky mountains, forested
+  mountains, foothills (grassy, rocky, forested), rocky and forested hills, grassy plateau, rocky
+  desert, dense forest, fresh water, ice and wetlands. They're listed in the legend's order
+  (mountains, foothills and hills, plateau and plains, desert, forest, water, ice, wetlands).
+  - A tile that matches a legend type carries its letter as a `code` property (`M`, `h`, `O` …).
+    In Fine Detail, Water (`w`), Deep Water (`W`) and Snow (`i`) get codes; it has no new tiles.
+  - The Python library's tiles have a `code` too, read from and written to map files.
+  - **Suggest values** for terrain heights knows salt water and foothills.
+
+### Changed
+- Coarse Detail's original tiles that match a legend type take its names: Plains is now Grassy Plains, Forest
+  Forested Plains, Hills Grassy Hills, Mountains Large Rocky Mountains, Ocean Deep Salt Water, Coast
+  Shallow Salt Water and Desert Sandy Desert (Swamp keeps its name), and the tiles are renumbered
+  in the legend's order. Colors are the same. World sets keep the copy they have, so maps already
+  painted don't change; a new map in a world set with the older Coarse Detail gets the new one as
+  `Coarse Detail (2)`.
+
 ---
 
 ## [2.1.0] - 2026-12-01

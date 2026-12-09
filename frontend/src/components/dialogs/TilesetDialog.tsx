@@ -174,7 +174,7 @@ export const TilesetDialog: React.FC<Props> = ({ onClose }) => {
               className="btn-secondary"
               onClick={() => handleLoadBuiltin(t)}
               title={t.name === 'Coarse Detail'
-                ? 'Landscape types (plains, forest, hills, mountains, ocean…) for Town scale and larger'
+                ? 'Landscape types (every terrain type of the world legend: mountains, foothills, hills, plateau, plains, forest, desert, water, ice, wetlands…) for Town scale and larger'
                 : 'Ground, floors, walls and objects (grass, stone floor, tree, door…) for Site scale and smaller'}
             >
               Add {t.name}

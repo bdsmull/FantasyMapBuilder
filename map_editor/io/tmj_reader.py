@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Union
+from typing import Optional, Union
 
 from map_editor.models.hex_map import HexMap, HexOrientation
 from map_editor.models.layer import ObjectLayer, TileLayer
@@ -130,7 +130,7 @@ def _read_tileset(ts_data: dict, map_dir: Path) -> Tileset:
         for zero_id, entry in sorted(raw_tiles.items()):
             tile_id = zero_id + 1  # convert to 1-based
             name = entry.get("type", f"Tile {tile_id}")
-            color, category = _extract_tile_props(entry.get("properties", []))
+            color, category, code = _extract_tile_props(entry.get("properties", []))
             sheet_col = zero_id % columns
             sheet_row = zero_id // columns
             tiles.append(TileDefinition(
@@ -138,6 +138,7 @@ def _read_tileset(ts_data: dict, map_dir: Path) -> Tileset:
                 name=name,
                 color=color,
                 category=category,
+                code=code,
                 sheet_col=sheet_col,
                 sheet_row=sheet_row,
             ))
@@ -168,8 +169,8 @@ def _read_tileset(ts_data: dict, map_dir: Path) -> Tileset:
 
 def _extract_tile_props(
     props: list,
-) -> tuple[tuple[int, int, int], TileCategory]:
-    """Extract color and category from a Tiled properties list."""
+) -> tuple[tuple[int, int, int], TileCategory, Optional[str]]:
+    """Extract color, category and legend code from a Tiled properties list."""
     prop_map = {p["name"]: p["value"] for p in props}
     r = int(prop_map.get("color_r", 200))
     g = int(prop_map.get("color_g", 200))
@@ -179,7 +180,8 @@ def _extract_tile_props(
         category = TileCategory[cat_name]
     except KeyError:
         category = TileCategory.TERRAIN
-    return (r, g, b), category
+    code = prop_map.get("code")
+    return (r, g, b), category, (str(code) if code else None)
 
 
 # ---------------------------------------------------------------------------

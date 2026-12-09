@@ -133,3 +133,44 @@ class TestDefaultTilesets:
     def test_make_default_hex_tileset_first_id(self):
         ts = make_default_hex_tileset(output_dir=None)
         assert ts.tiles[0].id == 1
+
+
+# The terrain types of the world legend (geography.md), by letter, and the codes the
+# editor adds for its other types (volcano, tundra, city, dungeon)
+_LEGEND_CODES = set("MmLlHhRrTtPpDdFfWwOoIiSs")
+_EXTRA_CODES = set("vuCc")
+
+
+class TestLegendCodes:
+    def test_coarse_detail_has_every_code_once(self):
+        tiles = make_default_hex_tileset(output_dir=None).tiles
+        codes = [t.code for t in tiles if t.code]
+        assert sorted(codes) == sorted(_LEGEND_CODES | _EXTRA_CODES)
+        assert len(codes) == len(tiles)
+
+    def test_coarse_detail_in_legend_order(self):
+        ts = make_default_hex_tileset(output_dir=None)
+        assert "".join(t.code for t in ts.tiles if t.code) == "MmvLlHhRrTtPpDdFfWwOoIiuSsCc"
+        names = [t.name for t in ts.tiles]
+        assert names[:5] == ["Large Rocky Mountains", "Small Rocky Mountains", "Volcano",
+                             "Large Forested Mountains", "Small Forested Mountains"]
+        assert names.index("Tundra") == names.index("Low Ice") + 1
+        assert names[-2:] == ["City", "Dungeon"]
+        assert [t.id for t in ts.tiles] == list(range(1, 29))
+
+    def test_fine_detail_codes_every_tile_once(self):
+        ts = make_default_tile_tileset(output_dir=None)
+        codes = [t.code for t in ts.tiles]
+        assert ts.count == 32 and all(codes) and len(set(codes)) == 32
+        assert [t.id for t in ts.tiles] == list(range(1, 33))
+
+    def test_fine_detail_shares_only_legend_letters_of_the_same_type(self):
+        fine = {t.code: t.name for t in make_default_tile_tileset(output_dir=None).tiles}
+        coarse = {t.code for t in make_default_hex_tileset(output_dir=None).tiles}
+        assert {fine[c] for c in fine.keys() & coarse} == {
+            "Snow", "Ice", "Tundra", "Fresh Water", "Deep Fresh Water", "Salt Water",
+            "Deep Salt Water", "Wetlands", "Swamp", "Dense Forest",
+        }
+
+    def test_codes_default_to_none(self):
+        assert TileDefinition(id=1, name="Grass", color=(0, 0, 0)).code is None

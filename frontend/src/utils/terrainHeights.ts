@@ -274,18 +274,26 @@ export function describeTerrainGaps(gaps: TerrainGap[], emptyCells: number): str
 /** [name keywords, base m, relief m], most specific first. */
 const _SUGGESTIONS: [string[], number, number][] = [
   [['deep ocean', 'abyss', 'deep sea'], -3000, 500],
-  [['ocean', 'sea'], -200, 50],
+  [['ocean', 'sea', 'deep salt water'], -200, 50],
+  [['shallow salt water', 'shallows'], -5, 2],
   [['lake', 'water', 'river', 'pond'], -2, 1],
-  [['swamp', 'marsh', 'bog', 'fen', 'wetland'], 2, 1],
+  [['swamp', 'marsh', 'bog', 'fen', 'wetland', 'mud'], 2, 1],
+  // Before 'sand', so "Sandy Desert" isn't taken for a beach
+  [['dune', 'desert'], 300, 50],
   [['beach', 'coast', 'shore', 'sand'], 2, 1],
   [['flood plain', 'floodplain'], 10, 2],
   [['high mountain', 'peak', 'summit'], 4000, 1000],
   [['volcano'], 2500, 1000],
+  // The legend's large and small mountains, rocky or forested
+  [['large mountain', 'large rocky mountain', 'large forested mountain'], 2500, 900],
+  [['small mountain', 'small rocky mountain', 'small forested mountain'], 1500, 600],
   [['mountain'], 2000, 800],
   [['highland', 'plateau', 'mesa'], 1000, 200],
+  [['foothill'], 800, 250],
   [['hill'], 400, 150],
+  // High ice: an ice sheet over high ground; low ice: ice near sea level
+  [['high ice', 'ice sheet', 'ice cap'], 2000, 500],
   [['glacier', 'ice', 'snow', 'tundra'], 200, 50],
-  [['dune', 'desert'], 300, 50],
   [['jungle', 'rainforest'], 100, 30],
   [['forest', 'wood'], 200, 50],
   [['plain', 'grass', 'meadow', 'prairie', 'steppe', 'savanna', 'farm', 'field'], 100, 20],

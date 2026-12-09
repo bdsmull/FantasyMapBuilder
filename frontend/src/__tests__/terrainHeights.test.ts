@@ -112,6 +112,28 @@ describe('suggestions', () => {
     expect(suggestTerrainHeight('Canyon')).toBeNull();
   });
 
+  it('suggests a height for every Coarse Detail terrain tile, with salt water below sea level', () => {
+    for (const tile of COARSE_DETAIL_TILESET.tiles ?? []) {
+      const category = tile.properties?.find((q) => q.name === 'category')?.value;
+      if (category === 'TERRAIN') expect(suggestTerrainHeight(tile.type ?? ''), tile.type).not.toBeNull();
+    }
+    expect(suggestTerrainHeight('Deep Salt Water')?.baseM).toBe(-200);
+    expect(suggestTerrainHeight('Shallow Salt Water')?.baseM).toBe(-5);
+    expect(suggestTerrainHeight('Deep Fresh Water')?.baseM).toBe(-2);
+    expect(suggestTerrainHeight('Forested Foothills')?.baseM).toBe(800);
+    expect(suggestTerrainHeight('Large Forested Mountains')?.baseM).toBe(2500);
+    expect(suggestTerrainHeight('Large Rocky Mountains')?.baseM).toBe(2500);
+    expect(suggestTerrainHeight('Small Rocky Mountains')?.baseM).toBe(1500);
+    expect(suggestTerrainHeight('Small Forested Mountains')?.baseM).toBe(1500);
+    expect(suggestTerrainHeight('Grassy Plateau')?.baseM).toBe(1000);
+    expect(suggestTerrainHeight('High Ice')?.baseM).toBe(2000);
+    expect(suggestTerrainHeight('Low Ice')?.baseM).toBe(200);
+    expect(suggestTerrainHeight('Sandy Desert')?.baseM).toBe(300);
+    expect(suggestTerrainHeight('Rocky Desert')?.baseM).toBe(300);
+    expect(suggestTerrainHeight('Sand')?.baseM).toBe(2);
+    expect(suggestTerrainHeight('Forested Hills')?.baseM).toBe(400);
+  });
+
   it('replaces only the height properties', () => {
     const props = withTerrainHeight(tile(0, 'x', 1, 1).properties, 5, null);
     expect(props).toEqual([{ name: 'color_r', type: 'int', value: 1 }, { name: 'heightBase', type: 'float', value: 5 }]);

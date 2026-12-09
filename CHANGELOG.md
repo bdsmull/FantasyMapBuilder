@@ -8,6 +8,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Every terrain type of the world legend in Coarse Detail** (issue #7): the built-in tileset for
+  Town scale and larger now has 28 tiles, with new tiles for small rocky mountains, forested
+  mountains, foothills (grassy, rocky, forested), rocky and forested hills, grassy plateau, rocky
+  desert, dense forest, fresh water, ice and wetlands. They're listed in the legend's order
+  (mountains, foothills and hills, plateau and plains, desert, forest, water, ice, wetlands).
+  - Every Coarse Detail tile carries a letter as a `code` property (`M`, `h`, `O` …): the
+    legend's letters, plus four the editor adds for the types the legend doesn't have, Volcano
+    (`v`), Tundra (`u`), City (`C`) and Dungeon (`c`).
+- **Fine Detail has 32 tiles**: new ground (mud, gravel, ice, tundra, dense forest), salt water
+  beside fresh, wetlands and swamp, road and path, wood floor and wall, cliff, bridge and stairs.
+  - Every Fine Detail tile has a `code` too: the legend's letter when the tile is that very type
+    (fresh and salt water, snow `i`, ice `I`, tundra, wetlands, swamp, dense forest), otherwise a
+    letter of its own that no Coarse Detail tile uses (grass `g`, stone wall `N`, door `E` …).
+  - The Python library's tiles have a `code` too, read from and written to map files.
+  - **Suggest values** for terrain heights knows salt water, foothills, large and small mountains
+    (2,500 m and 1,500 m), high ice (2,000 m) and mud.
+
+### Changed
+- Coarse Detail's original tiles that match a legend type take its names: Plains is now Grassy Plains, Forest
+  Forested Plains, Hills Grassy Hills, Mountains Large Rocky Mountains, Ocean Deep Salt Water, Coast
+  Shallow Salt Water and Desert Sandy Desert (Swamp keeps its name), and the tiles are renumbered
+  in the legend's order. Colors are the same. World sets keep the copy they have, so maps already
+  painted don't change; a new map in a world set with the older Coarse Detail gets the new one as
+  `Coarse Detail (2)`.
+- Fine Detail is reordered (ground, water, floors and walls, objects), Water and Deep Water are
+  now Fresh Water and Deep Fresh Water, and its water takes Coarse Detail's colors, so fresh and
+  salt water look the same at every scale. As with Coarse Detail, world sets keep their copy; a
+  new map in one with the older Fine Detail gets `Fine Detail (2)`.
+
 ### Fixed
 - **Create new map… in the World Sets dialog** now adds the map to the world set. Before, the
   World Sets dialog closed when the New Map dialog opened, so the map was saved but never placed:

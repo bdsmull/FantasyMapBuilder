@@ -126,7 +126,7 @@ def _tileset_to_dict(ts: Tileset, save_path: Path) -> dict[str, Any]:
         d["imageheight"] = rows * ts.tile_height
 
     # Per-tile metadata stored as custom properties so they can be
-    # reconstructed on load (name, color, category).
+    # reconstructed on load (name, color, category, legend code).
     tiles_list = []
     for t in ts.tiles:
         tile_entry: dict[str, Any] = {
@@ -139,6 +139,8 @@ def _tileset_to_dict(ts: Tileset, save_path: Path) -> dict[str, Any]:
                 {"name": "category", "type": "string", "value": t.category.name},
             ],
         }
+        if t.code:
+            tile_entry["properties"].append({"name": "code", "type": "string", "value": t.code})
         tiles_list.append(tile_entry)
     d["tiles"] = tiles_list
 

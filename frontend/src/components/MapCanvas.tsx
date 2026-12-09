@@ -128,7 +128,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
   const selectedObjectId = useViewStore((s) => s.selectedObjectId);
   // Lakes, the sea, and (when shown) streams and hollows
   const waterView = useWaterView();
-  const { selectedLineId, selectedContourId, selectedCeilingId, selectedPoint, draftLine, dragPoints, selectedGhost, showLines, openMapRequest, originDrag } = useViewStore();
+  const { selectedLineId, selectedContourId, selectedCeilingId, selectedPoint, draftLine, dragPoints, selectedGhost, showLines, showSymbols, openMapRequest, originDrag } = useViewStore();
   // Roads and rivers from ancestor and descendant maps (when they belong to this map)
   const cross = useCrossScaleStore();
   const refinementChecks = useRefinementChecks();
@@ -306,6 +306,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
         view,
         part,
         showGrid: store.showGrid,
+        showSymbols,
         onImageLoad: () => { clearHexTileCache(); requestAnimationFrame(render); },
         afterTileLayers: (c: CanvasRenderingContext2D) => {
           if (part === 'objects') { drawLines(c); return; }
@@ -691,7 +692,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     }
     for (const k of wrap.marks) drawMarks(turn(k));
     ctx.restore();
-  }, [originDrag, refinementChecks, showLines, ghosts, related, refIndex, selectedGhost, inspected, selectedSpotId, selectedWaterId, selectedObjectId, waterMode, waterView, hoverRiver, selectedLineId, selectedContourId, contourMode, selectedCeilingId, ceilingMode, headroom, selectedPoint, draftLine, dragPoints, cursorPos, activeWorldSetName, store.mapData, store.selectedTool, store.zoom, store.pan, store.showGrid, store.heights, store.heightsRev, store.elevationView, surfaceOverrides, defaultUnits, hoveredFootprint, worldSetStore, mapName, footprintMap]);
+  }, [originDrag, refinementChecks, showLines, showSymbols, ghosts, related, refIndex, selectedGhost, inspected, selectedSpotId, selectedWaterId, selectedObjectId, waterMode, waterView, hoverRiver, selectedLineId, selectedContourId, contourMode, selectedCeilingId, ceilingMode, headroom, selectedPoint, draftLine, dragPoints, cursorPos, activeWorldSetName, store.mapData, store.selectedTool, store.zoom, store.pan, store.showGrid, store.heights, store.heightsRev, store.elevationView, surfaceOverrides, defaultUnits, hoveredFootprint, worldSetStore, mapName, footprintMap]);
 
   // Fetch child map data and pre-compute footprints whenever the children or
   // parent's cell size changes. Results are cached so navigation doesn't re-fetch.

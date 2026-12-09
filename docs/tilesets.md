@@ -48,6 +48,58 @@ is saved.
 
 ---
 
+## Terrain symbols
+
+Color-only tiles also carry a small symbol, so types with similar colors are easy to tell
+apart: peaks for mountains, bumps for hills, trees for forest, waves for water, ticks for
+grass, dots for rocks, a star for ice, and for Fine Detail floors, walls, doors and stairs. They're drawn in the tile palette and on the map; on the
+map only when cells are at least 20 px on screen, so zoomed-out maps stay clean. Turn them off
+with **Terrain symbols** in the left panel's Show section (remembered in this browser).
+
+A tile's symbol comes from its [code](#legend-codes): every tile with a built-in's `code`
+gets one, in any tileset. A tile without a code can name one in a `symbol` property (a Tiled string
+property), which also overrides the code's symbol. A tile with neither gets the symbol of the
+built-in tile with its name, if there is one: that covers world sets whose copy of a built-in
+predates the codes, including the 12-tile Coarse Detail and 16-tile Fine Detail of version 2.1.0
+and earlier.
+
+| Symbol | Drawn as | Codes |
+|---|---|---|
+| `mountains-rocky-large` / `-small` | Two peaks / one peak | `M` / `m` |
+| `mountains-forested-large` / `-small` | Peaks with trees | `L` / `l` |
+| `volcano` | Cone with smoke | `v` |
+| `foothills-grassy`, `-rocky`, `-forested` | Low peaks, with grass, rocks or a tree | `H`, `R`, `T` |
+| `hills-grassy`, `-rocky`, `-forested` | Rounded hills, with grass, rocks or a tree | `h`, `r`, `t` |
+| `plateau` | Flat-topped hill | `P` |
+| `plains` | Grass | `p`, Fine Detail's grass `g` |
+| `desert-sandy` / `desert-rocky` | Dunes / scattered rocks | `D` / `d`, Fine Detail's sand `b` / gravel `G` |
+| `forest-dense` / `forest-plains` | Three trees / two trees and grass | `F` / `f` |
+| `water-deep` / `water-shallow` | Three waves / two waves (fresh and salt water differ by color) | `W` `O` / `w` `o` |
+| `ice-high` / `ice-low` | Large star / small star over a line | `I` / `i` |
+| `tundra` | Sparse grass and stones | `u` |
+| `wetlands` / `swamp` | Reeds over water / reeds and pools | `S` / `s` |
+| `city` / `dungeon` | Buildings / a doorway | `C` / `c` |
+
+Fine Detail's own types:
+
+| Symbol | Drawn as | Code |
+|---|---|---|
+| `dirt` / `mud` | Short dashes / puddles | `e` / `q` |
+| `lava` | Cracks | `V` |
+| `road` / `path` | Two edges and a center line / a dotted track | `J` / `j` |
+| `floor-stone` / `floor-wood` | Open paving / planks | `n` / `z` |
+| `wall-stone` / `wall-brick` | Large blocks / bricks | `N` / `B` |
+| `wall-wood` / `wall-ice` | Palisade / a block with a star | `Z` / `K` |
+| `cliff` | An edge with teeth on the low side | `X` |
+| `tree` / `rock` | One tree / a boulder | `y` / `k` |
+| `bridge` / `stairs` | Deck with planks / steps | `a` / `U` |
+| `door` / `chest` / `spawn` | Door with a handle / chest / a target | `E` / `x` / `A` |
+
+Tiles drawn from a sprite sheet (**Add from PNG…**) have their own art and get no symbol.
+Tiled doesn't draw the symbols; it shows the colors.
+
+---
+
 ## Built-in tilesets
 
 Two color tilesets come with the editor. They differ by level of detail, not map shape: squares

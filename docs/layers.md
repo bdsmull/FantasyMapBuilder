@@ -37,6 +37,9 @@ Lines (roads and rivers) follow the fixed **Roads & rivers** row instead of thei
 checkbox: when it's on, every line shows, whatever layer it's on, along with faded lines from
 parent and child maps. See [Roads & Rivers](roads-rivers.md#showing-lines).
 
+The **Terrain symbols** row above it shows or hides the symbols on terrain tiles (see
+[Tilesets](tilesets.md#terrain-symbols)).
+
 ### Example stack
 
 ```

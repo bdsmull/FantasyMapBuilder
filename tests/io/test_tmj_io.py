@@ -38,7 +38,7 @@ def _simple_tile_map() -> TileMap:
             ),
             TileDefinition(
                 id=2, name="Water", color=(66, 133, 244),
-                category=TileCategory.TERRAIN, code="w", sheet_col=1, sheet_row=0,
+                category=TileCategory.TERRAIN, code="w", symbol="swamp", sheet_col=1, sheet_row=0,
             ),
         ],
         first_gid=1,
@@ -193,7 +193,7 @@ def test_tileset_definition_round_trip(tmp_path):
 
 
 def test_tile_legend_code_round_trip(tmp_path):
-    """A tile's legend code is written as its `code` property and read back; no code, no property."""
+    """A tile's legend code and symbol are written as properties and read back; none, no property."""
     map_ = _simple_tile_map()
     out = tmp_path / "map.tmj"
     tmj_writer.write_tile_map(map_, out)
@@ -201,10 +201,12 @@ def test_tile_legend_code_round_trip(tmp_path):
     tiles = json.loads(out.read_text(encoding="utf-8"))["tilesets"][0]["tiles"]
     assert [p["name"] for p in tiles[0]["properties"]] == ["color_r", "color_g", "color_b", "category"]
     assert {"name": "code", "type": "string", "value": "w"} in tiles[1]["properties"]
+    assert {"name": "symbol", "type": "string", "value": "swamp"} in tiles[1]["properties"]
 
     ts = tmj_reader.read_map(out).tilesets[0]
     assert ts.tile_by_id(1).code is None
     assert ts.tile_by_id(2).code == "w"
+    assert ts.tile_by_id(2).symbol == "swamp"
 
 
 def test_object_layer_round_trip(tmp_path):

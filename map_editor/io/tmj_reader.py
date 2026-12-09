@@ -130,7 +130,7 @@ def _read_tileset(ts_data: dict, map_dir: Path) -> Tileset:
         for zero_id, entry in sorted(raw_tiles.items()):
             tile_id = zero_id + 1  # convert to 1-based
             name = entry.get("type", f"Tile {tile_id}")
-            color, category, code = _extract_tile_props(entry.get("properties", []))
+            color, category, code, symbol = _extract_tile_props(entry.get("properties", []))
             sheet_col = zero_id % columns
             sheet_row = zero_id // columns
             tiles.append(TileDefinition(
@@ -139,6 +139,7 @@ def _read_tileset(ts_data: dict, map_dir: Path) -> Tileset:
                 color=color,
                 category=category,
                 code=code,
+                symbol=symbol,
                 sheet_col=sheet_col,
                 sheet_row=sheet_row,
             ))
@@ -169,8 +170,8 @@ def _read_tileset(ts_data: dict, map_dir: Path) -> Tileset:
 
 def _extract_tile_props(
     props: list,
-) -> tuple[tuple[int, int, int], TileCategory, Optional[str]]:
-    """Extract color, category and legend code from a Tiled properties list."""
+) -> tuple[tuple[int, int, int], TileCategory, Optional[str], Optional[str]]:
+    """Extract color, category, legend code and symbol from a Tiled properties list."""
     prop_map = {p["name"]: p["value"] for p in props}
     r = int(prop_map.get("color_r", 200))
     g = int(prop_map.get("color_g", 200))
@@ -181,7 +182,8 @@ def _extract_tile_props(
     except KeyError:
         category = TileCategory.TERRAIN
     code = prop_map.get("code")
-    return (r, g, b), category, (str(code) if code else None)
+    symbol = prop_map.get("symbol")
+    return (r, g, b), category, (str(code) if code else None), (str(symbol) if symbol else None)
 
 
 # ---------------------------------------------------------------------------

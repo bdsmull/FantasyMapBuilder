@@ -16,6 +16,8 @@ const _PALETTE_KEY = 'showTilePalette';
 
 const _LINES_KEY = 'showRoadsRivers';
 
+const _SYMBOLS_KEY = 'showTerrainSymbols';
+
 /** A remembered on/off setting (on unless stored as off). */
 function _stored(key: string): boolean {
   try {
@@ -88,6 +90,9 @@ export interface ViewStore {
    */
   showLines: boolean;
   setShowLines: (show: boolean) => void;
+  /** The "Terrain symbols" toggle: symbols on color-only terrain tiles. Remembered in this browser. */
+  showSymbols: boolean;
+  setShowSymbols: (show: boolean) => void;
   /** A map to open, asked for by a panel (the canvas handles unsaved changes first). */
   openMapRequest: string | null;
   requestOpenMap: (name: string | null) => void;
@@ -139,6 +144,11 @@ export const useViewStore = create<ViewStore>((set) => ({
   setShowLines: (show) => {
     try { if (typeof localStorage !== 'undefined') localStorage.setItem(_LINES_KEY, String(show)); } catch { /* not stored */ }
     set({ showLines: show });
+  },
+  showSymbols: _stored(_SYMBOLS_KEY),
+  setShowSymbols: (show) => {
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem(_SYMBOLS_KEY, String(show)); } catch { /* not stored */ }
+    set({ showSymbols: show });
   },
   openMapRequest: null,
   requestOpenMap: (name) => set({ openMapRequest: name }),

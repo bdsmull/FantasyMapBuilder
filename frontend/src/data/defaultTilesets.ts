@@ -23,7 +23,8 @@
  * Coarse Detail lists the legend's types in the legend's order, with the other types beside the
  * nearest legend type (Volcano after the rocky mountains, Tundra after the ice). A world set keeps
  * the copy it was given, so changing these doesn't change maps already painted.
- * Tiles render as solid-colored blocks using their color_r/g/b properties.
+ * Tiles render as solid-colored blocks using their color_r/g/b properties, with a terrain
+ * symbol on top (canvas/terrainSymbols.ts): from the tile's `code`, or its `symbol` property.
  * They used to be named "Default Tile" and "Default Hex"; world sets made then keep those names.
  */
 

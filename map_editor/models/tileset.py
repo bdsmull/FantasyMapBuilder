@@ -126,6 +126,7 @@ class TileDefinition:
     color: tuple[int, int, int]      # RGB, used for placeholder rendering
     category: TileCategory = TileCategory.TERRAIN
     code: Optional[str] = None       # world-legend letter (e.g. "M"), stored as the `code` property
+    symbol: Optional[str] = None     # terrain symbol drawn by the editor, when not implied by `code`
     # Pixel rect within the sprite sheet image (col, row) — set after loading
     sheet_col: int = 0
     sheet_row: int = 0
@@ -202,7 +203,7 @@ class Tileset:
         hex_shaped: bool = False,
     ) -> "Tileset":
         """
-        Build a Tileset from *tile_defs* (list of dicts with id/name/color/category, optional code)
+        Build a Tileset from *tile_defs* (list of dicts with id/name/color/category, optional code and symbol)
         and generate a PNG sprite sheet saved to *output_dir*.
 
         Parameters
@@ -225,6 +226,7 @@ class Tileset:
                 color=entry["color"],
                 category=entry["category"],
                 code=entry.get("code"),
+                symbol=entry.get("symbol"),
             )
             tiles.append(t)
 

@@ -172,5 +172,10 @@ class TestLegendCodes:
             "Deep Salt Water", "Wetlands", "Swamp", "Dense Forest",
         }
 
+    def test_builtins_take_symbols_from_codes(self):
+        # Every Coarse Detail tile has a code, which picks its symbol; none needs a symbol property
+        for ts in (make_default_hex_tileset(output_dir=None), make_default_tile_tileset(output_dir=None)):
+            assert all(t.symbol is None for t in ts.tiles)
+
     def test_codes_default_to_none(self):
         assert TileDefinition(id=1, name="Grass", color=(0, 0, 0)).code is None

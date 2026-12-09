@@ -47,6 +47,8 @@ export const ShowPanel: React.FC = () => {
   const worldSetUnits = useWorldSetStore((s) => s.activeWorldSet?.units);
   const showLines = useViewStore((s) => s.showLines);
   const setShowLines = useViewStore((s) => s.setShowLines);
+  const showSymbols = useViewStore((s) => s.showSymbols);
+  const setShowSymbols = useViewStore((s) => s.setShowSymbols);
   const cross = useCrossScaleStore();
   const surface = useWorldSurfaceStore();
   if (!mapData) return null;
@@ -59,6 +61,15 @@ export const ShowPanel: React.FC = () => {
 
   return (
     <div className="show-panel">
+      <label
+        className="layer-item"
+        style={{ cursor: 'default' }}
+        title="A symbol on each terrain tile (peaks, hills, trees, waves…), shown when cells are big enough to read"
+      >
+        <input type="checkbox" checked={showSymbols} onChange={(e) => setShowSymbols(e.target.checked)} aria-label="Show terrain symbols" />
+        <span className="layer-icon">⛰</span>
+        <span className="layer-name">Terrain symbols</span>
+      </label>
       <label
         className="layer-item roads-rivers-row"
         style={{ cursor: 'default' }}

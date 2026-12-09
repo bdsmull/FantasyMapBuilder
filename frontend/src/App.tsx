@@ -39,7 +39,6 @@ export const App: React.FC = () => {
   const leftPanelRef = useRef<HTMLElement>(null);
   const [worldSetDialogArgs, setWorldSetDialogArgs] = useState<OpenWorldSetDialogArgs>({});
   const [worldSetDialogKey, setWorldSetDialogKey] = useState<number>(0);
-  const pendingNewMapCreatedRef = useRef<((name: string) => void) | null>(null);
   const { mapData, undo, redo, setTool, setShowGrid, showGrid, saveMapToServer } = useMapStore();
   useHeightsLoader();
   const { showPalette, setShowPalette, lineClassesOpen, setLineClassesOpen } = useViewStore();
@@ -56,11 +55,6 @@ export const App: React.FC = () => {
     setWorldSetDialogArgs(args);
     setWorldSetDialogKey((k) => k + 1); // force remount so useState seeds re-init (Pitfall 5)
     setActiveDialog('worldSets');
-  }, []);
-
-  const handleRequestNewMap = useCallback((onCreated: (name: string) => void) => {
-    pendingNewMapCreatedRef.current = onCreated;
-    setActiveDialog('new');
   }, []);
 
   const handleResizePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -193,13 +187,7 @@ export const App: React.FC = () => {
       <StatusBar />
 
       {activeDialog === 'new' && (
-        <NewMapDialog
-          onClose={() => {
-            pendingNewMapCreatedRef.current = null;
-            setActiveDialog(null);
-          }}
-          onCreated={pendingNewMapCreatedRef.current ?? undefined}
-        />
+        <NewMapDialog onClose={() => setActiveDialog(null)} />
       )}
       {activeDialog === 'open' && <OpenMapDialog onClose={() => setActiveDialog(null)} />}
       {activeDialog === 'tilesets' && mapData && <TilesetDialog onClose={() => setActiveDialog(null)} />}
@@ -212,7 +200,6 @@ export const App: React.FC = () => {
           initialMapName={worldSetDialogArgs.initialMapName}
           initialAnchor={worldSetDialogArgs.initialAnchor}
           hideParent={worldSetDialogArgs.hideParent}
-          onRequestNewMap={handleRequestNewMap}
         />
       )}
       {lineClassesOpen && <LineClassesDialog onClose={() => setLineClassesOpen(false)} />}

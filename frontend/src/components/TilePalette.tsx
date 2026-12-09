@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { useMapStore } from '../store/mapStore';
 import { tilesetImageUrl } from '../api/client';
+import { CursorTooltip } from './CursorTooltip';
 
 export const TilePalette: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -132,21 +133,17 @@ export const TilePalette: React.FC = () => {
         </div>
       </div>
       {tooltip && (
-        <div style={{
-          position: 'fixed',
-          left: tooltip.x + 14,
-          top: tooltip.y + 4,
+        <CursorTooltip x={tooltip.x} y={tooltip.y} style={{
           background: 'rgba(0,0,0,0.82)',
           color: '#fff',
           padding: '2px 7px',
           borderRadius: 3,
           fontSize: 11,
-          pointerEvents: 'none',
           zIndex: 1000,
           whiteSpace: 'nowrap',
         }}>
           {tooltip.label}
-        </div>
+        </CursorTooltip>
       )}
     </>
   );

@@ -72,6 +72,7 @@ import { useCursorStore } from '../store/cursorStore';
 import { useWorldSurfaceStore, surfaceKey } from '../store/worldSurfaceStore';
 import { displayPatch } from '../utils/worldSurface';
 import type { OpenWorldSetDialogArgs } from './WorldHierarchyPanel';
+import { CursorTooltip } from './CursorTooltip';
 
 const TOOLS: Record<string, Tool> = {
   inspect: inspectTool,
@@ -954,7 +955,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
           } else {
             // First tap — show tooltip, store touched
             setTouchedFootprint(hits[0]);
-            setTooltipPos({ x: e.clientX + 12, y: e.clientY - 8 });
+            setTooltipPos({ x: e.clientX, y: e.clientY });
           }
           return; // intercept
         }
@@ -1080,9 +1081,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
         setHoveredFootprint(newHovered);
         // Tooltip
         if (newHovered !== null) {
-          const rawX = e.clientX + 12;
-          const rawY = e.clientY - 8;
-          setTooltipPos({ x: rawX, y: rawY });
+          setTooltipPos({ x: e.clientX, y: e.clientY });
         } else {
           setTooltipPos(null);
         }
@@ -1185,16 +1184,13 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
 
       {/* Footprint hover/touch tooltip */}
       {tooltipPos !== null && tooltipMapName !== null && (
-        <div
-          className="footprint-tooltip"
-          style={{ left: tooltipPos.x, top: tooltipPos.y }}
-        >
+        <CursorTooltip className="footprint-tooltip" x={tooltipPos.x} y={tooltipPos.y}>
           <div>{tooltipMapName}</div>
           {tooltipIsPlaceholder
             ? <div className="tooltip-warn">No scale set</div>
             : <div className="tooltip-scale">{tooltipChild?.zLabel ?? `Z: ${tooltipChild?.z ?? '?'}`}</div>
           }
-        </div>
+        </CursorTooltip>
       )}
 
       {/* Overlap picker popup */}

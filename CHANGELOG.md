@@ -27,6 +27,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   painted don't change; a new map in a world set with the older Coarse Detail gets the new one as
   `Coarse Detail (2)`.
 
+### Fixed
+- **Tooltips stay on screen**: the tile palette's tile names, the hierarchy panel's warnings and
+  the canvas's child-map tooltip flip to the left of the cursor near the right edge of the
+  window, and above it near the bottom, instead of running off the screen. The hierarchy
+  panel's warnings no longer also show a second time as the browser's own tooltip.
+
 ---
 
 ## [2.1.0] - 2026-12-01

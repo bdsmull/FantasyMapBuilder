@@ -56,28 +56,44 @@ and hexes work with either. A new map gets the one that suits its scale.
 World sets made before these names keep their tilesets as **Default Tile** (now Fine Detail) and
 **Default Hex** (now Coarse Detail); the tiles are the same.
 
-### "Fine Detail" — Site scale and smaller (16 tiles)
+### "Fine Detail" — Site scale and smaller (32 tiles)
 
-Ground, floors, walls and objects for rooms, dungeons and sites.
+Ground, water, floors, walls and objects for rooms, dungeons and sites.
 
 | Local ID | Name | Category | Code |
 |----------|------|----------|------|
-| 0 | Grass | Terrain | |
-| 1 | Dirt | Terrain | |
-| 2 | Sand | Terrain | |
-| 3 | Stone Floor | Terrain | |
-| 4 | Water | Terrain | `w` |
-| 5 | Deep Water | Terrain | `W` |
-| 6 | Snow | Terrain | `i` |
-| 7 | Lava | Terrain | |
-| 8 | Stone Wall | Wall | |
-| 9 | Brick Wall | Wall | |
-| 10 | Ice Wall | Wall | |
-| 11 | Tree | Object | |
-| 12 | Rock | Object | |
-| 13 | Chest | Object | |
-| 14 | Door | Object | |
-| 15 | Spawn | Special | |
+| 0 | Grass | Terrain | `g` |
+| 1 | Dirt | Terrain | `e` |
+| 2 | Mud | Terrain | `q` |
+| 3 | Sand | Terrain | `b` |
+| 4 | Gravel | Terrain | `G` |
+| 5 | Snow | Terrain | `i` |
+| 6 | Ice | Terrain | `I` |
+| 7 | Tundra | Terrain | `u` |
+| 8 | Fresh Water | Terrain | `w` |
+| 9 | Deep Fresh Water | Terrain | `W` |
+| 10 | Salt Water | Terrain | `o` |
+| 11 | Deep Salt Water | Terrain | `O` |
+| 12 | Wetlands | Terrain | `S` |
+| 13 | Swamp | Terrain | `s` |
+| 14 | Dense Forest | Terrain | `F` |
+| 15 | Lava | Terrain | `V` |
+| 16 | Road | Terrain | `J` |
+| 17 | Path | Terrain | `j` |
+| 18 | Stone Floor | Terrain | `n` |
+| 19 | Wood Floor | Terrain | `z` |
+| 20 | Stone Wall | Wall | `N` |
+| 21 | Brick Wall | Wall | `B` |
+| 22 | Wood Wall | Wall | `Z` |
+| 23 | Ice Wall | Wall | `K` |
+| 24 | Cliff | Wall | `X` |
+| 25 | Tree | Object | `y` |
+| 26 | Rock | Object | `k` |
+| 27 | Bridge | Object | `a` |
+| 28 | Stairs | Object | `U` |
+| 29 | Door | Object | `E` |
+| 30 | Chest | Object | `x` |
+| 31 | Spawn | Special | `A` |
 
 ### "Coarse Detail" — Town scale and larger (28 tiles)
 
@@ -147,14 +163,29 @@ The editor adds four codes for Coarse Detail's types that aren't in the original
 | `v` | Volcano | `C` | City |
 | `u` | Tundra | `c` | Dungeon |
 
+Fine Detail uses a legend letter only where a tile is that very type: fresh water (`w`/`W`),
+salt water (`o`/`O`), snow (`i`), ice (`I`), tundra (`u`), wetlands (`S`), swamp (`s`) and dense
+forest (`F`). Its other tiles have letters of their own, none of them used by Coarse Detail, so a
+code means one thing in both tilesets:
+
+| Code | Tile | Code | Tile | Code | Tile |
+|------|------|------|------|------|------|
+| `g` | Grass | `J` / `j` | Road / path | `X` | Cliff |
+| `e` | Dirt | `n` / `N` | Stone floor / wall | `y` | Tree |
+| `q` | Mud | `z` / `Z` | Wood floor / wall | `k` | Rock |
+| `b` | Sand | `B` | Brick wall | `a` | Bridge |
+| `G` | Gravel | `K` | Ice wall | `U` | Stairs |
+| `V` | Lava | `E` | Door | `x` | Chest |
+| | | | | `A` | Spawn |
+
 The legend's road symbols (`* = - | .`) are road classes, not tiles: see
 [Roads & Rivers](roads-rivers.md#classes).
 
 ### Existing world sets
 
 A world set keeps the copy of a built-in it was given, so updating the editor doesn't change
-it. A new map added to a world set that already has an older Coarse Detail gets the new one
-as a second tileset file, `Coarse Detail (2)`.
+it. A new map added to a world set that already has an older Coarse Detail or Fine Detail gets
+the new one as a second tileset file, `Coarse Detail (2)` or `Fine Detail (2)`.
 
 ---
 

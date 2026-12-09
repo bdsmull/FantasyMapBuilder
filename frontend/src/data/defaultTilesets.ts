@@ -1,7 +1,7 @@
 /**
  * Built-in tileset definitions, by level of detail rather than map shape (squares and
  * hexes work at any scale):
- *   Fine Detail   – ground, floors, walls and objects, for Site scale and smaller
+ *   Fine Detail   – ground, water, floors, walls and objects, for Site scale and smaller
  *   Coarse Detail – landscape types (plains, forest, mountains, salt water…), for Town scale and larger
  * Mirrors the placeholder tile data from map_editor/models/tileset.py.
  *
@@ -14,6 +14,12 @@
  *   I/i high/low ice                     S/s wetlands/swamp
  * and four codes the editor adds to the legend for its other types:
  *   v volcano   u tundra   C city   c dungeon
+ * Fine Detail gives every tile a code too: the legend's letter when the tile is that very type
+ * (w/W fresh water, o/O salt water, i snow, I ice, u tundra, S/s wetlands/swamp, F dense
+ * forest), and otherwise a letter no Coarse Detail tile uses:
+ *   g grass  e dirt  q mud  b sand  G gravel  V lava  J/j road/path  n/N stone floor/wall
+ *   z/Z wood floor/wall  B brick wall  K ice wall  X cliff  y tree  k rock  a bridge
+ *   U stairs  E door  x chest  A spawn
  * Coarse Detail lists the legend's types in the legend's order, with the other types beside the
  * nearest legend type (Volcano after the rocky mountains, Tundra after the ice). A world set keeps
  * the copy it was given, so changing these doesn't change maps already painted.
@@ -46,34 +52,50 @@ function t(
   };
 }
 
-/** 16 tiles of ground, floors, walls and objects, for detailed maps (Site scale and smaller). */
+/** 32 tiles of ground, water, floors, walls and objects, for detailed maps (Site scale and smaller). */
 export const FINE_DETAIL_TILESET: TmjTileset = {
   firstgid: 1,
   name: 'Fine Detail',
   tilewidth: 32,
   tileheight: 32,
-  tilecount: 16,
+  tilecount: 32,
   columns: 8,
   image: '',
   imagewidth: 256,
-  imageheight: 64,
+  imageheight: 128,
   tiles: [
-    t(0,  'Grass',       106, 168,  79, 'TERRAIN'),
-    t(1,  'Dirt',        180, 122,  63, 'TERRAIN'),
-    t(2,  'Sand',        230, 210, 140, 'TERRAIN'),
-    t(3,  'Stone Floor', 160, 160, 160, 'TERRAIN'),
-    t(4,  'Water',        66, 133, 244, 'TERRAIN', 'w'),
-    t(5,  'Deep Water',   30,  80, 180, 'TERRAIN', 'W'),
-    t(6,  'Snow',        230, 240, 255, 'TERRAIN', 'i'),
-    t(7,  'Lava',        220,  80,  20, 'TERRAIN'),
-    t(8,  'Stone Wall',   90,  90,  90, 'WALL'),
-    t(9,  'Brick Wall',  140,  70,  50, 'WALL'),
-    t(10, 'Ice Wall',    180, 220, 240, 'WALL'),
-    t(11, 'Tree',         39, 110,  39, 'OBJECT'),
-    t(12, 'Rock',        120, 110, 100, 'OBJECT'),
-    t(13, 'Chest',       200, 170,  50, 'OBJECT'),
-    t(14, 'Door',        140, 100,  60, 'OBJECT'),
-    t(15, 'Spawn',       255,  80, 180, 'SPECIAL'),
+    t(0,  'Grass',           106, 168,  79, 'TERRAIN', 'g'),
+    t(1,  'Dirt',            180, 122,  63, 'TERRAIN', 'e'),
+    t(2,  'Mud',              95,  75,  50, 'TERRAIN', 'q'),
+    t(3,  'Sand',            230, 210, 140, 'TERRAIN', 'b'),
+    t(4,  'Gravel',          170, 160, 145, 'TERRAIN', 'G'),
+    t(5,  'Snow',            230, 240, 255, 'TERRAIN', 'i'),
+    t(6,  'Ice',             200, 235, 255, 'TERRAIN', 'I'),
+    t(7,  'Tundra',          190, 210, 220, 'TERRAIN', 'u'),
+    t(8,  'Fresh Water',      95, 170, 175, 'TERRAIN', 'w'),
+    t(9,  'Deep Fresh Water', 35, 115, 140, 'TERRAIN', 'W'),
+    t(10, 'Salt Water',       90, 160, 220, 'TERRAIN', 'o'),
+    t(11, 'Deep Salt Water',  30,  80, 180, 'TERRAIN', 'O'),
+    t(12, 'Wetlands',         95, 135, 105, 'TERRAIN', 'S'),
+    t(13, 'Swamp',            80, 110,  60, 'TERRAIN', 's'),
+    t(14, 'Dense Forest',     20,  80,  30, 'TERRAIN', 'F'),
+    t(15, 'Lava',            220,  80,  20, 'TERRAIN', 'V'),
+    t(16, 'Road',            105, 100,  95, 'TERRAIN', 'J'),
+    t(17, 'Path',            195, 165, 115, 'TERRAIN', 'j'),
+    t(18, 'Stone Floor',     160, 160, 160, 'TERRAIN', 'n'),
+    t(19, 'Wood Floor',      175, 130,  80, 'TERRAIN', 'z'),
+    t(20, 'Stone Wall',       90,  90,  90, 'WALL', 'N'),
+    t(21, 'Brick Wall',      140,  70,  50, 'WALL', 'B'),
+    t(22, 'Wood Wall',       105,  70,  40, 'WALL', 'Z'),
+    t(23, 'Ice Wall',        180, 220, 240, 'WALL', 'K'),
+    t(24, 'Cliff',           115, 100,  85, 'WALL', 'X'),
+    t(25, 'Tree',             39, 110,  39, 'OBJECT', 'y'),
+    t(26, 'Rock',            120, 110, 100, 'OBJECT', 'k'),
+    t(27, 'Bridge',          170, 110,  50, 'OBJECT', 'a'),
+    t(28, 'Stairs',          200, 195, 180, 'OBJECT', 'U'),
+    t(29, 'Door',            140, 100,  60, 'OBJECT', 'E'),
+    t(30, 'Chest',           200, 170,  50, 'OBJECT', 'x'),
+    t(31, 'Spawn',           255,  80, 180, 'SPECIAL', 'A'),
   ],
 };
 

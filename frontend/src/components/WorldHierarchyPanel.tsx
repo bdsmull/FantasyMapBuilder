@@ -14,6 +14,7 @@ import type { WorldSetNode } from '../types/worldSet';
 import type { TmjMap } from '../types/tmj';
 import { useEdgeFits } from './useEdgeFits';
 import { useRefinementChecks } from './useRefinementChecks';
+import { CursorTooltip } from './CursorTooltip';
 
 export interface OpenWorldSetDialogArgs {
   initialView?: 'list' | 'nodes' | 'configure';
@@ -235,9 +236,8 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog }) =
           {warnings.length > 0 && (
             <span
               className="hierarchy-badge"
-              title={warnings.join('\n')}
-              onMouseEnter={(e) => setTooltip({ warnings, x: e.clientX + 12, y: e.clientY + 12 })}
-              onMouseMove={(e) => setTooltip({ warnings, x: e.clientX + 12, y: e.clientY + 12 })}
+              onMouseEnter={(e) => setTooltip({ warnings, x: e.clientX, y: e.clientY })}
+              onMouseMove={(e) => setTooltip({ warnings, x: e.clientX, y: e.clientY })}
               onMouseLeave={() => setTooltip(null)}
             >
               ⚠
@@ -317,9 +317,9 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog }) =
       )}
 
       {tooltip && (
-        <div className="hierarchy-tooltip" style={{ top: tooltip.y, left: tooltip.x }}>
+        <CursorTooltip className="hierarchy-tooltip" x={tooltip.x} y={tooltip.y}>
           {tooltip.warnings.join('\n')}
-        </div>
+        </CursorTooltip>
       )}
     </div>
   );

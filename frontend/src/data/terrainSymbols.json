@@ -1,0 +1,30 @@
+{
+  "byCode": {
+    "M": "mountains-rocky-large", "m": "mountains-rocky-small",
+    "L": "mountains-forested-large", "l": "mountains-forested-small",
+    "H": "foothills-grassy", "h": "hills-grassy",
+    "R": "foothills-rocky", "r": "hills-rocky",
+    "T": "foothills-forested", "t": "hills-forested",
+    "P": "plateau", "p": "plains",
+    "D": "desert-sandy", "d": "desert-rocky",
+    "F": "forest-dense", "f": "forest-plains",
+    "W": "water-deep", "w": "water-shallow",
+    "O": "water-deep", "o": "water-shallow",
+    "I": "ice-high", "i": "ice-low",
+    "S": "wetlands", "s": "swamp",
+    "v": "volcano", "u": "tundra", "C": "city", "c": "dungeon",
+    "g": "plains", "e": "dirt", "q": "mud", "b": "desert-sandy", "G": "desert-rocky", "V": "lava",
+    "J": "road", "j": "path", "n": "floor-stone", "z": "floor-wood",
+    "N": "wall-stone", "B": "wall-brick", "Z": "wall-wood", "K": "wall-ice", "X": "cliff",
+    "y": "tree", "k": "rock", "a": "bridge", "U": "stairs", "E": "door", "x": "chest", "A": "spawn"
+  },
+  "byBuiltinName": {
+    "volcano": "volcano", "tundra": "tundra", "city": "city", "dungeon": "dungeon",
+    "plains": "plains", "forest": "forest-plains", "hills": "hills-grassy", "mountains": "mountains-rocky-large",
+    "ocean": "water-deep", "coast": "water-shallow", "desert": "desert-sandy", "swamp": "swamp",
+    "grass": "plains", "dirt": "dirt", "sand": "desert-sandy", "stone floor": "floor-stone",
+    "water": "water-shallow", "deep water": "water-deep", "snow": "ice-low", "lava": "lava",
+    "stone wall": "wall-stone", "brick wall": "wall-brick", "ice wall": "wall-ice",
+    "tree": "tree", "rock": "rock", "chest": "chest", "door": "door", "spawn": "spawn"
+  }
+}

@@ -19,7 +19,7 @@ The editor works with complete (embedded) tilesets. The server converts:
 Image paths seen by the editor are URLs (``/api/world_sets/<ws>/tilesets/<file>``);
 color-only tilesets have ``image: ""`` in the editor, which draws tile colors. On disk
 they get a generated swatch PNG (marked by the ``mapeditor.swatch`` property) so Tiled
-can draw them too, stretched to the grid cell.
+can draw them too, stretched to the grid cell, with the editor's terrain symbols on them.
 """
 
 from __future__ import annotations
@@ -32,6 +32,8 @@ import shutil
 from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import quote, unquote
+
+from server import terrain_symbols
 
 TILESETS_DIR = "tilesets"
 SWATCH_PROPERTY = "mapeditor.swatch"
@@ -99,8 +101,9 @@ def _tile_color(tile: dict) -> tuple[int, int, int]:
 
 
 def write_swatch(tileset: dict, path: Path) -> None:
-    """Write a PNG sprite sheet with each tile filled with its color, and point
-    the tileset's image fields at it (file name relative to the .tsj)."""
+    """Write a PNG sprite sheet with each tile filled with its color and its terrain
+    symbol drawn over it, as in the editor, and point the tileset's image fields at it
+    (file name relative to the .tsj)."""
     from PIL import Image  # imported lazily: only needed when saving tilesets
 
     tw, th = int(tileset["tilewidth"]), int(tileset["tileheight"])
@@ -109,9 +112,14 @@ def write_swatch(tileset: dict, path: Path) -> None:
     columns = max(1, int(tileset.get("columns") or 1))
     rows = max(1, math.ceil(count / columns))
     image = Image.new("RGBA", (columns * tw, rows * th), (0, 0, 0, 0))
+    with_symbols = min(tw, th) >= terrain_symbols.MIN_SYMBOL_TILE_PX
     for tile in tiles:
         x, y = (tile["id"] % columns) * tw, (tile["id"] // columns) * th
-        image.paste((*_tile_color(tile), 255), (x, y, x + tw, y + th))
+        color = _tile_color(tile)
+        image.paste((*color, 255), (x, y, x + tw, y + th))
+        symbol = terrain_symbols.tile_symbol(tile) if with_symbols else None
+        if symbol:
+            terrain_symbols.draw_symbol(image, symbol, x, y, tw, th, color)
     image.save(path)
 
     tileset.update({

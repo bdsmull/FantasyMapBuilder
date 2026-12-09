@@ -38,6 +38,7 @@ FantasyMapBuilder/
 │   ├── main.py                  # App, CORS, routers, serves frontend/dist
 │   ├── data_dir.py              # Where the data folder is; safe names
 │   ├── tileset_files.py         # Inline / externalize .tsj tilesets, swatch images
+│   ├── terrain_symbols.py       # Terrain symbols drawn on swatches (mirrors terrainSymbols.ts)
 │   ├── heights.py               # Height TIFF + mask read/write
 │   ├── world_heights.py         # Whole-world height rasters: build, rebuild after changes
 │   ├── map_scales.py            # Scale presets; writes each map's metersPerUnit on save
@@ -60,7 +61,8 @@ FantasyMapBuilder/
 │   ├── types/                   # tmj.ts (Tiled JSON), worldSet.ts
 │   ├── api/                     # client.ts (fetch wrappers), tmjFile.ts (custom properties ↔ fields)
 │   ├── data/                    # mapScales.json (scale table; the server reads it too), mapScales.ts,
-│   │                            # lineClasses.ts, defaultTilesets.ts
+│   │                            # lineClasses.ts, defaultTilesets.ts, terrainSymbols.json (symbol
+│   │                            # tables; the server reads it too)
 │   ├── store/
 │   │   ├── mapStore.ts          # The open map, heights, tools, undo/redo
 │   │   ├── worldSetStore.ts     # The active world set

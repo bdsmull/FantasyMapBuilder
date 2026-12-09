@@ -69,6 +69,7 @@ branch cancels the run still in progress.
 | `tests/api/test_api.py` | Map CRUD, upload, download, Tiled-style formatting |
 | `tests/api/test_world_sets.py` | World set CRUD, data folder |
 | `tests/api/test_tilesets.py` | External `.tsj` tilesets, swatches, image upload and serving |
+| `tests/api/test_terrain_symbols.py` | Terrain symbols on swatches: same symbols and tables as the editor, each drawn inside its tile |
 | `tests/api/test_heights.py` | Height TIFF and mask storage, binary API |
 | `tests/api/test_world_heights.py` | World height rasters: the build against the shared test suite, rebuilding after changes, API |
 | `tests/api/test_mapsets.py` | `.mapset` export and import |

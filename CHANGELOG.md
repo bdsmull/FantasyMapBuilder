@@ -33,6 +33,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   least 20 px on screen; **Terrain symbols** in the Show section turns them off.
   - Hovering a tile in the palette shows its legend code after its name, e.g. *Grassy Hills (h)*.
   - The palette is drawn at twice the resolution, so it stays sharp when the panel is wide.
+  - **In Tiled too** (issue #7): the swatch image written for a color-only tileset has the
+    symbols drawn on its tiles. It's rewritten when a map using the tileset is saved, so older
+    world sets show them in Tiled after their next save.
 
 ### Changed
 - Coarse Detail's original tiles that match a legend type take its names: Plains is now Grassy Plains, Forest

@@ -14,10 +14,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   mountains, foothills (grassy, rocky, forested), rocky and forested hills, grassy plateau, rocky
   desert, dense forest, fresh water, ice and wetlands. They're listed in the legend's order
   (mountains, foothills and hills, plateau and plains, desert, forest, water, ice, wetlands).
-  - A tile that matches a legend type carries its letter as a `code` property (`M`, `h`, `O` …).
-    In Fine Detail, Water (`w`), Deep Water (`W`) and Snow (`i`) get codes; it has no new tiles.
+  - Every Coarse Detail tile carries a letter as a `code` property (`M`, `h`, `O` …): the
+    legend's letters, plus four the editor adds for the types the legend doesn't have, Volcano
+    (`v`), Tundra (`u`), City (`C`) and Dungeon (`c`). In Fine Detail, Water (`w`), Deep Water
+    (`W`) and Snow (`i`) get codes; it has no new tiles.
   - The Python library's tiles have a `code` too, read from and written to map files.
-  - **Suggest values** for terrain heights knows salt water and foothills.
+  - **Suggest values** for terrain heights knows salt water, foothills, large and small mountains
+    (2,500 m and 1,500 m) and high ice (2,000 m).
 
 ### Changed
 - Coarse Detail's original tiles that match a legend type take its names: Plains is now Grassy Plains, Forest

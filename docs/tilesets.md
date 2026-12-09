@@ -89,7 +89,7 @@ mountains), tundra (after the ice), city and dungeon.
 |----------|------|----------|------|
 | 0 | Large Rocky Mountains | Terrain | `M` |
 | 1 | Small Rocky Mountains | Terrain | `m` |
-| 2 | Volcano | Terrain |  |
+| 2 | Volcano | Terrain | `v` |
 | 3 | Large Forested Mountains | Terrain | `L` |
 | 4 | Small Forested Mountains | Terrain | `l` |
 | 5 | Grassy Foothills | Terrain | `H` |
@@ -110,11 +110,11 @@ mountains), tundra (after the ice), city and dungeon.
 | 20 | Shallow Salt Water | Terrain | `o` |
 | 21 | High Ice | Terrain | `I` |
 | 22 | Low Ice | Terrain | `i` |
-| 23 | Tundra | Terrain |  |
+| 23 | Tundra | Terrain | `u` |
 | 24 | Wetlands | Terrain | `S` |
 | 25 | Swamp | Terrain | `s` |
-| 26 | City | Object |  |
-| 27 | Dungeon | Special |  |
+| 26 | City | Object | `C` |
+| 27 | Dungeon | Special | `c` |
 
 Up to version 2.1.0, Coarse Detail had 12 tiles: Plains, Forest, Hills, Mountains, Ocean, Coast,
 Desert, Swamp, Tundra, Volcano, City and Dungeon (IDs 0–11 in that order). Seven of them now
@@ -122,7 +122,8 @@ have legend names: Grassy Plains, Forested Plains, Grassy Hills, Large Rocky Mou
 Salt Water, Shallow Salt Water and Sandy Desert.
 
 Each built-in tile carries `color_r`, `color_g`, `color_b` and `category` properties, and a
-`code` property when it matches a legend type.
+`code` property: every Coarse Detail tile has one, and Fine Detail's tiles that match a legend
+type.
 
 ### Legend codes
 
@@ -138,6 +139,13 @@ so a grid of letters can be matched to tiles.
 | `R` / `r` | Rocky foothills / hills | `W` / `w` | Deep / shallow fresh water |
 | `T` / `t` | Forested foothills / hills | `O` / `o` | Deep / shallow salt water |
 | `I` / `i` | High / low ice | `S` / `s` | Wetlands / swamp |
+
+The editor adds four codes for Coarse Detail's types that aren't in the original legend:
+
+| Code | Terrain | Code | Terrain |
+|------|---------|------|---------|
+| `v` | Volcano | `C` | City |
+| `u` | Tundra | `c` | Dungeon |
 
 The legend's road symbols (`* = - | .`) are road classes, not tiles: see
 [Roads & Rivers](roads-rivers.md#classes).

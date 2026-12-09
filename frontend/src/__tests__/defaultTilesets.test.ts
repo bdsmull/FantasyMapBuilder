@@ -4,6 +4,8 @@ import type { TmjTileset } from '../types/tmj';
 
 /** The terrain types of the world legend (geography.md), by letter. */
 const _LEGEND_CODES = 'MmLlHhRrTtPpDdFfWwOoIiSs'.split('');
+/** Codes the editor adds for its other types: volcano, tundra, city, dungeon. */
+const _EXTRA_CODES = 'vuCc'.split('');
 
 function codes(ts: TmjTileset): Record<string, string> {
   const out: Record<string, string> = {};
@@ -15,14 +17,15 @@ function codes(ts: TmjTileset): Record<string, string> {
 }
 
 describe('built-in tilesets', () => {
-  it('Coarse Detail has a tile for every legend code, once each', () => {
-    expect(Object.values(codes(COARSE_DETAIL_TILESET)).sort()).toEqual([..._LEGEND_CODES].sort());
+  it('Coarse Detail has a tile for every legend code and the added ones, once each', () => {
+    expect(Object.values(codes(COARSE_DETAIL_TILESET)).sort()).toEqual([..._LEGEND_CODES, ..._EXTRA_CODES].sort());
+    expect(Object.keys(codes(COARSE_DETAIL_TILESET))).toHaveLength(COARSE_DETAIL_TILESET.tiles.length);
   });
 
   it('Coarse Detail lists the legend types in the legend order, the others beside them', () => {
     const tiles = COARSE_DETAIL_TILESET.tiles ?? [];
     const coded = tiles.map((t) => t.properties?.find((p) => p.name === TILE_CODE)?.value).filter((c) => c !== undefined);
-    expect(coded).toEqual(_LEGEND_CODES);
+    expect(coded).toEqual('MmvLlHhRrTtPpDdFfWwOoIiuSsCc'.split(''));
     const names = tiles.map((t) => t.type);
     expect(names.slice(0, 5)).toEqual([
       'Large Rocky Mountains', 'Small Rocky Mountains', 'Volcano', 'Large Forested Mountains', 'Small Forested Mountains',

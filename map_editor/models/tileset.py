@@ -60,11 +60,13 @@ _PLACEHOLDER_TILES: list[dict] = [
 #   P/p grassy plateau/plains   D/d sandy/rocky desert     F/f dense forest/forested plains
 #   W/w deep/shallow fresh water         O/o deep/shallow salt water
 #   I/i high/low ice                     S/s wetlands/swamp
+# and four codes the editor adds to the legend for its other types:
+#   v volcano   u tundra   C city   c dungeon
 # In the legend's order, with the other types beside the nearest legend type.
 _PLACEHOLDER_HEX_TILES: list[dict] = [
     {"id": 1, "name": "Large Rocky Mountains",    "color": (110, 100, 110), "category": TileCategory.TERRAIN, "code": "M"},
     {"id": 2, "name": "Small Rocky Mountains",    "color": (140, 130, 135), "category": TileCategory.TERRAIN, "code": "m"},
-    {"id": 3, "name": "Volcano",                  "color": (180,  50,  20), "category": TileCategory.TERRAIN},
+    {"id": 3, "name": "Volcano",                  "color": (180,  50,  20), "category": TileCategory.TERRAIN, "code": "v"},
     {"id": 4, "name": "Large Forested Mountains", "color": ( 40,  75,  55), "category": TileCategory.TERRAIN, "code": "L"},
     {"id": 5, "name": "Small Forested Mountains", "color": ( 60,  95,  65), "category": TileCategory.TERRAIN, "code": "l"},
     {"id": 6, "name": "Grassy Foothills",         "color": (125, 150,  75), "category": TileCategory.TERRAIN, "code": "H"},
@@ -85,11 +87,11 @@ _PLACEHOLDER_HEX_TILES: list[dict] = [
     {"id": 21, "name": "Shallow Salt Water",       "color": ( 90, 160, 220), "category": TileCategory.TERRAIN, "code": "o"},
     {"id": 22, "name": "High Ice",                 "color": (200, 235, 255), "category": TileCategory.TERRAIN, "code": "I"},
     {"id": 23, "name": "Low Ice",                  "color": (236, 244, 252), "category": TileCategory.TERRAIN, "code": "i"},
-    {"id": 24, "name": "Tundra",                   "color": (190, 210, 220), "category": TileCategory.TERRAIN},
+    {"id": 24, "name": "Tundra",                   "color": (190, 210, 220), "category": TileCategory.TERRAIN, "code": "u"},
     {"id": 25, "name": "Wetlands",                 "color": ( 95, 135, 105), "category": TileCategory.TERRAIN, "code": "S"},
     {"id": 26, "name": "Swamp",                    "color": ( 80, 110,  60), "category": TileCategory.TERRAIN, "code": "s"},
-    {"id": 27, "name": "City",                     "color": (190, 190, 190), "category": TileCategory.OBJECT},
-    {"id": 28, "name": "Dungeon",                  "color": ( 80,  60,  80), "category": TileCategory.SPECIAL},
+    {"id": 27, "name": "City",                     "color": (190, 190, 190), "category": TileCategory.OBJECT, "code": "C"},
+    {"id": 28, "name": "Dungeon",                  "color": ( 80,  60,  80), "category": TileCategory.SPECIAL, "code": "c"},
 ]
 
 

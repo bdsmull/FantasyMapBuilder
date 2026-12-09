@@ -15,7 +15,8 @@
  * Coarse Detail lists the legend's types in the legend's order, with the other types beside the
  * nearest legend type (Volcano after the rocky mountains, Tundra after the ice). A world set keeps
  * the copy it was given, so changing these doesn't change maps already painted.
- * Tiles render as solid-colored blocks using their color_r/g/b properties.
+ * Tiles render as solid-colored blocks using their color_r/g/b properties, with a terrain
+ * symbol on top (canvas/terrainSymbols.ts): from the tile's `code`, or its `symbol` property.
  * They used to be named "Default Tile" and "Default Hex"; world sets made then keep those names.
  */
 
@@ -30,6 +31,7 @@ function t(
   r: number, g: number, b: number,
   cat: string,
   code?: string,
+  symbol?: string,
 ): TmjTileEntry {
   return {
     id,
@@ -40,6 +42,7 @@ function t(
       { name: 'color_b', type: 'int', value: b },
       { name: 'category', type: 'string', value: cat },
       ...(code ? [{ name: TILE_CODE, type: 'string' as const, value: code }] : []),
+      ...(symbol ? [{ name: 'symbol', type: 'string' as const, value: symbol }] : []),
     ],
   };
 }
@@ -89,7 +92,7 @@ export const COARSE_DETAIL_TILESET: TmjTileset = {
   tiles: [
     t(0,  'Large Rocky Mountains',   110, 100, 110, 'TERRAIN', 'M'),
     t(1,  'Small Rocky Mountains',   140, 130, 135, 'TERRAIN', 'm'),
-    t(2,  'Volcano',                 180,  50,  20, 'TERRAIN'),
+    t(2,  'Volcano',                 180,  50,  20, 'TERRAIN', undefined, 'volcano'),
     t(3,  'Large Forested Mountains', 40,  75,  55, 'TERRAIN', 'L'),
     t(4,  'Small Forested Mountains', 60,  95,  65, 'TERRAIN', 'l'),
     t(5,  'Grassy Foothills',        125, 150,  75, 'TERRAIN', 'H'),
@@ -110,11 +113,11 @@ export const COARSE_DETAIL_TILESET: TmjTileset = {
     t(20, 'Shallow Salt Water',       90, 160, 220, 'TERRAIN', 'o'),
     t(21, 'High Ice',                200, 235, 255, 'TERRAIN', 'I'),
     t(22, 'Low Ice',                 236, 244, 252, 'TERRAIN', 'i'),
-    t(23, 'Tundra',                  190, 210, 220, 'TERRAIN'),
+    t(23, 'Tundra',                  190, 210, 220, 'TERRAIN', undefined, 'tundra'),
     t(24, 'Wetlands',                 95, 135, 105, 'TERRAIN', 'S'),
     t(25, 'Swamp',                    80, 110,  60, 'TERRAIN', 's'),
-    t(26, 'City',                    190, 190, 190, 'OBJECT'),
-    t(27, 'Dungeon',                  80,  60,  80, 'SPECIAL'),
+    t(26, 'City',                    190, 190, 190, 'OBJECT', undefined, 'city'),
+    t(27, 'Dungeon',                  80,  60,  80, 'SPECIAL', undefined, 'dungeon'),
   ],
 };
 

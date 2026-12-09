@@ -12,6 +12,7 @@ import type { TmjMap, TmjTileLayer, TmjObjectLayer } from '../types/tmj';
 import { isTileLayer, isObjectLayer } from '../types/tmj';
 import type { ViewState } from './canvasUtils';
 import { getTileInfo, objectColor } from './canvasUtils';
+import { MIN_SYMBOL_CELL_PX, symbolInk, symbolStamp, tileSymbol } from './terrainSymbols';
 
 const BACKGROUND = '#141414';
 const GRID_COLOR = 'rgba(0,0,0,0.27)';
@@ -19,6 +20,8 @@ const GRID_COLOR = 'rgba(0,0,0,0.27)';
 export interface RenderOptions {
   view: ViewState;
   showGrid: boolean;
+  /** Draw terrain symbols on color-only tiles when cells are big enough (terrainSymbols.ts). */
+  showSymbols?: boolean;
   /** Called when a sprite-sheet image finishes loading (to trigger a re-render). */
   onImageLoad: () => void;
   /**
@@ -45,7 +48,7 @@ export function renderTileMap(
   map: TmjMap,
   options: RenderOptions,
 ): void {
-  const { view, showGrid, onImageLoad, afterTileLayers, lineStyle, part } = options;
+  const { view, showGrid, showSymbols, onImageLoad, afterTileLayers, lineStyle, part } = options;
   const { zoom, pan } = view;
 
   if (!part) {
@@ -65,7 +68,7 @@ export function renderTileMap(
     if (layer.visible) {
       ctx.globalAlpha = layer.opacity;
       if (isTileLayer(layer)) {
-        drawTileLayer(ctx, map, layer, view, onImageLoad);
+        drawTileLayer(ctx, map, layer, view, onImageLoad, !!showSymbols);
       } else if (isObjectLayer(layer)) {
         drawObjectLayer(ctx, layer, map.tilewidth, zoom, lineStyle);
       }
@@ -93,10 +96,14 @@ function drawTileLayer(
   layer: TmjTileLayer,
   view: ViewState,
   onImageLoad: () => void,
+  showSymbols: boolean,
 ): void {
   const { zoom, pan } = view;
   const tw = map.tilewidth;
   const th = map.tileheight;
+  // Symbols fill most of the cell's shorter side, centered
+  const symbolSize = Math.min(tw, th) * zoom * 0.84;
+  const withSymbols = showSymbols && Math.min(tw, th) * zoom >= MIN_SYMBOL_CELL_PX;
   // Only the cells in view (ctx is already moved by the pan)
   const c0 = Math.max(0, Math.floor(-pan.x / (tw * zoom))), c1 = Math.min(layer.width - 1, Math.floor((ctx.canvas.width - pan.x) / (tw * zoom)));
   const r0 = Math.max(0, Math.floor(-pan.y / (th * zoom))), r1 = Math.min(layer.height - 1, Math.floor((ctx.canvas.height - pan.y) / (th * zoom)));
@@ -128,6 +135,9 @@ function drawTileLayer(
         // Placeholder: solid color rectangle
         ctx.fillStyle = `rgb(${info.color[0]},${info.color[1]},${info.color[2]})`;
         ctx.fillRect(dx, dy, tw * zoom, th * zoom);
+        const symbol = withSymbols ? tileSymbol(info.entry) : null;
+        const stamp = symbol && symbolStamp(symbol, symbolSize, symbolInk(info.color));
+        if (stamp) ctx.drawImage(stamp, dx + (tw * zoom - stamp.width) / 2, dy + (th * zoom - stamp.height) / 2);
       }
     }
   }

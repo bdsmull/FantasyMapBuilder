@@ -2,6 +2,11 @@ import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { useMapStore } from '../store/mapStore';
 import { tilesetImageUrl } from '../api/client';
 import { CursorTooltip } from './CursorTooltip';
+import { drawTerrainSymbol, symbolInk, tileSymbol } from '../canvas/terrainSymbols';
+import { TILE_CODE } from '../data/defaultTilesets';
+
+/** Palette canvas pixels per tile pixel. */
+const _RESOLUTION = 2;
 
 export const TilePalette: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -21,12 +26,15 @@ export const TilePalette: React.FC = () => {
     const tw = tileset.tilewidth;
     const th = tileset.tileheight;
 
-    canvas.width = cols * tw;
-    canvas.height = rows * th;
+    // Drawn at twice the tiles' size, so symbols stay sharp when the panel stretches it
+    canvas.width = cols * tw * _RESOLUTION;
+    canvas.height = rows * th * _RESOLUTION;
+    ctx.setTransform(_RESOLUTION, 0, 0, _RESOLUTION, 0, 0);
 
     if (tileset.image) {
       const img = new Image();
       img.onload = () => {
+        ctx.imageSmoothingEnabled = false; // sprite art stays crisp at 2×
         ctx.drawImage(img, 0, 0);
         highlightSelected(ctx, tileset, tw, th);
       };
@@ -34,7 +42,7 @@ export const TilePalette: React.FC = () => {
     } else {
       // Placeholder: draw colored rectangles
       ctx.fillStyle = '#222';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillRect(0, 0, cols * tw, rows * th);
       for (const tile of tileset.tiles) {
         const lid = tile.id;
         const tx = (lid % cols) * tw;
@@ -45,6 +53,11 @@ export const TilePalette: React.FC = () => {
         const b = Number(props['color_b'] ?? 200);
         ctx.fillStyle = `rgb(${r},${g},${b})`;
         ctx.fillRect(tx + 1, ty + 1, tw - 2, th - 2);
+        const symbol = tileSymbol(tile);
+        if (symbol) {
+          const size = Math.min(tw, th) * 0.8;
+          drawTerrainSymbol(ctx, symbol, tx + (tw - size) / 2, ty + (th - size) / 2, size, symbolInk([r, g, b]));
+        }
       }
       highlightSelected(ctx, tileset, tw, th);
     }
@@ -74,12 +87,12 @@ export const TilePalette: React.FC = () => {
     if (!tileset) return null;
     const canvas = canvasRef.current!;
     const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    const col = Math.floor((e.clientX - rect.left) * scaleX / tileset.tilewidth);
-    const row = Math.floor((e.clientY - rect.top) * scaleY / tileset.tileheight);
-    const lid = row * (tileset.columns || 8) + col;
-    return (lid >= 0 && lid < tileset.tilecount) ? lid : null;
+    const cols = tileset.columns || 8;
+    const rows = Math.ceil(tileset.tilecount / cols);
+    const col = Math.floor(((e.clientX - rect.left) / rect.width) * cols);
+    const row = Math.floor(((e.clientY - rect.top) / rect.height) * rows);
+    const lid = row * cols + col;
+    return (col >= 0 && col < cols && lid >= 0 && lid < tileset.tilecount) ? lid : null;
   };
 
   const onMouseMove = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -87,7 +100,8 @@ export const TilePalette: React.FC = () => {
     if (lid === null) { setTooltip(null); return; }
     const entry = tileset?.tiles.find((t) => t.id === lid);
     if (entry?.type) {
-      setTooltip({ label: entry.type, x: e.clientX, y: e.clientY });
+      const code = entry.properties.find((p) => p.name === TILE_CODE)?.value;
+      setTooltip({ label: typeof code === 'string' ? `${entry.type} (${code})` : entry.type, x: e.clientX, y: e.clientY });
     } else {
       setTooltip(null);
     }
@@ -97,18 +111,8 @@ export const TilePalette: React.FC = () => {
 
   const onClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!tileset) return;
-    const canvas = canvasRef.current!;
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    const px = (e.clientX - rect.left) * scaleX;
-    const py = (e.clientY - rect.top) * scaleY;
-    const col = Math.floor(px / tileset.tilewidth);
-    const row = Math.floor(py / tileset.tileheight);
-    const lid = row * (tileset.columns || 8) + col;
-    if (lid >= 0 && lid < tileset.tilecount) {
-      setActiveGid(tileset.firstgid + lid);
-    }
+    const lid = tileAtEvent(e);
+    if (lid !== null) setActiveGid(tileset.firstgid + lid);
   }, [tileset, setActiveGid]);
 
   if (!tileset) {
@@ -128,7 +132,7 @@ export const TilePalette: React.FC = () => {
             onClick={onClick}
             onMouseMove={onMouseMove}
             onMouseLeave={onMouseLeave}
-            style={{ display: 'block', width: '100%', cursor: 'pointer', imageRendering: 'pixelated' }}
+            style={{ display: 'block', width: '100%', cursor: 'pointer', imageRendering: tileset?.image ? 'pixelated' : 'auto' }}
           />
         </div>
       </div>

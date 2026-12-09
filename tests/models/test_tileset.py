@@ -159,5 +159,11 @@ class TestLegendCodes:
         assert {t.name: t.code for t in ts.tiles if t.code} == {"Water": "w", "Deep Water": "W", "Snow": "i"}
         assert ts.count == 16
 
+    def test_uncoded_coarse_tiles_name_a_symbol(self):
+        ts = make_default_hex_tileset(output_dir=None)
+        assert {t.name: t.symbol for t in ts.tiles if not t.code} == {
+            "Volcano": "volcano", "Tundra": "tundra", "City": "city", "Dungeon": "dungeon",
+        }
+
     def test_codes_default_to_none(self):
         assert TileDefinition(id=1, name="Grass", color=(0, 0, 0)).code is None

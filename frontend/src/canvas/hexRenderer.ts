@@ -18,6 +18,7 @@ import { getTileInfo, objectColor } from './canvasUtils';
 import { drawLabel } from './tileRenderer';
 import type { HexLayout } from './hexGeometry';
 import { hexLayout, hexTopLeft, hexPolygon } from './hexGeometry';
+import { MIN_SYMBOL_CELL_PX, symbolInk, symbolStamp, tileSymbol } from './terrainSymbols';
 
 const BACKGROUND = '#141414';
 const GRID_COLOR = 'rgba(0,0,0,0.4)';
@@ -37,6 +38,8 @@ export function clearHexTileCache(): void {
 export interface HexRenderOptions {
   view: ViewState;
   showGrid: boolean;
+  /** Draw terrain symbols on color-only tiles when cells are big enough (terrainSymbols.ts). */
+  showSymbols?: boolean;
   onImageLoad: () => void;
   /**
    * Drawn right after the last tile layer, before object layers (e.g. the elevation
@@ -104,7 +107,7 @@ export function renderHexMap(
   map: TmjMap,
   options: HexRenderOptions,
 ): void {
-  const { view, showGrid, onImageLoad, afterTileLayers, lineStyle, part } = options;
+  const { view, showGrid, showSymbols, onImageLoad, afterTileLayers, lineStyle, part } = options;
   const { zoom, pan } = view;
   const layout = hexLayout(map);
 
@@ -127,7 +130,7 @@ export function renderHexMap(
     if (layer.visible) {
       ctx.globalAlpha = layer.opacity;
       if (isTileLayer(layer)) {
-        drawHexTileLayer(ctx, map, layer, layout, zoom, onImageLoad, vis);
+        drawHexTileLayer(ctx, map, layer, layout, zoom, onImageLoad, vis, !!showSymbols);
       } else if (isObjectLayer(layer)) {
         drawHexObjectLayer(ctx, layer, zoom, lineStyle);
       }
@@ -194,8 +197,13 @@ function drawHexTileLayer(
   zoom: number,
   onImageLoad: () => void,
   vis: { c0: number; c1: number; r0: number; r1: number },
+  showSymbols: boolean,
 ): void {
   const polygon = hexPolygon(layout);
+  // Symbols fit inside the hex: a square box on its center, about the size of the inscribed circle
+  const inner = Math.min(layout.tileWidth, layout.tileHeight) * zoom;
+  const symbolSize = inner * 0.72;
+  const withSymbols = showSymbols && inner >= MIN_SYMBOL_CELL_PX;
   const c0 = Math.max(0, vis.c0); const c1 = Math.min(layer.width - 1, vis.c1);
   const r0 = Math.max(0, vis.r0); const r1 = Math.min(layer.height - 1, vis.r1);
 
@@ -221,6 +229,12 @@ function drawHexTileLayer(
         _traceHex(ctx, polygon, x, y, zoom);
         ctx.fillStyle = `rgb(${info.color[0]},${info.color[1]},${info.color[2]})`;
         ctx.fill();
+        const symbol = withSymbols ? tileSymbol(info.entry) : null;
+        const stamp = symbol && symbolStamp(symbol, symbolSize, symbolInk(info.color));
+        if (stamp) {
+          const cx = x + (layout.tileWidth * zoom) / 2, cy = y + (layout.tileHeight * zoom) / 2;
+          ctx.drawImage(stamp, cx - stamp.width / 2, cy - stamp.height / 2);
+        }
       }
     }
   }

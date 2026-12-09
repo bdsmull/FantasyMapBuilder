@@ -64,7 +64,7 @@ _PLACEHOLDER_TILES: list[dict] = [
 _PLACEHOLDER_HEX_TILES: list[dict] = [
     {"id": 1, "name": "Large Rocky Mountains",    "color": (110, 100, 110), "category": TileCategory.TERRAIN, "code": "M"},
     {"id": 2, "name": "Small Rocky Mountains",    "color": (140, 130, 135), "category": TileCategory.TERRAIN, "code": "m"},
-    {"id": 3, "name": "Volcano",                  "color": (180,  50,  20), "category": TileCategory.TERRAIN},
+    {"id": 3, "name": "Volcano",                  "color": (180,  50,  20), "category": TileCategory.TERRAIN, "symbol": "volcano"},
     {"id": 4, "name": "Large Forested Mountains", "color": ( 40,  75,  55), "category": TileCategory.TERRAIN, "code": "L"},
     {"id": 5, "name": "Small Forested Mountains", "color": ( 60,  95,  65), "category": TileCategory.TERRAIN, "code": "l"},
     {"id": 6, "name": "Grassy Foothills",         "color": (125, 150,  75), "category": TileCategory.TERRAIN, "code": "H"},
@@ -85,11 +85,11 @@ _PLACEHOLDER_HEX_TILES: list[dict] = [
     {"id": 21, "name": "Shallow Salt Water",       "color": ( 90, 160, 220), "category": TileCategory.TERRAIN, "code": "o"},
     {"id": 22, "name": "High Ice",                 "color": (200, 235, 255), "category": TileCategory.TERRAIN, "code": "I"},
     {"id": 23, "name": "Low Ice",                  "color": (236, 244, 252), "category": TileCategory.TERRAIN, "code": "i"},
-    {"id": 24, "name": "Tundra",                   "color": (190, 210, 220), "category": TileCategory.TERRAIN},
+    {"id": 24, "name": "Tundra",                   "color": (190, 210, 220), "category": TileCategory.TERRAIN, "symbol": "tundra"},
     {"id": 25, "name": "Wetlands",                 "color": ( 95, 135, 105), "category": TileCategory.TERRAIN, "code": "S"},
     {"id": 26, "name": "Swamp",                    "color": ( 80, 110,  60), "category": TileCategory.TERRAIN, "code": "s"},
-    {"id": 27, "name": "City",                     "color": (190, 190, 190), "category": TileCategory.OBJECT},
-    {"id": 28, "name": "Dungeon",                  "color": ( 80,  60,  80), "category": TileCategory.SPECIAL},
+    {"id": 27, "name": "City",                     "color": (190, 190, 190), "category": TileCategory.OBJECT, "symbol": "city"},
+    {"id": 28, "name": "Dungeon",                  "color": ( 80,  60,  80), "category": TileCategory.SPECIAL, "symbol": "dungeon"},
 ]
 
 
@@ -102,6 +102,7 @@ class TileDefinition:
     color: tuple[int, int, int]      # RGB, used for placeholder rendering
     category: TileCategory = TileCategory.TERRAIN
     code: Optional[str] = None       # world-legend letter (e.g. "M"), stored as the `code` property
+    symbol: Optional[str] = None     # terrain symbol drawn by the editor, when not implied by `code`
     # Pixel rect within the sprite sheet image (col, row) — set after loading
     sheet_col: int = 0
     sheet_row: int = 0
@@ -178,7 +179,7 @@ class Tileset:
         hex_shaped: bool = False,
     ) -> "Tileset":
         """
-        Build a Tileset from *tile_defs* (list of dicts with id/name/color/category, optional code)
+        Build a Tileset from *tile_defs* (list of dicts with id/name/color/category, optional code and symbol)
         and generate a PNG sprite sheet saved to *output_dir*.
 
         Parameters
@@ -201,6 +202,7 @@ class Tileset:
                 color=entry["color"],
                 category=entry["category"],
                 code=entry.get("code"),
+                symbol=entry.get("symbol"),
             )
             tiles.append(t)
 

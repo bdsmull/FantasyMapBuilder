@@ -48,6 +48,44 @@ is saved.
 
 ---
 
+## Terrain symbols
+
+Color-only tiles also carry a small symbol, so types with similar colors are easy to tell
+apart: peaks for mountains, bumps for hills, trees for forest, waves for water, ticks for
+grass, dots for rocks, a star for ice. They're drawn in the tile palette and on the map; on the
+map only when cells are at least 20 px on screen, so zoomed-out maps stay clean. Turn them off
+with **Terrain symbols** in the left panel's Show section (remembered in this browser).
+
+A tile's symbol comes from its [legend code](#legend-codes): every tile with a `code` gets one,
+in any tileset. A tile without a code can name one in a `symbol` property (a Tiled string
+property); the built-ins do this for Volcano, Tundra, City and Dungeon. A `symbol` property also
+overrides the code's symbol. A tile with neither gets the symbol of the built-in tile with its
+name, if there is one: that covers world sets whose copy of a built-in predates codes and
+symbols, including the 12-tile Coarse Detail of version 2.1.0 and earlier (Plains, Forest,
+Hills, Mountains, Ocean, Coast, Desert, Swamp, Tundra, Volcano, City, Dungeon).
+
+| Symbol | Drawn as | Legend codes |
+|---|---|---|
+| `mountains-rocky-large` / `-small` | Two peaks / one peak | `M` / `m` |
+| `mountains-forested-large` / `-small` | Peaks with trees | `L` / `l` |
+| `volcano` | Cone with smoke | |
+| `foothills-grassy`, `-rocky`, `-forested` | Low peaks, with grass, rocks or a tree | `H`, `R`, `T` |
+| `hills-grassy`, `-rocky`, `-forested` | Rounded hills, with grass, rocks or a tree | `h`, `r`, `t` |
+| `plateau` | Flat-topped hill | `P` |
+| `plains` | Grass | `p` |
+| `desert-sandy` / `desert-rocky` | Dunes / scattered rocks | `D` / `d` |
+| `forest-dense` / `forest-plains` | Three trees / two trees and grass | `F` / `f` |
+| `water-deep` / `water-shallow` | Three waves / two waves (fresh and salt water differ by color) | `W` `O` / `w` `o` |
+| `ice-high` / `ice-low` | Large star / small star over a line | `I` / `i` |
+| `tundra` | Sparse grass and stones | |
+| `wetlands` / `swamp` | Reeds over water / reeds and pools | `S` / `s` |
+| `city` / `dungeon` | Buildings / a doorway | |
+
+Tiles drawn from a sprite sheet (**Add from PNG…**) have their own art and get no symbol.
+Tiled doesn't draw the symbols; it shows the colors.
+
+---
+
 ## Built-in tilesets
 
 Two color tilesets come with the editor. They differ by level of detail, not map shape: squares

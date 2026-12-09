@@ -10,12 +10,17 @@
  * which may predate the codes and symbols. Other tiles, and tiles drawn from a sprite
  * sheet, get none.
  *
+ * The code and name tables are data/terrainSymbols.json, which the server reads too: it
+ * draws the same symbols into the swatch PNG it writes for Tiled (server/terrain_symbols.py
+ * mirrors the drawings below; change both together).
+ *
  * Each symbol is drawn in a unit box (0..1 both ways, y down) in one ink: dark on
  * light colors, light on dark ones. Stamps are cached per symbol, size and ink, so
  * drawing a map is one drawImage per cell.
  */
 
 import type { TmjTileEntry } from '../types/tmj';
+import symbolTables from '../data/terrainSymbols.json';
 
 /** Tile property naming a tile's symbol (one of TERRAIN_SYMBOLS). */
 export const TILE_SYMBOL = 'symbol';
@@ -43,41 +48,14 @@ const _SYMBOL_SET = new Set<string>(TERRAIN_SYMBOLS);
  * (v u C c) and Fine Detail's own. Fresh and salt water share a symbol, as do Fine Detail's
  * grass, sand and gravel with plains, sandy desert and rocky desert; their colors differ.
  */
-export const SYMBOL_BY_CODE: Record<string, TerrainSymbol> = {
-  M: 'mountains-rocky-large', m: 'mountains-rocky-small',
-  L: 'mountains-forested-large', l: 'mountains-forested-small',
-  H: 'foothills-grassy', h: 'hills-grassy',
-  R: 'foothills-rocky', r: 'hills-rocky',
-  T: 'foothills-forested', t: 'hills-forested',
-  P: 'plateau', p: 'plains',
-  D: 'desert-sandy', d: 'desert-rocky',
-  F: 'forest-dense', f: 'forest-plains',
-  W: 'water-deep', w: 'water-shallow',
-  O: 'water-deep', o: 'water-shallow',
-  I: 'ice-high', i: 'ice-low',
-  S: 'wetlands', s: 'swamp',
-  v: 'volcano', u: 'tundra', C: 'city', c: 'dungeon',
-  // Fine Detail
-  g: 'plains', e: 'dirt', q: 'mud', b: 'desert-sandy', G: 'desert-rocky', V: 'lava',
-  J: 'road', j: 'path', n: 'floor-stone', z: 'floor-wood',
-  N: 'wall-stone', B: 'wall-brick', Z: 'wall-wood', K: 'wall-ice', X: 'cliff',
-  y: 'tree', k: 'rock', a: 'bridge', U: 'stairs', E: 'door', x: 'chest', A: 'spawn',
-};
+export const SYMBOL_BY_CODE = symbolTables.byCode as Record<string, TerrainSymbol>;
 
 /**
  * Symbols of built-in tiles by name (lower case), for copies saved without `code` or `symbol`:
  * Coarse Detail's names before 2.2.0 and its tiles that had no code, and Fine Detail's 16 tiles
  * before 2.2.0.
  */
-const _SYMBOL_BY_BUILTIN_NAME: Record<string, TerrainSymbol> = {
-  volcano: 'volcano', tundra: 'tundra', city: 'city', dungeon: 'dungeon',
-  plains: 'plains', forest: 'forest-plains', hills: 'hills-grassy', mountains: 'mountains-rocky-large',
-  ocean: 'water-deep', coast: 'water-shallow', desert: 'desert-sandy', swamp: 'swamp',
-  grass: 'plains', dirt: 'dirt', sand: 'desert-sandy', 'stone floor': 'floor-stone',
-  water: 'water-shallow', 'deep water': 'water-deep', snow: 'ice-low', lava: 'lava',
-  'stone wall': 'wall-stone', 'brick wall': 'wall-brick', 'ice wall': 'wall-ice',
-  tree: 'tree', rock: 'rock', chest: 'chest', door: 'door', spawn: 'spawn',
-};
+const _SYMBOL_BY_BUILTIN_NAME = symbolTables.byBuiltinName as Record<string, TerrainSymbol>;
 
 const _bySymbolEntry = new WeakMap<TmjTileEntry, TerrainSymbol | null>();
 
@@ -279,7 +257,7 @@ const _DRAW: Record<TerrainSymbol, (c: Ctx) => void> = {
   },
   'path': (c) => {
     c.save();
-    c.setLineDash([0.08, 0.07]);
+    c.setLineDash([0.04, 0.13]); // gaps wider than the round caps (a line width) close
     c.beginPath(); c.moveTo(0.1, 0.78); c.bezierCurveTo(0.4, 0.78, 0.6, 0.22, 0.9, 0.22); c.stroke();
     c.restore();
   },

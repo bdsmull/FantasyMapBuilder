@@ -12,7 +12,8 @@ map in it refers to. Change a tile (its name, color, or height settings) and eve
 tileset shows the change. Tiled opens these files directly.
 
 Color-only tilesets also get a generated swatch image (`tilesets/<Name>.png`) so Tiled can show
-them; the editor draws them from each tile's `color_r` / `color_g` / `color_b` properties.
+them, with each tile's [terrain symbol](#terrain-symbols); the editor draws them from each tile's
+`color_r` / `color_g` / `color_b` properties.
 
 ---
 
@@ -96,7 +97,12 @@ Fine Detail's own types:
 | `door` / `chest` / `spawn` | Door with a handle / chest / a target | `E` / `x` / `A` |
 
 Tiles drawn from a sprite sheet (**Add from PNG…**) have their own art and get no symbol.
-Tiled doesn't draw the symbols; it shows the colors.
+
+**In Tiled:** the swatch image the editor writes for a color-only tileset has the symbols drawn
+on its tiles, so Tiled shows them too. The swatch is rewritten whenever a map using the tileset is
+saved, so a world set saved before this shows plain colors in Tiled until one of its maps is saved
+again. The symbol is sized to fit inside a hex (Tiled stretches each tile to the map's cell), and
+tiles smaller than 16 px get none. Tiled shows them at every zoom; there's no toggle.
 
 ---
 

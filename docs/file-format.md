@@ -79,7 +79,7 @@ Object `x`, `y` are map pixels, as in Tiled.
 Each world set keeps its tilesets as Tiled **external tilesets** in `tilesets/`, shared by its
 maps (`"source": "../tilesets/<Name>.tsj"`). Saving a map writes its tilesets back to these files,
 so edits are shared. A color-only tileset gets a generated swatch PNG next to it, marked with
-`mapeditor.swatch`. See [Tilesets](tilesets.md).
+`mapeditor.swatch`: each tile's color with its terrain symbol drawn over it. See [Tilesets](tilesets.md).
 
 ---
 

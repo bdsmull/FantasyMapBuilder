@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+---
+
+## [2.2.0] - 2026-12-09
+
 ### Added
 - **Every terrain type of the world legend in Coarse Detail** (issue #7): the built-in tileset for
   Town scale and larger now has 28 tiles, with new tiles for small rocky mountains, forested
@@ -27,10 +31,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     (2,500 m and 1,500 m), high ice (2,000 m) and mud.
 - **Terrain symbols**: color-only tiles show a small symbol (peaks, hills, trees, waves, grass,
   rocks, ice, and for Fine Detail floors, walls, doors, stairs…) in the tile palette and on the
-  map, so similar colors are easy to tell apart. A tile's `code` picks its symbol; a `symbol` property sets one for other tiles;
-  and tiles with neither that are named like a built-in tile get its symbol, so older world sets
-  (and their 12-tile Coarse Detail and 16-tile Fine Detail) show symbols too. On the map they show when cells are at
-  least 20 px on screen; **Terrain symbols** in the Show section turns them off.
+  map, so similar colors are easy to tell apart. A tile's `code` picks its symbol; a `symbol`
+  property sets one for other tiles; and tiles with neither that are named like a built-in tile
+  get its symbol, so older world sets (and their 12-tile Coarse Detail and 16-tile Fine Detail)
+  show symbols too. On the map they show when cells are at least 20 px on screen; **Terrain
+  symbols** in the Show section turns them off.
   - Hovering a tile in the palette shows its legend code after its name, e.g. *Grassy Hills (h)*.
   - The palette is drawn at twice the resolution, so it stays sharp when the panel is wide.
   - **In Tiled too** (issue #7): the swatch image written for a color-only tileset has the
@@ -38,12 +43,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     world sets show them in Tiled after their next save.
 
 ### Changed
-- Coarse Detail's original tiles that match a legend type take its names: Plains is now Grassy Plains, Forest
-  Forested Plains, Hills Grassy Hills, Mountains Large Rocky Mountains, Ocean Deep Salt Water, Coast
-  Shallow Salt Water and Desert Sandy Desert (Swamp keeps its name), and the tiles are renumbered
-  in the legend's order. Colors are the same. World sets keep the copy they have, so maps already
-  painted don't change; a new map in a world set with the older Coarse Detail gets the new one as
-  `Coarse Detail (2)`.
+- Coarse Detail's original tiles that match a legend type take its names: Plains is now Grassy
+  Plains, Forest Forested Plains, Hills Grassy Hills, Mountains Large Rocky Mountains, Ocean Deep
+  Salt Water, Coast Shallow Salt Water and Desert Sandy Desert (Swamp keeps its name), and the
+  tiles are renumbered in the legend's order. Colors are the same. World sets keep the copy they
+  have, so maps already painted don't change; a new map in a world set with the older Coarse
+  Detail gets the new one as `Coarse Detail (2)`.
 - Fine Detail is reordered (ground, water, floors and walls, objects), Water and Deep Water are
   now Fresh Water and Deep Fresh Water, and its water takes Coarse Detail's colors, so fresh and
   salt water look the same at every scale. As with Coarse Detail, world sets keep their copy; a

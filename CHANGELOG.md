@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- **Create new map… in the World Sets dialog** now adds the map to the world set. Before, the
+  World Sets dialog closed when the New Map dialog opened, so the map was saved but never placed:
+  it didn't appear in the hierarchy, and creating it again said the name was taken. The New Map
+  dialog now opens on top, and the new map comes back selected, ready to **Add**. It also no
+  longer offers to discard the open map's changes, which it leaves alone.
 - **Tooltips stay on screen**: the tile palette's tile names, the hierarchy panel's warnings and
   the canvas's child-map tooltip flip to the left of the cursor near the right edge of the
   window, and above it near the bottom, instead of running off the screen. The hierarchy

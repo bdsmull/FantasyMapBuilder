@@ -16,16 +16,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (mountains, foothills and hills, plateau and plains, desert, forest, water, ice, wetlands).
   - Every Coarse Detail tile carries a letter as a `code` property (`M`, `h`, `O` …): the
     legend's letters, plus four the editor adds for the types the legend doesn't have, Volcano
-    (`v`), Tundra (`u`), City (`C`) and Dungeon (`c`). In Fine Detail, Water (`w`), Deep Water
-    (`W`) and Snow (`i`) get codes; it has no new tiles.
+    (`v`), Tundra (`u`), City (`C`) and Dungeon (`c`).
+- **Fine Detail has 32 tiles**: new ground (mud, gravel, ice, tundra, dense forest), salt water
+  beside fresh, wetlands and swamp, road and path, wood floor and wall, cliff, bridge and stairs.
+  - Every Fine Detail tile has a `code` too: the legend's letter when the tile is that very type
+    (fresh and salt water, snow `i`, ice `I`, tundra, wetlands, swamp, dense forest), otherwise a
+    letter of its own that no Coarse Detail tile uses (grass `g`, stone wall `N`, door `E` …).
   - The Python library's tiles have a `code` too, read from and written to map files.
   - **Suggest values** for terrain heights knows salt water, foothills, large and small mountains
-    (2,500 m and 1,500 m) and high ice (2,000 m).
-- **Terrain symbols**: color-only terrain tiles show a small symbol (peaks, hills, trees, waves,
-  grass, rocks, ice…) in the tile palette and on the map, so similar colors are easy to tell
-  apart. A tile's legend `code` picks its symbol; a `symbol` property sets one for other tiles;
+    (2,500 m and 1,500 m), high ice (2,000 m) and mud.
+- **Terrain symbols**: color-only tiles show a small symbol (peaks, hills, trees, waves, grass,
+  rocks, ice, and for Fine Detail floors, walls, doors, stairs…) in the tile palette and on the
+  map, so similar colors are easy to tell apart. A tile's `code` picks its symbol; a `symbol` property sets one for other tiles;
   and tiles with neither that are named like a built-in tile get its symbol, so older world sets
-  (and their 12-tile Coarse Detail) show symbols too. On the map they show when cells are at
+  (and their 12-tile Coarse Detail and 16-tile Fine Detail) show symbols too. On the map they show when cells are at
   least 20 px on screen; **Terrain symbols** in the Show section turns them off.
   - Hovering a tile in the palette shows its legend code after its name, e.g. *Grassy Hills (h)*.
   - The palette is drawn at twice the resolution, so it stays sharp when the panel is wide.
@@ -37,6 +41,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in the legend's order. Colors are the same. World sets keep the copy they have, so maps already
   painted don't change; a new map in a world set with the older Coarse Detail gets the new one as
   `Coarse Detail (2)`.
+- Fine Detail is reordered (ground, water, floors and walls, objects), Water and Deep Water are
+  now Fresh Water and Deep Fresh Water, and its water takes Coarse Detail's colors, so fresh and
+  salt water look the same at every scale. As with Coarse Detail, world sets keep their copy; a
+  new map in one with the older Fine Detail gets `Fine Detail (2)`.
 
 ### Fixed
 - **Create new map… in the World Sets dialog** now adds the map to the world set. Before, the

@@ -52,18 +52,18 @@ is saved.
 
 Color-only tiles also carry a small symbol, so types with similar colors are easy to tell
 apart: peaks for mountains, bumps for hills, trees for forest, waves for water, ticks for
-grass, dots for rocks, a star for ice. They're drawn in the tile palette and on the map; on the
+grass, dots for rocks, a star for ice, and for Fine Detail floors, walls, doors and stairs. They're drawn in the tile palette and on the map; on the
 map only when cells are at least 20 px on screen, so zoomed-out maps stay clean. Turn them off
 with **Terrain symbols** in the left panel's Show section (remembered in this browser).
 
-A tile's symbol comes from its [legend code](#legend-codes): every tile with a `code` gets one,
-in any tileset. A tile without a code can name one in a `symbol` property (a Tiled string
+A tile's symbol comes from its [code](#legend-codes): every tile with a built-in's `code`
+gets one, in any tileset. A tile without a code can name one in a `symbol` property (a Tiled string
 property), which also overrides the code's symbol. A tile with neither gets the symbol of the
 built-in tile with its name, if there is one: that covers world sets whose copy of a built-in
-predates the codes, including the 12-tile Coarse Detail of version 2.1.0 and earlier (Plains, Forest,
-Hills, Mountains, Ocean, Coast, Desert, Swamp, Tundra, Volcano, City, Dungeon).
+predates the codes, including the 12-tile Coarse Detail and 16-tile Fine Detail of version 2.1.0
+and earlier.
 
-| Symbol | Drawn as | Legend codes |
+| Symbol | Drawn as | Codes |
 |---|---|---|
 | `mountains-rocky-large` / `-small` | Two peaks / one peak | `M` / `m` |
 | `mountains-forested-large` / `-small` | Peaks with trees | `L` / `l` |
@@ -71,14 +71,29 @@ Hills, Mountains, Ocean, Coast, Desert, Swamp, Tundra, Volcano, City, Dungeon).
 | `foothills-grassy`, `-rocky`, `-forested` | Low peaks, with grass, rocks or a tree | `H`, `R`, `T` |
 | `hills-grassy`, `-rocky`, `-forested` | Rounded hills, with grass, rocks or a tree | `h`, `r`, `t` |
 | `plateau` | Flat-topped hill | `P` |
-| `plains` | Grass | `p` |
-| `desert-sandy` / `desert-rocky` | Dunes / scattered rocks | `D` / `d` |
+| `plains` | Grass | `p`, Fine Detail's grass `g` |
+| `desert-sandy` / `desert-rocky` | Dunes / scattered rocks | `D` / `d`, Fine Detail's sand `b` / gravel `G` |
 | `forest-dense` / `forest-plains` | Three trees / two trees and grass | `F` / `f` |
 | `water-deep` / `water-shallow` | Three waves / two waves (fresh and salt water differ by color) | `W` `O` / `w` `o` |
 | `ice-high` / `ice-low` | Large star / small star over a line | `I` / `i` |
 | `tundra` | Sparse grass and stones | `u` |
 | `wetlands` / `swamp` | Reeds over water / reeds and pools | `S` / `s` |
 | `city` / `dungeon` | Buildings / a doorway | `C` / `c` |
+
+Fine Detail's own types:
+
+| Symbol | Drawn as | Code |
+|---|---|---|
+| `dirt` / `mud` | Short dashes / puddles | `e` / `q` |
+| `lava` | Cracks | `V` |
+| `road` / `path` | Two edges and a center line / a dotted track | `J` / `j` |
+| `floor-stone` / `floor-wood` | Open paving / planks | `n` / `z` |
+| `wall-stone` / `wall-brick` | Large blocks / bricks | `N` / `B` |
+| `wall-wood` / `wall-ice` | Palisade / a block with a star | `Z` / `K` |
+| `cliff` | An edge with teeth on the low side | `X` |
+| `tree` / `rock` | One tree / a boulder | `y` / `k` |
+| `bridge` / `stairs` | Deck with planks / steps | `a` / `U` |
+| `door` / `chest` / `spawn` | Door with a handle / chest / a target | `E` / `x` / `A` |
 
 Tiles drawn from a sprite sheet (**Add from PNG…**) have their own art and get no symbol.
 Tiled doesn't draw the symbols; it shows the colors.
@@ -93,28 +108,44 @@ and hexes work with either. A new map gets the one that suits its scale.
 World sets made before these names keep their tilesets as **Default Tile** (now Fine Detail) and
 **Default Hex** (now Coarse Detail); the tiles are the same.
 
-### "Fine Detail" — Site scale and smaller (16 tiles)
+### "Fine Detail" — Site scale and smaller (32 tiles)
 
-Ground, floors, walls and objects for rooms, dungeons and sites.
+Ground, water, floors, walls and objects for rooms, dungeons and sites.
 
 | Local ID | Name | Category | Code |
 |----------|------|----------|------|
-| 0 | Grass | Terrain | |
-| 1 | Dirt | Terrain | |
-| 2 | Sand | Terrain | |
-| 3 | Stone Floor | Terrain | |
-| 4 | Water | Terrain | `w` |
-| 5 | Deep Water | Terrain | `W` |
-| 6 | Snow | Terrain | `i` |
-| 7 | Lava | Terrain | |
-| 8 | Stone Wall | Wall | |
-| 9 | Brick Wall | Wall | |
-| 10 | Ice Wall | Wall | |
-| 11 | Tree | Object | |
-| 12 | Rock | Object | |
-| 13 | Chest | Object | |
-| 14 | Door | Object | |
-| 15 | Spawn | Special | |
+| 0 | Grass | Terrain | `g` |
+| 1 | Dirt | Terrain | `e` |
+| 2 | Mud | Terrain | `q` |
+| 3 | Sand | Terrain | `b` |
+| 4 | Gravel | Terrain | `G` |
+| 5 | Snow | Terrain | `i` |
+| 6 | Ice | Terrain | `I` |
+| 7 | Tundra | Terrain | `u` |
+| 8 | Fresh Water | Terrain | `w` |
+| 9 | Deep Fresh Water | Terrain | `W` |
+| 10 | Salt Water | Terrain | `o` |
+| 11 | Deep Salt Water | Terrain | `O` |
+| 12 | Wetlands | Terrain | `S` |
+| 13 | Swamp | Terrain | `s` |
+| 14 | Dense Forest | Terrain | `F` |
+| 15 | Lava | Terrain | `V` |
+| 16 | Road | Terrain | `J` |
+| 17 | Path | Terrain | `j` |
+| 18 | Stone Floor | Terrain | `n` |
+| 19 | Wood Floor | Terrain | `z` |
+| 20 | Stone Wall | Wall | `N` |
+| 21 | Brick Wall | Wall | `B` |
+| 22 | Wood Wall | Wall | `Z` |
+| 23 | Ice Wall | Wall | `K` |
+| 24 | Cliff | Wall | `X` |
+| 25 | Tree | Object | `y` |
+| 26 | Rock | Object | `k` |
+| 27 | Bridge | Object | `a` |
+| 28 | Stairs | Object | `U` |
+| 29 | Door | Object | `E` |
+| 30 | Chest | Object | `x` |
+| 31 | Spawn | Special | `A` |
 
 ### "Coarse Detail" — Town scale and larger (28 tiles)
 
@@ -184,14 +215,29 @@ The editor adds four codes for Coarse Detail's types that aren't in the original
 | `v` | Volcano | `C` | City |
 | `u` | Tundra | `c` | Dungeon |
 
+Fine Detail uses a legend letter only where a tile is that very type: fresh water (`w`/`W`),
+salt water (`o`/`O`), snow (`i`), ice (`I`), tundra (`u`), wetlands (`S`), swamp (`s`) and dense
+forest (`F`). Its other tiles have letters of their own, none of them used by Coarse Detail, so a
+code means one thing in both tilesets:
+
+| Code | Tile | Code | Tile | Code | Tile |
+|------|------|------|------|------|------|
+| `g` | Grass | `J` / `j` | Road / path | `X` | Cliff |
+| `e` | Dirt | `n` / `N` | Stone floor / wall | `y` | Tree |
+| `q` | Mud | `z` / `Z` | Wood floor / wall | `k` | Rock |
+| `b` | Sand | `B` | Brick wall | `a` | Bridge |
+| `G` | Gravel | `K` | Ice wall | `U` | Stairs |
+| `V` | Lava | `E` | Door | `x` | Chest |
+| | | | | `A` | Spawn |
+
 The legend's road symbols (`* = - | .`) are road classes, not tiles: see
 [Roads & Rivers](roads-rivers.md#classes).
 
 ### Existing world sets
 
 A world set keeps the copy of a built-in it was given, so updating the editor doesn't change
-it. A new map added to a world set that already has an older Coarse Detail gets the new one
-as a second tileset file, `Coarse Detail (2)`.
+it. A new map added to a world set that already has an older Coarse Detail or Fine Detail gets
+the new one as a second tileset file, `Coarse Detail (2)` or `Fine Detail (2)`.
 
 ---
 

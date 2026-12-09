@@ -158,10 +158,19 @@ class TestLegendCodes:
         assert names[-2:] == ["City", "Dungeon"]
         assert [t.id for t in ts.tiles] == list(range(1, 29))
 
-    def test_fine_detail_codes_only_matching_tiles(self):
+    def test_fine_detail_codes_every_tile_once(self):
         ts = make_default_tile_tileset(output_dir=None)
-        assert {t.name: t.code for t in ts.tiles if t.code} == {"Water": "w", "Deep Water": "W", "Snow": "i"}
-        assert ts.count == 16
+        codes = [t.code for t in ts.tiles]
+        assert ts.count == 32 and all(codes) and len(set(codes)) == 32
+        assert [t.id for t in ts.tiles] == list(range(1, 33))
+
+    def test_fine_detail_shares_only_legend_letters_of_the_same_type(self):
+        fine = {t.code: t.name for t in make_default_tile_tileset(output_dir=None).tiles}
+        coarse = {t.code for t in make_default_hex_tileset(output_dir=None).tiles}
+        assert {fine[c] for c in fine.keys() & coarse} == {
+            "Snow", "Ice", "Tundra", "Fresh Water", "Deep Fresh Water", "Salt Water",
+            "Deep Salt Water", "Wetlands", "Swamp", "Dense Forest",
+        }
 
     def test_builtins_take_symbols_from_codes(self):
         # Every Coarse Detail tile has a code, which picks its symbol; none needs a symbol property

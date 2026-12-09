@@ -34,8 +34,28 @@ describe('built-in tilesets', () => {
     expect(names.slice(-2)).toEqual(['City', 'Dungeon']);
   });
 
-  it('Fine Detail codes only the tiles that match a legend type', () => {
-    expect(codes(FINE_DETAIL_TILESET)).toEqual({ Water: 'w', 'Deep Water': 'W', Snow: 'i' });
+  it('Fine Detail gives every tile its own code', () => {
+    const fine = codes(FINE_DETAIL_TILESET);
+    expect(Object.keys(fine)).toHaveLength(32);
+    expect(FINE_DETAIL_TILESET.tiles).toHaveLength(32);
+    expect(new Set(Object.values(fine)).size).toBe(32);
+  });
+
+  it('Fine Detail uses a legend letter only on that very type, and no other Coarse Detail letter', () => {
+    const fine = codes(FINE_DETAIL_TILESET);
+    const coarse = codes(COARSE_DETAIL_TILESET);
+    const shared = Object.entries(fine).filter(([, c]) => Object.values(coarse).includes(c));
+    expect(Object.fromEntries(shared)).toEqual({
+      Snow: 'i', Ice: 'I', Tundra: 'u',
+      'Fresh Water': 'w', 'Deep Fresh Water': 'W', 'Salt Water': 'o', 'Deep Salt Water': 'O',
+      Wetlands: 'S', Swamp: 's', 'Dense Forest': 'F',
+    });
+    // Same code, same kind of tile: the Coarse Detail tile's name ends like the Fine one's
+    for (const [name, code] of shared) {
+      const coarseName = Object.entries(coarse).find(([, c]) => c === code)![0];
+      const core = name.replace(/^(Deep |Fresh |Salt )+/, '').replace('Snow', 'Ice');
+      expect(coarseName).toContain(core);
+    }
   });
 
   it.each(BUILTIN_TILESETS.map((ts) => [ts.name, ts] as const))('%s: tile count, IDs and sheet size agree', (_name, ts) => {

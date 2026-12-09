@@ -277,7 +277,7 @@ const _SUGGESTIONS: [string[], number, number][] = [
   [['ocean', 'sea', 'deep salt water'], -200, 50],
   [['shallow salt water', 'shallows'], -5, 2],
   [['lake', 'water', 'river', 'pond'], -2, 1],
-  [['swamp', 'marsh', 'bog', 'fen', 'wetland'], 2, 1],
+  [['swamp', 'marsh', 'bog', 'fen', 'wetland', 'mud'], 2, 1],
   // Before 'sand', so "Sandy Desert" isn't taken for a beach
   [['dune', 'desert'], 300, 50],
   [['beach', 'coast', 'shore', 'sand'], 2, 1],

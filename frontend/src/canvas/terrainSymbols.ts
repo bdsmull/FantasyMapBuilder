@@ -1,10 +1,11 @@
 /**
- * Terrain symbols: a small line drawing on each color-only terrain tile (peaks for
- * mountains, bumps for hills, trees for forest, waves for water…), so types with
- * similar colors can be told apart on the map and in the palette.
+ * Terrain symbols: a small line drawing on each color-only tile (peaks for mountains,
+ * bumps for hills, trees for forest, waves for water, and for Fine Detail floors,
+ * walls, doors…), so types with similar colors can be told apart on the map and in
+ * the palette.
  *
  * A tile's symbol is its `symbol` property if it names one of TERRAIN_SYMBOLS, else
- * the symbol of its world-legend `code` (see data/defaultTilesets.ts), else that of a
+ * the symbol of its `code` (see data/defaultTilesets.ts), else that of a
  * built-in tile with its name: world sets keep the copy of a built-in they were given,
  * which may predate the codes and symbols. Other tiles, and tiles drawn from a sprite
  * sheet, get none.
@@ -27,6 +28,10 @@ export const TERRAIN_SYMBOLS = [
   'plateau', 'plains', 'desert-sandy', 'desert-rocky', 'forest-dense', 'forest-plains',
   'water-deep', 'water-shallow', 'ice-high', 'ice-low', 'tundra', 'wetlands', 'swamp',
   'city', 'dungeon',
+  // Fine Detail's own types
+  'dirt', 'mud', 'lava', 'road', 'path', 'floor-stone', 'floor-wood',
+  'wall-stone', 'wall-brick', 'wall-wood', 'wall-ice', 'cliff',
+  'tree', 'rock', 'bridge', 'stairs', 'door', 'chest', 'spawn',
 ] as const;
 
 export type TerrainSymbol = typeof TERRAIN_SYMBOLS[number];
@@ -34,8 +39,9 @@ export type TerrainSymbol = typeof TERRAIN_SYMBOLS[number];
 const _SYMBOL_SET = new Set<string>(TERRAIN_SYMBOLS);
 
 /**
- * The symbol of each world-legend code, and of the codes the editor adds (v u C c).
- * Fresh and salt water share a symbol; their colors differ.
+ * The symbol of each code of the built-ins: the world legend's, the four the editor adds
+ * (v u C c) and Fine Detail's own. Fresh and salt water share a symbol, as do Fine Detail's
+ * grass, sand and gravel with plains, sandy desert and rocky desert; their colors differ.
  */
 export const SYMBOL_BY_CODE: Record<string, TerrainSymbol> = {
   M: 'mountains-rocky-large', m: 'mountains-rocky-small',
@@ -51,17 +57,26 @@ export const SYMBOL_BY_CODE: Record<string, TerrainSymbol> = {
   I: 'ice-high', i: 'ice-low',
   S: 'wetlands', s: 'swamp',
   v: 'volcano', u: 'tundra', C: 'city', c: 'dungeon',
+  // Fine Detail
+  g: 'plains', e: 'dirt', q: 'mud', b: 'desert-sandy', G: 'desert-rocky', V: 'lava',
+  J: 'road', j: 'path', n: 'floor-stone', z: 'floor-wood',
+  N: 'wall-stone', B: 'wall-brick', Z: 'wall-wood', K: 'wall-ice', X: 'cliff',
+  y: 'tree', k: 'rock', a: 'bridge', U: 'stairs', E: 'door', x: 'chest', A: 'spawn',
 };
 
 /**
  * Symbols of built-in tiles by name (lower case), for copies saved without `code` or `symbol`:
- * Coarse Detail's uncoded tiles, its names before 2.2.0, and Fine Detail's coded tiles.
+ * Coarse Detail's names before 2.2.0 and its tiles that had no code, and Fine Detail's 16 tiles
+ * before 2.2.0.
  */
 const _SYMBOL_BY_BUILTIN_NAME: Record<string, TerrainSymbol> = {
   volcano: 'volcano', tundra: 'tundra', city: 'city', dungeon: 'dungeon',
   plains: 'plains', forest: 'forest-plains', hills: 'hills-grassy', mountains: 'mountains-rocky-large',
   ocean: 'water-deep', coast: 'water-shallow', desert: 'desert-sandy', swamp: 'swamp',
-  water: 'water-shallow', 'deep water': 'water-deep', snow: 'ice-low',
+  grass: 'plains', dirt: 'dirt', sand: 'desert-sandy', 'stone floor': 'floor-stone',
+  water: 'water-shallow', 'deep water': 'water-deep', snow: 'ice-low', lava: 'lava',
+  'stone wall': 'wall-stone', 'brick wall': 'wall-brick', 'ice wall': 'wall-ice',
+  tree: 'tree', rock: 'rock', chest: 'chest', door: 'door', spawn: 'spawn',
 };
 
 const _bySymbolEntry = new WeakMap<TmjTileEntry, TerrainSymbol | null>();
@@ -235,6 +250,124 @@ const _DRAW: Record<TerrainSymbol, (c: Ctx) => void> = {
     c.moveTo(0.3, 0.84); c.lineTo(0.3, 0.46); c.arc(0.5, 0.46, 0.2, Math.PI, 0); c.lineTo(0.7, 0.84);
     c.closePath();
     c.fill();
+  },
+  // Fine Detail
+  'dirt': (c) => {
+    c.beginPath();
+    for (const [x, y, w] of [[0.18, 0.3, 0.16], [0.58, 0.24, 0.2], [0.36, 0.5, 0.18], [0.7, 0.56, 0.14], [0.2, 0.76, 0.2], [0.6, 0.8, 0.16]]) {
+      c.moveTo(x, y); c.lineTo(x + w, y);
+    }
+    c.stroke();
+  },
+  'mud': (c) => {
+    c.beginPath(); c.ellipse(0.38, 0.4, 0.22, 0.08, 0, 0, Math.PI * 2); c.stroke();
+    c.beginPath(); c.ellipse(0.64, 0.7, 0.2, 0.07, 0, 0, Math.PI * 2); c.stroke();
+    _dot(c, 0.76, 0.34, 0.035); _dot(c, 0.22, 0.72, 0.035);
+  },
+  'lava': (c) => {
+    c.beginPath();
+    c.moveTo(0.1, 0.36); c.lineTo(0.3, 0.3); c.lineTo(0.42, 0.42); c.lineTo(0.62, 0.34); c.lineTo(0.9, 0.4);
+    c.moveTo(0.1, 0.72); c.lineTo(0.34, 0.64); c.lineTo(0.5, 0.74); c.lineTo(0.72, 0.62); c.lineTo(0.9, 0.7);
+    c.moveTo(0.42, 0.42); c.lineTo(0.5, 0.74);
+    c.stroke();
+  },
+  'road': (c) => {
+    c.beginPath();
+    c.moveTo(0.08, 0.32); c.lineTo(0.92, 0.32); c.moveTo(0.08, 0.68); c.lineTo(0.92, 0.68);
+    c.moveTo(0.14, 0.5); c.lineTo(0.3, 0.5); c.moveTo(0.42, 0.5); c.lineTo(0.58, 0.5); c.moveTo(0.7, 0.5); c.lineTo(0.86, 0.5);
+    c.stroke();
+  },
+  'path': (c) => {
+    c.save();
+    c.setLineDash([0.08, 0.07]);
+    c.beginPath(); c.moveTo(0.1, 0.78); c.bezierCurveTo(0.4, 0.78, 0.6, 0.22, 0.9, 0.22); c.stroke();
+    c.restore();
+  },
+  // Floors are open paving; walls (below) are framed blocks
+  'floor-stone': (c) => {
+    c.beginPath();
+    c.moveTo(0.1, 0.36); c.lineTo(0.9, 0.36); c.moveTo(0.1, 0.64); c.lineTo(0.9, 0.64);
+    c.moveTo(0.44, 0.12); c.lineTo(0.44, 0.36); c.moveTo(0.26, 0.36); c.lineTo(0.26, 0.64);
+    c.moveTo(0.7, 0.36); c.lineTo(0.7, 0.64); c.moveTo(0.5, 0.64); c.lineTo(0.5, 0.88);
+    c.stroke();
+  },
+  'floor-wood': (c) => {
+    c.beginPath();
+    for (const y of [0.2, 0.4, 0.6, 0.8]) { c.moveTo(0.12, y); c.lineTo(0.88, y); }
+    c.moveTo(0.4, 0.2); c.lineTo(0.4, 0.4); c.moveTo(0.66, 0.4); c.lineTo(0.66, 0.6); c.moveTo(0.3, 0.6); c.lineTo(0.3, 0.8);
+    c.stroke();
+  },
+  'wall-stone': (c) => {
+    c.beginPath();
+    c.rect(0.12, 0.2, 0.76, 0.6);
+    c.moveTo(0.12, 0.5); c.lineTo(0.88, 0.5);
+    c.moveTo(0.46, 0.2); c.lineTo(0.46, 0.5); c.moveTo(0.3, 0.5); c.lineTo(0.3, 0.8); c.moveTo(0.66, 0.5); c.lineTo(0.66, 0.8);
+    c.stroke();
+  },
+  'wall-brick': (c) => {
+    c.beginPath();
+    c.rect(0.12, 0.2, 0.76, 0.6);
+    c.moveTo(0.12, 0.4); c.lineTo(0.88, 0.4); c.moveTo(0.12, 0.6); c.lineTo(0.88, 0.6);
+    for (const x of [0.37, 0.63]) { c.moveTo(x, 0.2); c.lineTo(x, 0.4); c.moveTo(x, 0.6); c.lineTo(x, 0.8); }
+    for (const x of [0.24, 0.5, 0.76]) { c.moveTo(x, 0.4); c.lineTo(x, 0.6); }
+    c.stroke();
+  },
+  'wall-wood': (c) => {
+    c.beginPath();
+    for (const x of [0.22, 0.42, 0.62, 0.82]) {
+      c.moveTo(x - 0.08, 0.84); c.lineTo(x - 0.08, 0.3); c.lineTo(x, 0.16); c.lineTo(x + 0.08, 0.3); c.lineTo(x + 0.08, 0.84);
+    }
+    c.moveTo(0.1, 0.62); c.lineTo(0.9, 0.62);
+    c.stroke();
+  },
+  'wall-ice': (c) => {
+    c.beginPath(); c.rect(0.12, 0.2, 0.76, 0.6); c.stroke();
+    _star(c, 0.5, 0.5, 0.2);
+  },
+  'cliff': (c) => {
+    c.beginPath();
+    c.moveTo(0.08, 0.36); c.lineTo(0.92, 0.36);
+    c.stroke();
+    for (const x of [0.2, 0.4, 0.6, 0.8]) {
+      c.beginPath(); c.moveTo(x - 0.07, 0.36); c.lineTo(x, 0.66); c.lineTo(x + 0.07, 0.36); c.closePath(); c.fill();
+    }
+  },
+  'tree': (c) => { _tree(c, 0.5, 0.86, 0.72); },
+  'rock': (c) => {
+    c.beginPath();
+    c.moveTo(0.18, 0.76); c.lineTo(0.24, 0.48); c.lineTo(0.42, 0.3); c.lineTo(0.66, 0.32); c.lineTo(0.82, 0.54); c.lineTo(0.8, 0.76);
+    c.closePath();
+    c.moveTo(0.42, 0.3); c.lineTo(0.5, 0.5); c.lineTo(0.46, 0.66);
+    c.stroke();
+  },
+  'bridge': (c) => {
+    c.beginPath();
+    c.moveTo(0.1, 0.34); c.lineTo(0.9, 0.34); c.moveTo(0.1, 0.66); c.lineTo(0.9, 0.66);
+    for (const x of [0.26, 0.42, 0.58, 0.74]) { c.moveTo(x, 0.34); c.lineTo(x, 0.66); }
+    c.stroke();
+  },
+  'stairs': (c) => {
+    c.beginPath();
+    c.moveTo(0.14, 0.84); c.lineTo(0.14, 0.66); c.lineTo(0.38, 0.66); c.lineTo(0.38, 0.46);
+    c.lineTo(0.62, 0.46); c.lineTo(0.62, 0.26); c.lineTo(0.86, 0.26); c.lineTo(0.86, 0.84); c.closePath();
+    c.stroke();
+  },
+  'door': (c) => {
+    c.beginPath(); c.rect(0.3, 0.16, 0.4, 0.68); c.stroke();
+    _dot(c, 0.6, 0.52, 0.04);
+  },
+  'chest': (c) => {
+    c.beginPath();
+    c.rect(0.18, 0.42, 0.64, 0.38);
+    c.moveTo(0.18, 0.42); c.quadraticCurveTo(0.5, 0.14, 0.82, 0.42);
+    c.stroke();
+    c.fillRect(0.45, 0.42, 0.1, 0.14);
+  },
+  'spawn': (c) => {
+    c.beginPath(); c.arc(0.5, 0.5, 0.3, 0, Math.PI * 2); c.stroke();
+    c.beginPath(); c.moveTo(0.5, 0.1); c.lineTo(0.5, 0.3); c.moveTo(0.5, 0.7); c.lineTo(0.5, 0.9);
+    c.moveTo(0.1, 0.5); c.lineTo(0.3, 0.5); c.moveTo(0.7, 0.5); c.lineTo(0.9, 0.5); c.stroke();
+    _dot(c, 0.5, 0.5, 0.06);
   },
 };
 

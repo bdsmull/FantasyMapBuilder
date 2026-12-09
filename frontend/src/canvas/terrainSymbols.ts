@@ -33,7 +33,10 @@ export type TerrainSymbol = typeof TERRAIN_SYMBOLS[number];
 
 const _SYMBOL_SET = new Set<string>(TERRAIN_SYMBOLS);
 
-/** The symbol of each world-legend code. Fresh and salt water share a symbol; their colors differ. */
+/**
+ * The symbol of each world-legend code, and of the codes the editor adds (v u C c).
+ * Fresh and salt water share a symbol; their colors differ.
+ */
 export const SYMBOL_BY_CODE: Record<string, TerrainSymbol> = {
   M: 'mountains-rocky-large', m: 'mountains-rocky-small',
   L: 'mountains-forested-large', l: 'mountains-forested-small',
@@ -47,6 +50,7 @@ export const SYMBOL_BY_CODE: Record<string, TerrainSymbol> = {
   O: 'water-deep', o: 'water-shallow',
   I: 'ice-high', i: 'ice-low',
   S: 'wetlands', s: 'swamp',
+  v: 'volcano', u: 'tundra', C: 'city', c: 'dungeon',
 };
 
 /**

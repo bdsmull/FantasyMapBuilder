@@ -121,7 +121,16 @@ describe('suggestions', () => {
     expect(suggestTerrainHeight('Shallow Salt Water')?.baseM).toBe(-5);
     expect(suggestTerrainHeight('Deep Fresh Water')?.baseM).toBe(-2);
     expect(suggestTerrainHeight('Forested Foothills')?.baseM).toBe(800);
-    expect(suggestTerrainHeight('Large Forested Mountains')?.baseM).toBe(2000);
+    expect(suggestTerrainHeight('Large Forested Mountains')?.baseM).toBe(2500);
+    expect(suggestTerrainHeight('Large Rocky Mountains')?.baseM).toBe(2500);
+    expect(suggestTerrainHeight('Small Rocky Mountains')?.baseM).toBe(1500);
+    expect(suggestTerrainHeight('Small Forested Mountains')?.baseM).toBe(1500);
+    expect(suggestTerrainHeight('Grassy Plateau')?.baseM).toBe(1000);
+    expect(suggestTerrainHeight('High Ice')?.baseM).toBe(2000);
+    expect(suggestTerrainHeight('Low Ice')?.baseM).toBe(200);
+    expect(suggestTerrainHeight('Sandy Desert')?.baseM).toBe(300);
+    expect(suggestTerrainHeight('Rocky Desert')?.baseM).toBe(300);
+    expect(suggestTerrainHeight('Sand')?.baseM).toBe(2);
     expect(suggestTerrainHeight('Forested Hills')?.baseM).toBe(400);
   });
 

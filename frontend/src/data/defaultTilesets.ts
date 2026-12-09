@@ -5,13 +5,15 @@
  *   Coarse Detail – landscape types (plains, forest, mountains, salt water…), for Town scale and larger
  * Mirrors the placeholder tile data from map_editor/models/tileset.py.
  *
- * Coarse Detail has a tile for every terrain type of the world legend, and a tile that
- * matches a legend type carries its letter as the `code` property (e.g. "M"):
+ * Coarse Detail has a tile for every terrain type of the world legend, and every tile
+ * carries its letter as the `code` property (e.g. "M"):
  *   M/m rocky mountains (large/small)   L/l forested mountains (large/small)
  *   H/h grassy foothills/hills  R/r rocky foothills/hills  T/t forested foothills/hills
  *   P/p grassy plateau/plains   D/d sandy/rocky desert     F/f dense forest/forested plains
  *   W/w deep/shallow fresh water         O/o deep/shallow salt water
  *   I/i high/low ice                     S/s wetlands/swamp
+ * and four codes the editor adds to the legend for its other types:
+ *   v volcano   u tundra   C city   c dungeon
  * Coarse Detail lists the legend's types in the legend's order, with the other types beside the
  * nearest legend type (Volcano after the rocky mountains, Tundra after the ice). A world set keeps
  * the copy it was given, so changing these doesn't change maps already painted.
@@ -31,7 +33,6 @@ function t(
   r: number, g: number, b: number,
   cat: string,
   code?: string,
-  symbol?: string,
 ): TmjTileEntry {
   return {
     id,
@@ -42,7 +43,6 @@ function t(
       { name: 'color_b', type: 'int', value: b },
       { name: 'category', type: 'string', value: cat },
       ...(code ? [{ name: TILE_CODE, type: 'string' as const, value: code }] : []),
-      ...(symbol ? [{ name: 'symbol', type: 'string' as const, value: symbol }] : []),
     ],
   };
 }
@@ -92,7 +92,7 @@ export const COARSE_DETAIL_TILESET: TmjTileset = {
   tiles: [
     t(0,  'Large Rocky Mountains',   110, 100, 110, 'TERRAIN', 'M'),
     t(1,  'Small Rocky Mountains',   140, 130, 135, 'TERRAIN', 'm'),
-    t(2,  'Volcano',                 180,  50,  20, 'TERRAIN', undefined, 'volcano'),
+    t(2,  'Volcano',                 180,  50,  20, 'TERRAIN', 'v'),
     t(3,  'Large Forested Mountains', 40,  75,  55, 'TERRAIN', 'L'),
     t(4,  'Small Forested Mountains', 60,  95,  65, 'TERRAIN', 'l'),
     t(5,  'Grassy Foothills',        125, 150,  75, 'TERRAIN', 'H'),
@@ -113,11 +113,11 @@ export const COARSE_DETAIL_TILESET: TmjTileset = {
     t(20, 'Shallow Salt Water',       90, 160, 220, 'TERRAIN', 'o'),
     t(21, 'High Ice',                200, 235, 255, 'TERRAIN', 'I'),
     t(22, 'Low Ice',                 236, 244, 252, 'TERRAIN', 'i'),
-    t(23, 'Tundra',                  190, 210, 220, 'TERRAIN', undefined, 'tundra'),
+    t(23, 'Tundra',                  190, 210, 220, 'TERRAIN', 'u'),
     t(24, 'Wetlands',                 95, 135, 105, 'TERRAIN', 'S'),
     t(25, 'Swamp',                    80, 110,  60, 'TERRAIN', 's'),
-    t(26, 'City',                    190, 190, 190, 'OBJECT', undefined, 'city'),
-    t(27, 'Dungeon',                  80,  60,  80, 'SPECIAL', undefined, 'dungeon'),
+    t(26, 'City',                    190, 190, 190, 'OBJECT', 'C'),
+    t(27, 'Dungeon',                  80,  60,  80, 'SPECIAL', 'c'),
   ],
 };
 

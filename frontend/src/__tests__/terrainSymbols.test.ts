@@ -8,8 +8,8 @@ const entry = (props: Record<string, string>): TmjTileEntry => ({
 });
 
 describe('terrain symbols', () => {
-  it('has a symbol for every legend code', () => {
-    expect(Object.keys(SYMBOL_BY_CODE).sort()).toEqual('MmLlHhRrTtPpDdFfWwOoIiSs'.split('').sort());
+  it('has a symbol for every legend code and the codes the editor adds', () => {
+    expect(Object.keys(SYMBOL_BY_CODE).sort()).toEqual('MmLlHhRrTtPpDdFfWwOoIiSsvuCc'.split('').sort());
     for (const s of Object.values(SYMBOL_BY_CODE)) expect(TERRAIN_SYMBOLS).toContain(s);
   });
 
@@ -17,6 +17,7 @@ describe('terrain symbols', () => {
     expect(tileSymbol(entry({ code: 'M' }))).toBe('mountains-rocky-large');
     expect(tileSymbol(entry({ code: 'M', symbol: 'volcano' }))).toBe('volcano');
     expect(tileSymbol(entry({ code: 'M', symbol: 'no-such-symbol' }))).toBe('mountains-rocky-large');
+    expect(tileSymbol(entry({ code: 'v' }))).toBe('volcano');
     expect(tileSymbol(entry({ code: '?' }))).toBeNull();
     expect(tileSymbol(entry({}))).toBeNull();
     expect(tileSymbol(null)).toBeNull();

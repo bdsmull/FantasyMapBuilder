@@ -58,17 +58,16 @@ with **Terrain symbols** in the left panel's Show section (remembered in this br
 
 A tile's symbol comes from its [legend code](#legend-codes): every tile with a `code` gets one,
 in any tileset. A tile without a code can name one in a `symbol` property (a Tiled string
-property); the built-ins do this for Volcano, Tundra, City and Dungeon. A `symbol` property also
-overrides the code's symbol. A tile with neither gets the symbol of the built-in tile with its
-name, if there is one: that covers world sets whose copy of a built-in predates codes and
-symbols, including the 12-tile Coarse Detail of version 2.1.0 and earlier (Plains, Forest,
+property), which also overrides the code's symbol. A tile with neither gets the symbol of the
+built-in tile with its name, if there is one: that covers world sets whose copy of a built-in
+predates the codes, including the 12-tile Coarse Detail of version 2.1.0 and earlier (Plains, Forest,
 Hills, Mountains, Ocean, Coast, Desert, Swamp, Tundra, Volcano, City, Dungeon).
 
 | Symbol | Drawn as | Legend codes |
 |---|---|---|
 | `mountains-rocky-large` / `-small` | Two peaks / one peak | `M` / `m` |
 | `mountains-forested-large` / `-small` | Peaks with trees | `L` / `l` |
-| `volcano` | Cone with smoke | |
+| `volcano` | Cone with smoke | `v` |
 | `foothills-grassy`, `-rocky`, `-forested` | Low peaks, with grass, rocks or a tree | `H`, `R`, `T` |
 | `hills-grassy`, `-rocky`, `-forested` | Rounded hills, with grass, rocks or a tree | `h`, `r`, `t` |
 | `plateau` | Flat-topped hill | `P` |
@@ -77,9 +76,9 @@ Hills, Mountains, Ocean, Coast, Desert, Swamp, Tundra, Volcano, City, Dungeon).
 | `forest-dense` / `forest-plains` | Three trees / two trees and grass | `F` / `f` |
 | `water-deep` / `water-shallow` | Three waves / two waves (fresh and salt water differ by color) | `W` `O` / `w` `o` |
 | `ice-high` / `ice-low` | Large star / small star over a line | `I` / `i` |
-| `tundra` | Sparse grass and stones | |
+| `tundra` | Sparse grass and stones | `u` |
 | `wetlands` / `swamp` | Reeds over water / reeds and pools | `S` / `s` |
-| `city` / `dungeon` | Buildings / a doorway | |
+| `city` / `dungeon` | Buildings / a doorway | `C` / `c` |
 
 Tiles drawn from a sprite sheet (**Add from PNG…**) have their own art and get no symbol.
 Tiled doesn't draw the symbols; it shows the colors.
@@ -127,7 +126,7 @@ mountains), tundra (after the ice), city and dungeon.
 |----------|------|----------|------|
 | 0 | Large Rocky Mountains | Terrain | `M` |
 | 1 | Small Rocky Mountains | Terrain | `m` |
-| 2 | Volcano | Terrain |  |
+| 2 | Volcano | Terrain | `v` |
 | 3 | Large Forested Mountains | Terrain | `L` |
 | 4 | Small Forested Mountains | Terrain | `l` |
 | 5 | Grassy Foothills | Terrain | `H` |
@@ -148,11 +147,11 @@ mountains), tundra (after the ice), city and dungeon.
 | 20 | Shallow Salt Water | Terrain | `o` |
 | 21 | High Ice | Terrain | `I` |
 | 22 | Low Ice | Terrain | `i` |
-| 23 | Tundra | Terrain |  |
+| 23 | Tundra | Terrain | `u` |
 | 24 | Wetlands | Terrain | `S` |
 | 25 | Swamp | Terrain | `s` |
-| 26 | City | Object |  |
-| 27 | Dungeon | Special |  |
+| 26 | City | Object | `C` |
+| 27 | Dungeon | Special | `c` |
 
 Up to version 2.1.0, Coarse Detail had 12 tiles: Plains, Forest, Hills, Mountains, Ocean, Coast,
 Desert, Swamp, Tundra, Volcano, City and Dungeon (IDs 0–11 in that order). Seven of them now
@@ -160,7 +159,8 @@ have legend names: Grassy Plains, Forested Plains, Grassy Hills, Large Rocky Mou
 Salt Water, Shallow Salt Water and Sandy Desert.
 
 Each built-in tile carries `color_r`, `color_g`, `color_b` and `category` properties, and a
-`code` property when it matches a legend type.
+`code` property: every Coarse Detail tile has one, and Fine Detail's tiles that match a legend
+type.
 
 ### Legend codes
 
@@ -176,6 +176,13 @@ so a grid of letters can be matched to tiles.
 | `R` / `r` | Rocky foothills / hills | `W` / `w` | Deep / shallow fresh water |
 | `T` / `t` | Forested foothills / hills | `O` / `o` | Deep / shallow salt water |
 | `I` / `i` | High / low ice | `S` / `s` | Wetlands / swamp |
+
+The editor adds four codes for Coarse Detail's types that aren't in the original legend:
+
+| Code | Terrain | Code | Terrain |
+|------|---------|------|---------|
+| `v` | Volcano | `C` | City |
+| `u` | Tundra | `c` | Dungeon |
 
 The legend's road symbols (`* = - | .`) are road classes, not tiles: see
 [Roads & Rivers](roads-rivers.md#classes).

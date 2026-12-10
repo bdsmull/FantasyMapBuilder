@@ -4,7 +4,7 @@ import type { TmjTileset, TmjProperty } from '../../types/tmj';
 import type { UnitSystem } from '../../data/mapScales';
 import { parseHeightToCm } from '../../utils/heightGrid';
 import {
-  TILE_HEIGHT_BASE, TILE_HEIGHT_OFFSET, TILE_HEIGHT_RELIEF, suggestTerrainHeight, suggestTerrainOffset, withTerrainHeight,
+  TILE_HEIGHT_BASE, TILE_HEIGHT_OFFSET, TILE_HEIGHT_RELIEF, suggestTerrainHeight, suggestTerrainOffset, tilesetIsRelative, withTerrainHeight,
 } from '../../utils/terrainHeights';
 
 const _METERS_PER_FOOT = 0.3048;
@@ -46,9 +46,8 @@ export const TerrainHeightsEditor: React.FC<{ tileset: TmjTileset; units: UnitSy
 }) => {
   const setTileProperties = useMapStore((s) => s.setTileProperties);
   const unit = units === 'imperial' ? 'ft' : 'm';
-  // Relative when the tileset's tiles have offsets and no base heights
-  const wasRelative = tileset.tiles.some((t) => _prop(t.properties, TILE_HEIGHT_OFFSET) !== null)
-    && !tileset.tiles.some((t) => _prop(t.properties, TILE_HEIGHT_BASE) !== null);
+  // As set; a tileset without settings starts on Relative (except Coarse Detail)
+  const wasRelative = tilesetIsRelative(tileset);
   const [relative, setRelative] = useState(wasRelative);
   const [draft, setDraft] = useState<Record<number, Draft>>(() => Object.fromEntries(tileset.tiles.map((t) => [t.id, {
     base: _toText(_prop(t.properties, TILE_HEIGHT_BASE) ?? _prop(t.properties, TILE_HEIGHT_OFFSET), units),

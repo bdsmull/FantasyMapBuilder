@@ -51,7 +51,8 @@ fields around it wherever the town is. The ground is the parent map's
 ([Relative terrain](elevation.md#relative-terrain-detail-maps)).
 
 Edit them with **Heights…** (in the map's units), choosing **Absolute (landscape)** or
-**Relative to the parent's ground (detail)**. **Suggest values** fills blanks for common
+**Relative to the parent's ground (detail)**. A tileset that has settings opens in its own
+mode; one without any starts on Relative, except Coarse Detail. **Suggest values** fills blanks for common
 terrain names, with base heights or offsets to suit; nothing changes until **Apply**. They're
 saved into the shared `.tsj` when the map is saved.
 

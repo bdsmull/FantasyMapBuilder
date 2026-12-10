@@ -20,7 +20,7 @@
  * types responsible, so the panel can say so).
  */
 
-import type { TmjMap, TmjTileEntry, TmjProperty } from '../types/tmj';
+import type { TmjMap, TmjTileEntry, TmjTileset, TmjProperty } from '../types/tmj';
 import { isTileLayer } from '../types/tmj';
 import type { HeightPatch } from './heightGrid';
 import { hexNeighbours } from './heightGrid';
@@ -378,6 +378,23 @@ export function suggestTerrainOffset(name: string): { offsetM: number; reliefM: 
     if (keys.some((k) => n.includes(k))) return { offsetM, reliefM };
   }
   return null;
+}
+
+/** The built-in landscape tileset (and its numbered copies, "Coarse Detail (2)"): absolute heights. */
+const _LANDSCAPE_TILESET = /^Coarse Detail\b/;
+
+/**
+ * Whether a tileset's heights are relative (offsets from the ground). A tileset with
+ * settings goes by them: relative when it has offsets and no base heights. One without
+ * any is taken as a detail tileset (relative), except the built-in landscape one,
+ * Coarse Detail, so Suggest values doesn't give a town landscape heights (grass 100 m).
+ */
+export function tilesetIsRelative(tileset: Pick<TmjTileset, 'name' | 'tiles'>): boolean {
+  const tiles = tileset.tiles ?? [];
+  const has = (name: string) => tiles.some((t) => _num(t.properties, name) !== null);
+  const base = has(TILE_HEIGHT_BASE), offset = has(TILE_HEIGHT_OFFSET);
+  if (base || offset) return !base;
+  return !_LANDSCAPE_TILESET.test(tileset.name);
 }
 
 /** Suggested [base m, relief m] for a terrain name, or null if it isn't recognised. */

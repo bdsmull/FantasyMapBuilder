@@ -59,15 +59,22 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog }) =
     listWorldSets().then(setWorldSetNames).catch(() => setWorldSetNames([]));
   }, [activeWorldSetName]);
 
-  // Load list of all known maps for missing-map detection (PANEL-03)
+  // Map data is keyed by map name, which is only unique within one world set
   useEffect(() => {
-    if (!activeWorldSetName) { setKnownMapNames(new Set()); return; }
-    listMaps(activeWorldSetName)
-      .then((names) => setKnownMapNames(new Set(names)))
-      .catch(() => setKnownMapNames(new Set()));
-    // Map data is keyed by map name, which is only unique within one world set
     setMapDataCache({});
+    setKnownMapNames(new Set());
   }, [activeWorldSetName]);
+
+  // Load list of all known maps for missing-map detection (PANEL-03). Reloaded whenever the
+  // world set changes, so a map created since (and added as a node) isn't reported missing.
+  useEffect(() => {
+    if (!activeWorldSetName) return;
+    let cancelled = false;
+    listMaps(activeWorldSetName)
+      .then((names) => { if (!cancelled) setKnownMapNames(new Set(names)); })
+      .catch(() => { if (!cancelled) setKnownMapNames(new Set()); });
+    return () => { cancelled = true; };
+  }, [activeWorldSetName, activeWorldSet]);
 
   // Fetch TmjMap data for every node in active world set — drives validation badges (Pitfall 2)
   useEffect(() => {
@@ -84,6 +91,9 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog }) =
         getMap(activeWorldSetName ?? '', name).then((data) => [name, data] as const).catch(() => [name, null] as const),
       ),
     ).then((results) => {
+      // A map that loads exists, even if the list was read before it was created
+      const loaded = results.filter(([, data]) => data).map(([name]) => name);
+      if (loaded.length) setKnownMapNames((prev) => (loaded.every((n) => prev.has(n)) ? prev : new Set([...prev, ...loaded])));
       setMapDataCache((prev) => {
         const next = { ...prev };
         for (const [name, data] of results) {
@@ -99,6 +109,7 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog }) =
   useEffect(() => {
     if (isDirty || !openMapData || !currentMapName || openMapWorldSet !== activeWorldSetName) return;
     setMapDataCache((prev) => (prev[currentMapName] === openMapData ? prev : { ...prev, [currentMapName]: openMapData }));
+    setKnownMapNames((prev) => (prev.has(currentMapName) ? prev : new Set([...prev, currentMapName])));
   }, [isDirty, openMapData, currentMapName, openMapWorldSet, activeWorldSetName]);
 
   // Dismiss context menu on outside click or Escape (Pitfall: register only when open)

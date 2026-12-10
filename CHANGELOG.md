@@ -39,6 +39,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Suggest values**: Deep Fresh Water is now −30 m (was −2 m, as shallow), Fine Detail's Salt
   Water −5 m like Shallow Salt Water, and Wood Floor is no longer taken for a wood.
 
+### Fixed
+- **"Missing map" warning on a newly created map**: the hierarchy panel read the world set's map
+  files once, when the world set was opened, so a map created and added afterwards was reported
+  as missing until the page was reloaded, even once saved. The list is now read again whenever
+  the world set changes, and a map that loads or is saved counts as present.
+
 ---
 
 ## [2.2.0] - 2026-12-09

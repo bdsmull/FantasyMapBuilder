@@ -101,17 +101,21 @@ export interface TerrainTable {
   info: (gid: number) => TerrainInfo | null;
   /** The map's tile for a terrain key (the first one, in tileset order). */
   gidFor: (key: string) => number | undefined;
+  /** The map's first tile of a terrain family (another variant of the terrain). */
+  gidForFamily: (family: string) => number | undefined;
 }
 
 export function terrainTable(map: TmjMap): TerrainTable {
   const byGid = new Map<number, TerrainInfo>();
   const byKey = new Map<string, number>();
+  const byFamily = new Map<string, number>();
   for (const ts of map.tilesets) {
     for (const tile of ts.tiles ?? []) {
       const gid = ts.firstgid + tile.id;
       const info = _info(tile, ts.name, tile.id);
       byGid.set(gid, info);
       if (!byKey.has(info.key)) byKey.set(info.key, gid);
+      if (!byFamily.has(info.family)) byFamily.set(info.family, gid);
     }
   }
   return {
@@ -128,6 +132,7 @@ export function terrainTable(map: TmjMap): TerrainTable {
       return info;
     },
     gidFor: (key) => byKey.get(key),
+    gidForFamily: (family) => byFamily.get(family),
   };
 }
 
@@ -145,7 +150,7 @@ export function groundAt(map: TmjMap, col: number, row: number): { layerIndex: n
 }
 
 /** A lookup from a map pixel to its cell, or null off the map. */
-function _cellLookup(map: TmjMap): (x: number, y: number) => { col: number; row: number } | null {
+export function cellLookup(map: TmjMap): (x: number, y: number) => { col: number; row: number } | null {
   if (map.orientation === 'hexagonal') {
     const layout = hexLayout(map);
     return (x, y) => {
@@ -215,7 +220,7 @@ export function checkTerrain(parent: TmjMap, child: TmjMap, childName: string, p
   }
   const budget = Math.floor(Math.sqrt(_SAMPLE_BUDGET / Math.max(1, cols.size * (r1 - r0 + 1))));
   const n = Math.max(1, Math.min(_MAX_SAMPLES, budget, Math.ceil(across - 1e-9)));
-  const cellOf = _cellLookup(child);
+  const cellOf = cellLookup(child);
   // On a world that wraps, the child may sit a turn to either side of a cell
   const shifts = turn ? [0, -turn, turn] : [0];
 

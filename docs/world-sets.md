@@ -57,6 +57,9 @@ Any of these:
 
 The child is centred on its anchor cell. To put it at an exact spot, see below.
 
+A map with no terrain yet (a new one, say) starts with its parent's: see
+[Starting from the parent's terrain](#starting-from-the-parents-terrain).
+
 ### Z levels
 
 Maps on the same spot at different heights, such as a building's floors or a cave under a
@@ -127,7 +130,8 @@ Because every map knows where it sits in real meters, several features work acro
 ### Terrain
 
 Every map's terrain is painted by hand; the editor never changes a parent's terrain on its own.
-It does check that a parent agrees with the more detailed maps placed on it.
+It does check that a parent agrees with the more detailed maps placed on it, and a new child
+map can [start from its parent's terrain](#starting-from-the-parents-terrain).
 
 - **What's compared:** each parent cell that a child map (Z = 0) covers at least half of. The
   editor samples the child's ground under the cell (a cell's ground is its lowest painted tile)
@@ -155,6 +159,24 @@ With the parent open:
 With the child open, the Terrain tool's panel says how many of the parent's cells differ, and the
 hierarchy panel gives the child a **Terrain mismatch** warning. Edits to a child show on the
 parent once the child is saved and the parent is opened.
+
+#### Starting from the parent's terrain
+
+A child map can start from its parent's terrain, to paint the detail into:
+
+- **Automatically:** when a map with no tiles at all is added under a parent, each of its cells
+  gets the terrain of the parent cell under the cell's centre. Each parent cell becomes a patch of
+  child cells (about 5 × 5 hexes for a continent map on a world map). The filled map is saved
+  with the world set. If the map is open in the editor at the time, the fill is one undo step
+  instead, saved with the map.
+- **By hand:** with a child map open, the Terrain tool's panel has **Fill from parent map (N
+  empty cells)**. It fills the cells that have no tile on any layer the same way, and leaves the
+  rest alone. It's one undo step.
+
+Tiles are matched as above: by legend code, else by name. If the child's tilesets lack the
+parent's terrain, another variant of it is used (shallow water for deep, small mountains for
+large). If there's none, those cells stay empty and the panel names the terrain. Fills go on the
+child's lowest tile layer.
 
 ### World coordinates
 

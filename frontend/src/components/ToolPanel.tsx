@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { useMapStore } from '../store/mapStore';
 import type { ToolName } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
@@ -11,6 +11,10 @@ import { LineControls } from './LineControls';
 import { deletePoint, worldOriginMarker } from '../tools/pointTool';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { useTerrainCheckStore } from '../store/terrainCheckStore';
+import { useCrossScaleStore } from '../store/crossScaleStore';
+import { invert } from '../utils/crossScaleLines';
+import { fillFromParent } from '../utils/terrainFill';
+import { groundAt } from '../utils/terrainMismatch';
 import { surfaceKey } from '../store/worldSurfaceStore';
 import { defaultOriginPixel } from '../utils/worldCoords';
 
@@ -83,6 +87,58 @@ const TerrainChecks: React.FC = () => {
   );
 };
 
+/**
+ * Fill from parent map: paint the open map's empty cells with its parent's terrain
+ * (one undo step). A new map added under a parent is filled this way automatically.
+ */
+const FillFromParent: React.FC = () => {
+  const { mapData, mapName, mapWorldSet, applyTileChanges } = useMapStore();
+  const cross = useCrossScaleStore();
+  // What the last fill did, shown until the map changes again
+  const [last, setLast] = useState<{ map: unknown; note: string } | null>(null);
+  const key = surfaceKey(mapWorldSet, mapName);
+  const parent = cross.key === key ? cross.related.find((m) => m.depth === -1) : undefined;
+  const empty = useMemo(() => {
+    if (!mapData || !parent) return 0;
+    let n = 0;
+    for (let row = 0; row < mapData.height; row++) {
+      for (let col = 0; col < mapData.width; col++) if (!groundAt(mapData, col, row).gid) n++;
+    }
+    return n;
+  }, [mapData, parent]);
+  const note = last && last.map === mapData ? last.note : '';
+  if (!mapData || !parent || (empty === 0 && !note)) return null;
+  const fill = () => {
+    const result = fillFromParent(parent.map, mapData, invert(parent.toOpen));
+    applyTileChanges(result.changes);
+    const filled = result.changes.length;
+    const parts = [
+      filled ? `Filled ${filled} ${filled === 1 ? 'cell' : 'cells'} from '${parent.name}'.`
+        : result.over ? `'${parent.name}' has no terrain painted under the empty cells.`
+        : `The empty cells lie outside '${parent.name}'.`,
+    ];
+    if (result.unmatched.length) {
+      parts.push(`This map's tilesets have no tile for ${result.unmatched.join(', ')}; those cells stay empty.`);
+    }
+    setLast({ map: useMapStore.getState().mapData, note: parts.join(' ') });
+  };
+  return (
+    <div style={{ padding: '6px 8px', fontSize: 12, borderTop: '1px solid #333' }}>
+      {empty > 0 && (
+        <button
+          className="btn-secondary"
+          style={{ fontSize: 11 }}
+          title={`Paint each empty cell with the terrain of the '${parent.name}' cell under it (one undo step)`}
+          onClick={fill}
+        >
+          Fill from parent map ({empty} empty {empty === 1 ? 'cell' : 'cells'})
+        </button>
+      )}
+      {note && <div style={{ color: '#888', marginTop: empty > 0 ? 4 : 0 }}>{note}</div>}
+    </div>
+  );
+};
+
 /** Terrain: Paint / Fill / Erase, and the tile palette. */
 const TerrainPanel: React.FC = () => {
   const { mapData, activeLayerIndex } = useMapStore();
@@ -104,6 +160,7 @@ const TerrainPanel: React.FC = () => {
       <TilePalette />
       <div style={_note}>Shift+click fills; right-drag erases.</div>
       <TerrainChecks />
+      <FillFromParent />
     </>
   );
 };

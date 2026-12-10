@@ -209,7 +209,7 @@ changes the map:
 
 - **Add Coarse Detail** / **Add Fine Detail** — a built-in color tileset (see [Tilesets](tilesets.md#built-in-tilesets))
 - **Add from PNG…** — your own sprite sheet (name and tile size)
-- **Heights…** — base height and relief per terrain type (see [Elevation](elevation.md#heights-from-terrain))
+- **Heights…** — base height (or, for detail tilesets, offset from the ground) and relief per terrain type (see [Elevation](elevation.md#heights-from-terrain))
 - **Remove** — only when no layer uses the tileset
 
 Tilesets are shared by every map in the world set. See [Tilesets](tilesets.md).

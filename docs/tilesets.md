@@ -25,7 +25,7 @@ them, with each tile's [terrain symbol](#terrain-symbols); the editor draws them
 |---|---|
 | **Add Coarse Detail** / **Add Fine Detail** | Adds a built-in color tileset (once): the world set's copy if it has one (see [Existing world sets](#existing-world-sets)); the one that suits the map's scale is listed first |
 | **Add from PNG…** | Adds your own sprite sheet: give a name and the tile size; one tile per cell of the sheet |
-| **Heights…** | Base height and relief for each terrain type (see below) |
+| **Heights…** | Base height or offset, and relief, for each terrain type (see below) |
 | **Remove** | Removes a tileset no layer uses |
 
 The **tile palette**, in the Terrain tool's panel, shows every tileset of the map, each under its

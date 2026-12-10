@@ -11,7 +11,7 @@ cd frontend && npm ci
 
 ## Running the tests
 
-**Python** (316 tests: models, TMJ I/O, API, and the `clients/python` world-coordinate library):
+**Python** (379 tests: models, TMJ I/O, API, and the `clients/python` world-coordinate library):
 
 ```bash
 pytest
@@ -19,7 +19,7 @@ pytest
 pytest --cov=map_editor --cov=server --cov-report=term-missing
 ```
 
-**Frontend** (552 Vitest tests):
+**Frontend** (608 Vitest tests):
 
 ```bash
 cd frontend

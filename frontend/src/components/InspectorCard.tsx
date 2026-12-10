@@ -3,6 +3,8 @@ import { useMapStore } from '../store/mapStore';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { useViewStore } from '../store/viewStore';
 import { useWorldSurfaceStore, surfaceKey } from '../store/worldSurfaceStore';
+import { useTerrainCheckStore } from '../store/terrainCheckStore';
+import { describeMismatch } from '../utils/terrainMismatch';
 import { resolveMetersPerUnit, resolveUnits } from '../data/mapScales';
 import type { UnitSystem } from '../data/mapScales';
 import { formatHeight, heightAt } from '../utils/heightGrid';
@@ -48,6 +50,7 @@ export const InspectorCard: React.FC<Props> = ({ footprints, onOpenMap }) => {
   const waterView = useWaterView();
   const ceilingCtx = useCeilingContext();
   const frame = useWorldFrame();
+  const terrainChecks = useTerrainCheckStore();
   const [copied, setCopied] = useState(false);
   useEffect(() => { setCopied(false); }, [inspected]);
   if (!mapData || !inspected) return null;
@@ -157,6 +160,13 @@ export const InspectorCard: React.FC<Props> = ({ footprints, onOpenMap }) => {
         <div style={_section}>
           <div style={_label}>Terrain</div>
           {info.tiles.length === 0 && <div style={{ color: '#888' }}>Empty</div>}
+          {terrainChecks.key === surfaceKey(mapWorldSet, mapName) && terrainChecks.cells
+            .filter((m) => m.col === info.col && m.row === info.row)
+            .map((m) => (
+              <div key={`mismatch-${m.child}`} style={{ color: '#fbbf24' }} title="This cell's terrain disagrees with the child map over it; the Terrain tool can update it">
+                ⚠ {describeMismatch(m)}
+              </div>
+            ))}
           {info.tiles.map((t) => (
             <div key={t.layer + t.gid} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
               <span style={{ width: 10, height: 10, flex: '0 0 10px', background: t.color ?? '#555', border: '1px solid #222' }} />

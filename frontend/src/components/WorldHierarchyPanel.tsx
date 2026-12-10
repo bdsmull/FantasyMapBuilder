@@ -14,6 +14,8 @@ import type { WorldSetNode } from '../types/worldSet';
 import type { TmjMap } from '../types/tmj';
 import { useEdgeFits } from './useEdgeFits';
 import { useRefinementChecks } from './useRefinementChecks';
+import { useTerrainCheckStore } from '../store/terrainCheckStore';
+import { surfaceKey } from '../store/worldSurfaceStore';
 import { CursorTooltip } from './CursorTooltip';
 
 export interface OpenWorldSetDialogArgs {
@@ -182,6 +184,7 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog }) =
   const fits = useEdgeFits();
   // Refined roads and rivers that no longer meet their originals, counted per map holding the copies
   const checks = useRefinementChecks();
+  const terrainChecks = useTerrainCheckStore();
   const lineMismatch: Record<string, string> = {};
   for (const map of new Set(checks.filter((c) => c.result.status !== 'ok').map((c) => c.refiningMap))) {
     const bad = checks.filter((c) => c.refiningMap === map && c.result.status !== 'ok');
@@ -195,12 +198,24 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog }) =
     if (report.mismatch) elevationMismatch[name] = report.summary;
   }
 
+  // Parent cells whose terrain disagrees with the child map over them (the open map and its children)
+  const terrainMismatch: Record<string, string> = {};
+  const describeTerrain = (count: number, parent: string) =>
+    `${count} ${count === 1 ? 'cell' : 'cells'} of '${parent}' ${count === 1 ? 'differs' : 'differ'} from this map's terrain`;
+  if (terrainChecks.key === surfaceKey(openMapWorldSet, currentMapName) && currentMapName) {
+    if (terrainChecks.parent?.count) terrainMismatch[currentMapName] = describeTerrain(terrainChecks.parent.count, terrainChecks.parent.name);
+    for (const [name, count] of Object.entries(terrainChecks.children)) {
+      if (count > 0) terrainMismatch[name] = describeTerrain(count, currentMapName);
+    }
+  }
+
   // PANEL-05: not mounted when no active world set
   if (activeWorldSetName === null) return null;
 
   const ctx = {
     elevationMismatch,
     lineMismatch,
+    terrainMismatch,
     // The open map's live data, so a fixed scale clears its warning at once
     mapDataCache: withOpenMap(mapDataCache, { name: currentMapName, worldSet: openMapWorldSet, data: openMapData }, activeWorldSetName),
     knownMapNames,

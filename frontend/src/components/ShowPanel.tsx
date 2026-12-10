@@ -3,6 +3,7 @@ import { useMapStore } from '../store/mapStore';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { useViewStore } from '../store/viewStore';
 import { useCrossScaleStore } from '../store/crossScaleStore';
+import { useTerrainCheckStore } from '../store/terrainCheckStore';
 import { useWorldSurfaceStore, surfaceKey } from '../store/worldSurfaceStore';
 import { resolveUnits } from '../data/mapScales';
 import { formatHeight, hasHeightsProperty, patchRange } from '../utils/heightGrid';
@@ -49,9 +50,13 @@ export const ShowPanel: React.FC = () => {
   const setShowLines = useViewStore((s) => s.setShowLines);
   const showSymbols = useViewStore((s) => s.showSymbols);
   const setShowSymbols = useViewStore((s) => s.setShowSymbols);
+  const showTerrainChecks = useViewStore((s) => s.showTerrainChecks);
+  const setShowTerrainChecks = useViewStore((s) => s.setShowTerrainChecks);
   const cross = useCrossScaleStore();
   const surface = useWorldSurfaceStore();
+  const terrainChecks = useTerrainCheckStore();
   if (!mapData) return null;
+  const checkedChildren = terrainChecks.key === surfaceKey(mapWorldSet, mapName) ? Object.keys(terrainChecks.children) : [];
   const childNames = surface.key === surfaceKey(mapWorldSet, mapName) ? surface.children.map((c) => c.node.name) : [];
   const units = resolveUnits(mapData, worldSetUnits);
   const own = shownLines(mapData).length;
@@ -70,6 +75,22 @@ export const ShowPanel: React.FC = () => {
         <span className="layer-icon">⛰</span>
         <span className="layer-name">Terrain symbols</span>
       </label>
+      {checkedChildren.length > 0 && (
+        <label
+          className="layer-item"
+          style={{ cursor: 'default' }}
+          title={`Outline cells whose terrain disagrees with the child map over them (${checkedChildren.join(', ')}). The Terrain tool can update them.`}
+        >
+          <input type="checkbox" checked={showTerrainChecks} onChange={(e) => setShowTerrainChecks(e.target.checked)} aria-label="Show terrain mismatches" />
+          <span className="layer-icon">⚠</span>
+          <span className="layer-name">
+            Terrain vs. child maps
+            <span style={{ color: '#888', marginLeft: 6, fontSize: 11 }}>
+              {terrainChecks.cells.length === 0 ? 'all match' : `${terrainChecks.cells.length} ${terrainChecks.cells.length === 1 ? 'cell differs' : 'cells differ'}`}
+            </span>
+          </span>
+        </label>
+      )}
       <label
         className="layer-item roads-rivers-row"
         style={{ cursor: 'default' }}

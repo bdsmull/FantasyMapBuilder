@@ -18,6 +18,8 @@ const _LINES_KEY = 'showRoadsRivers';
 
 const _SYMBOLS_KEY = 'showTerrainSymbols';
 
+const _TERRAIN_CHECKS_KEY = 'showTerrainMismatches';
+
 /** A remembered on/off setting (on unless stored as off). */
 function _stored(key: string): boolean {
   try {
@@ -93,6 +95,9 @@ export interface ViewStore {
   /** The "Terrain symbols" toggle: symbols on color-only terrain tiles. Remembered in this browser. */
   showSymbols: boolean;
   setShowSymbols: (show: boolean) => void;
+  /** The "Terrain vs. child maps" toggle: outlines on cells that disagree with child maps. Remembered in this browser. */
+  showTerrainChecks: boolean;
+  setShowTerrainChecks: (show: boolean) => void;
   /** A map to open, asked for by a panel (the canvas handles unsaved changes first). */
   openMapRequest: string | null;
   requestOpenMap: (name: string | null) => void;
@@ -149,6 +154,11 @@ export const useViewStore = create<ViewStore>((set) => ({
   setShowSymbols: (show) => {
     try { if (typeof localStorage !== 'undefined') localStorage.setItem(_SYMBOLS_KEY, String(show)); } catch { /* not stored */ }
     set({ showSymbols: show });
+  },
+  showTerrainChecks: _stored(_TERRAIN_CHECKS_KEY),
+  setShowTerrainChecks: (show) => {
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem(_TERRAIN_CHECKS_KEY, String(show)); } catch { /* not stored */ }
+    set({ showTerrainChecks: show });
   },
   openMapRequest: null,
   requestOpenMap: (name) => set({ openMapRequest: name }),

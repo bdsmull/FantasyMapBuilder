@@ -84,7 +84,7 @@ branch cancels the run still in progress.
 |------|------------|
 | Map store and editing | `mapStore`, `layers`, `fillTool`, `terrainTool`, `tileRenderer` |
 | Tiled format | `tmjFile`, `tilesetRefs`, `hexGeometry` |
-| World sets | `worldSetStore`, `worldSetUtils`, `hierarchyPanelLogic`, `worldHierarchyPanel`, `worldSetDialog`, `navigation`, `canvasContextMenu`, `placement` |
+| World sets | `worldSetStore`, `worldSetUtils`, `hierarchyPanelLogic`, `worldHierarchyPanel`, `worldSetDialog`, `navigation`, `canvasContextMenu`, `placement`, `terrainMismatch` |
 | Import / export | `mapset`, `importPlan` |
 | Elevation | `heightGrid`, `elevation`, `heightBrush`, `worldSurface`, `worldHeights`, `elevationFit`, `terrainHeights`, `heightGeneration`, `spotHeights`, `contours`, `water`, `streamTrace` |
 | Roads and rivers | `lines`, `crossScaleLines`, `lineFit` |

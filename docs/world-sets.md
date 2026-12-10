@@ -103,8 +103,9 @@ The hierarchy panel badges maps with problems:
 | Footprint overlap | It overlaps a sibling at the same Z level (real areas are compared) |
 | Elevation mismatch | Its edges don't meet its parent's ground (see [Elevation](elevation.md#fitting-a-child-to-its-parent)) |
 | Line mismatch | A road or river refined on it no longer meets its original at the map's edge (see [Roads & Rivers](roads-rivers.md#when-a-copy-no-longer-meets-its-original)) |
+| Terrain mismatch | Cells of its parent disagree with the terrain it shows there (see [Terrain](#terrain)) |
 
-The elevation and line checks need the maps' data, so they cover the open map and the maps
+The elevation, line and terrain checks need the maps' data, so they cover the open map and the maps
 around it: open a map to check it.
 
 ---
@@ -119,7 +120,41 @@ Because every map knows where it sits in real meters, several features work acro
   refined ([Roads & Rivers](roads-rivers.md#across-map-scales)).
 - **Generation** — generated terrain detail is one world-wide pattern, so maps generated
   separately match where they overlap ([Elevation](elevation.md#generate)).
+- **Terrain** — a parent's cells are checked against the child maps over them, and can be
+  updated from them (see below).
 - **World coordinates** — every point has a world position (see below).
+
+### Terrain
+
+Every map's terrain is painted by hand; the editor never changes a parent's terrain on its own.
+It does check that a parent agrees with the more detailed maps placed on it.
+
+- **What's compared:** each parent cell that a child map (Z = 0) covers at least half of. The
+  editor samples the child's ground under the cell (a cell's ground is its lowest painted tile)
+  and finds the child's main terrain there.
+- **When it disagrees:** when the parent's terrain makes up less than a quarter of the child's
+  ground under the cell. Variants of one terrain count as the same: deep or shallow water, large
+  or small mountains, high or low ice. So a world map's Coast over a continent's ocean is fine.
+  An unpainted cell over a painted child always disagrees.
+- **Which tiles are the same terrain:** tiles with the same [legend code](tilesets.md#legend-codes)
+  (built-in tiles from before 2.2.0, which had no codes, count as their codes); tiles without a
+  code by name. If the parent has no tile for the child's terrain (a town tileset under a world
+  one, say), only water vs. land is compared: a land cell disagrees when over three quarters of
+  the child under it is water, a water cell when under a quarter is.
+
+With the parent open:
+
+- **On the map**, cells that disagree get a dashed amber outline; ones that can only be
+  compared for water vs. land get a red one. The **Show** section's **Terrain vs. child maps**
+  turns the outlines off and on, and says how many cells differ.
+- **Inspect** a cell to see why, e.g. *'andra' is mostly Dense Forest (70%) here*.
+- **The Terrain tool's panel** lists the differences by child map, with **Update from child
+  maps**: it paints each amber cell with the child's main terrain there, on the layer that
+  holds the cell's ground. It's one undo step. Red cells need repainting by hand.
+
+With the child open, the Terrain tool's panel says how many of the parent's cells differ, and the
+hierarchy panel gives the child a **Terrain mismatch** warning. Edits to a child show on the
+parent once the child is saved and the parent is opened.
 
 ### World coordinates
 

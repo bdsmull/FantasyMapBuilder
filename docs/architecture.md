@@ -68,6 +68,7 @@ FantasyMapBuilder/
 │   │   ├── worldSetStore.ts     # The active world set
 │   │   ├── worldSurfaceStore.ts # Child maps' heights for the open map
 │   │   ├── crossScaleStore.ts   # Related maps and ghost lines for the open map
+│   │   ├── terrainCheckStore.ts # Open map's terrain vs. its child maps and parent
 │   │   ├── viewStore.ts         # Tool panel, tool modes, inspector, selections, Roads & rivers toggle
 │   │   └── cursorStore.ts       # Pointer position (for the status bar)
 │   ├── canvas/                  # tileRenderer, hexRenderer, hexGeometry, elevationOverlay,
@@ -77,7 +78,7 @@ FantasyMapBuilder/
 │   ├── utils/                   # heightGrid, heightBrush, terrainHeights, heightGeneration,
 │   │                            # spotHeights, contours, surfaceFit, water, flow, carve, elevationFit,
 │   │                            # worldSurface, worldHeights, worldSetUtils, worldWrap, ceilings, heightmap,
-│   │                            # lines, crossScaleLines, inspect, importPlan, navigation, …
+│   │                            # lines, crossScaleLines, terrainMismatch, inspect, importPlan, navigation, …
 │   ├── components/              # MapCanvas, LayerPanel + ShowPanel (left), ToolPanel (right:
 │   │                            # Terrain, HeightPanel, WaterPanel, LineControls), dialogs, hooks
 │   └── __tests__/               # Vitest
@@ -148,7 +149,8 @@ footprints and overlap warnings.
 Stores don't import each other. Cross-store steps (opening a map with an unsaved-changes guard,
 switching world sets) live in `utils/navigation.ts`. Data from other maps (child heights, related
 maps' lines) is fetched by hooks (`useWorldSurface`, `useCrossScaleLines`) into their own stores
-when the open map changes.
+when the open map changes. `useTerrainChecks` compares the open map's terrain with the related
+maps `useCrossScaleLines` fetched, after each edit, into `terrainCheckStore`.
 
 ### Patch-based undo
 

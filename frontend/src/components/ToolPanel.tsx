@@ -10,6 +10,8 @@ import { WaterPanel } from './WaterPanel';
 import { LineControls } from './LineControls';
 import { deletePoint, worldOriginMarker } from '../tools/pointTool';
 import { useWorldSetStore } from '../store/worldSetStore';
+import { useTerrainCheckStore } from '../store/terrainCheckStore';
+import { surfaceKey } from '../store/worldSurfaceStore';
 import { defaultOriginPixel } from '../utils/worldCoords';
 
 export const TOOL_TITLES: Record<ToolName, string> = {
@@ -28,6 +30,58 @@ const _TERRAIN_MODES: { mode: TerrainMode; label: string; hint: string }[] = [
 ];
 
 const _note: React.CSSProperties = { padding: '6px 8px', fontSize: 12, color: '#888' };
+
+/**
+ * How the open map's terrain compares with its child maps and its parent (#11), with
+ * Update from child maps: repaint the cells that disagree (one undo step).
+ */
+const TerrainChecks: React.FC = () => {
+  const { mapName, mapWorldSet, applyTileChanges } = useMapStore();
+  const checks = useTerrainCheckStore();
+  if (checks.key !== surfaceKey(mapWorldSet, mapName)) return null;
+  const childNames = Object.keys(checks.children);
+  if (childNames.length === 0 && !checks.parent?.count) return null;
+  const fixable = checks.cells.filter((c) => c.fix);
+  const waterOnly = checks.cells.length - fixable.length;
+  const differ = (n: number) => `${n} ${n === 1 ? 'cell differs' : 'cells differ'}`;
+  return (
+    <div style={{ padding: '6px 8px', fontSize: 12, borderTop: '1px solid #333' }}>
+      {childNames.length > 0 && (checks.cells.length === 0 ? (
+        <div style={{ color: '#888' }} title={`Compared with ${childNames.join(', ')}`}>Matches its child maps.</div>
+      ) : (
+        <>
+          <div style={{ color: '#fbbf24', marginBottom: 4 }}>
+            {differ(checks.cells.length)} from the child maps over {checks.cells.length === 1 ? 'it' : 'them'}
+            <span style={{ color: '#888' }}>
+              {' '}({childNames.filter((n) => checks.children[n] > 0).map((n) => `${n}: ${checks.children[n]}`).join(', ')})
+            </span>
+          </div>
+          {fixable.length > 0 && (
+            <button
+              className="btn-secondary"
+              style={{ fontSize: 11 }}
+              title="Paint each outlined cell with the child map's main terrain there (one undo step)"
+              onClick={() => applyTileChanges(fixable.map((c) => ({ layerIndex: c.fix!.layerIndex, col: c.col, row: c.row, newGid: c.fix!.gid })))}
+            >
+              Update from child maps ({fixable.length})
+            </button>
+          )}
+          {waterOnly > 0 && (
+            <div style={{ color: '#888', marginTop: 4 }}>
+              {waterOnly === 1 ? '1 cell differs' : `${waterOnly} cells differ`} in water vs. land from a child map with
+              terrain this map has no tiles for; repaint {waterOnly === 1 ? 'it' : 'them'} by hand.
+            </div>
+          )}
+        </>
+      ))}
+      {!!checks.parent?.count && (
+        <div style={{ color: '#fbbf24', marginTop: childNames.length ? 6 : 0 }}>
+          {differ(checks.parent.count)} on the parent map '{checks.parent.name}' from this one: open it to update them.
+        </div>
+      )}
+    </div>
+  );
+};
 
 /** Terrain: Paint / Fill / Erase, and the tile palette. */
 const TerrainPanel: React.FC = () => {
@@ -49,6 +103,7 @@ const TerrainPanel: React.FC = () => {
       )}
       <TilePalette />
       <div style={_note}>Shift+click fills; right-drag erases.</div>
+      <TerrainChecks />
     </>
   );
 };

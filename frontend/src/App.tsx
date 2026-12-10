@@ -5,6 +5,7 @@ import { LayerPanel } from './components/LayerPanel';
 import { useHeightsLoader } from './components/useHeightsLoader';
 import { useWorldSurface } from './components/useWorldSurface';
 import { useCrossScaleLines } from './components/useCrossScaleLines';
+import { useTerrainChecks } from './components/useTerrainChecks';
 import { useCeilings } from './components/useCeilings';
 import { useWorldAncestors } from './components/useWorldFrame';
 import { ToolPanel } from './components/ToolPanel';
@@ -44,6 +45,7 @@ export const App: React.FC = () => {
   const { showPalette, setShowPalette, lineClassesOpen, setLineClassesOpen } = useViewStore();
   useWorldSurface();
   useCrossScaleLines();
+  useTerrainChecks();
   useCeilings();
   useWorldAncestors();
 

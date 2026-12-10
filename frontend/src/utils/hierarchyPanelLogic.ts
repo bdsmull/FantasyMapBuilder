@@ -22,6 +22,8 @@ export interface WarningContext {
   elevationMismatch?: Record<string, string>;
   /** Refined-line mismatch summaries for the maps whose lines were checked, by mapName. */
   lineMismatch?: Record<string, string>;
+  /** Terrain mismatch summaries for the maps whose parent's terrain was checked against them, by mapName. */
+  terrainMismatch?: Record<string, string>;
 }
 
 export { resolveMetersPerUnit };
@@ -65,6 +67,8 @@ export function getWarnings(node: WorldSetNode, ctx: WarningContext): string[] {
   if (mismatch) warnings.push(`Elevation mismatch: ${mismatch}`);
   const lines = ctx.lineMismatch?.[node.mapName];
   if (lines) warnings.push(`Line mismatch: ${lines}`);
+  const terrain = ctx.terrainMismatch?.[node.mapName];
+  if (terrain) warnings.push(`Terrain mismatch: ${terrain}`);
 
   // Missing scale
   const childMPU = resolveMetersPerUnit(data, ctx.defaultUnits);

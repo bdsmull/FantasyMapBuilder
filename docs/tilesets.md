@@ -129,9 +129,10 @@ and hexes work with either. A new map gets the one that suits its scale.
 World sets made before these names keep their tilesets as **Default Tile** (now Fine Detail) and
 **Default Hex** (now Coarse Detail); the tiles are the same.
 
-### "Fine Detail" — Site scale and smaller (32 tiles)
+### "Fine Detail" — Local scale and smaller (32 tiles)
 
-Ground, water, floors, walls and objects for rooms, dungeons and sites.
+Ground, water, floors, walls and objects for rooms, dungeons and sites. New Town, City and
+Local maps get it after Coarse Detail, for roads, ponds and fields in the landscape.
 
 | Local ID | Name | Category | Code |
 |----------|------|----------|------|

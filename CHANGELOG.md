@@ -46,6 +46,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     the parent's edges in the same step.
 
 ### Changed
+- **New Town, City and Local maps start with Fine Detail too**, after Coarse Detail, so roads,
+  ponds and fields can be painted into the landscape without adding it by hand. Province scale
+  and larger keep Coarse Detail only; Site and smaller keep Fine Detail only.
 - **New maps share the world set's copy of a built-in tileset** instead of adding
   `Coarse Detail (2)`, so they get its heights and other edits. **Add Coarse Detail** / **Add
   Fine Detail** in Manage Tilesets does the same.

@@ -38,6 +38,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Fine Detail** in Manage Tilesets does the same.
 - **Suggest values**: Deep Fresh Water is now −30 m (was −2 m, as shallow), Fine Detail's Salt
   Water −5 m like Shallow Salt Water, and Wood Floor is no longer taken for a wood.
+- **Forested relief symbols match the others**: Large Forested Mountains now has the two
+  overlapping peaks of Large Rocky Mountains, and Forested Foothills and Forested Hills the two
+  side-by-side peaks and mounds of the grassy and rocky ones, each with two small trees where
+  those have grass or rocks. In Tiled, a world set's swatch shows them once one of its maps is
+  saved.
 - **Dialogs finish what you asked for and close.**
   - **Opening a world set** (clicking it in **Edit → World Sets…**, or choosing it in the left
     panel's selector) opens its top map and closes the dialog. Its settings and map list moved

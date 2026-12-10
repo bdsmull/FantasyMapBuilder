@@ -72,10 +72,10 @@ and earlier.
 | Symbol | Drawn as | Codes |
 |---|---|---|
 | `mountains-rocky-large` / `-small` | Two peaks / one peak | `M` / `m` |
-| `mountains-forested-large` / `-small` | Peaks with trees | `L` / `l` |
+| `mountains-forested-large` / `-small` | Two peaks with two small trees / one peak with a tree | `L` / `l` |
 | `volcano` | Cone with smoke | `v` |
-| `foothills-grassy`, `-rocky`, `-forested` | Low peaks, with grass, rocks or a tree | `H`, `R`, `T` |
-| `hills-grassy`, `-rocky`, `-forested` | Rounded hills, with grass, rocks or a tree | `h`, `r`, `t` |
+| `foothills-grassy`, `-rocky`, `-forested` | Two low peaks, with grass, rocks or two small trees | `H`, `R`, `T` |
+| `hills-grassy`, `-rocky`, `-forested` | Two rounded hills, with grass, rocks or two small trees | `h`, `r`, `t` |
 | `plateau` | Flat-topped hill | `P` |
 | `plains` | Grass | `p`, Fine Detail's grass `g` |
 | `desert-sandy` / `desert-rocky` | Dunes / scattered rocks | `D` / `d`, Fine Detail's sand `b` / gravel `G` |

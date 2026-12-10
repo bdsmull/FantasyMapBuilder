@@ -22,6 +22,9 @@ import type { UnitSystem } from '../../data/mapScales';
 import { childRect, detectRectOverlaps } from '../../utils/worldSetUtils';
 import type { RectNode } from '../../utils/worldSetUtils';
 import { wrapsX } from '../../utils/worldWrap';
+import { applyFill, fillFromParent, isBlank } from '../../utils/terrainFill';
+import type { TerrainFill } from '../../utils/terrainFill';
+import { childToParent } from '../../utils/crossScaleLines';
 import type { WorldSet, WorldSetNode } from '../../types/worldSet';
 import { WORLD_SET_VERSION } from '../../types/worldSet';
 import type { TmjMap } from '../../types/tmj';
@@ -353,15 +356,19 @@ export const WorldSetDialog: React.FC<Props> = ({
       // Step 2 — client-side warnings (scale inversion + footprint overlap).
       const localWarnings: string[] = [];
       const childMPU = resolveMetersPerUnit(finalMapData, worldSetUnits);
+      let parentData: TmjMap | null = null;
+      let parentMPU: number | null | undefined = null;
 
       if (parentMapName !== null && childMPU) {
         // Get parent's TmjMap from cache or fetch.
-        let parentData = mapDataCache[parentMapName];
-        if (!parentData) {
-          parentData = await getMap(activeWorldSetName ?? '', parentMapName);
-          setMapDataCache((prev) => ({ ...prev, [parentMapName]: parentData }));
+        let fetched = mapDataCache[parentMapName];
+        if (!fetched) {
+          fetched = await getMap(activeWorldSetName ?? '', parentMapName);
+          const got = fetched;
+          setMapDataCache((prev) => ({ ...prev, [parentMapName]: got }));
         }
-        const parentMPU = resolveMetersPerUnit(parentData, worldSetUnits);
+        parentData = fetched;
+        parentMPU = resolveMetersPerUnit(parentData, worldSetUnits);
 
         if (parentMPU && childMPU >= parentMPU) {
           localWarnings.push(
@@ -453,12 +460,31 @@ export const WorldSetDialog: React.FC<Props> = ({
           z,
           zLabel: zLabel.trim() || null,
         };
+        // A blank map added under a parent starts with the parent's terrain (the open
+        // map as the editor has it, unsaved strokes included)
+        const editor = useMapStore.getState();
+        const isOpen = editor.mapName === selectedMap && editor.mapWorldSet === activeWorldSetName && !!editor.mapData;
+        const target = isOpen ? editor.mapData! : finalMapData;
+        let fill: TerrainFill['changes'] = [];
+        if (parentData && parentMPU && childMPU && node.parentAnchor && isBlank(target)) {
+          fill = fillFromParent(
+            parentData, target,
+            childToParent(target, childMPU, parentData, parentMPU, node.parentAnchor, null),
+          ).changes;
+        }
+        // Saved before the node is added, so the views that refetch on it see the terrain
+        if (fill.length > 0 && !isOpen) {
+          await saveMap(activeWorldSetName ?? '', selectedMap, applyFill(finalMapData, fill));
+        }
         const result = addNode(node);
         if (!result.ok) {
+          if (fill.length > 0 && !isOpen) await saveMap(activeWorldSetName ?? '', selectedMap, finalMapData);
           setError(result.error);
           setWarnings(localWarnings); // still surface soft warnings even on hard fail
           return;
         }
+        // The open map: one undo step, saved with it
+        if (fill.length > 0 && isOpen) editor.applyTileChanges(fill);
         const allWarnings = [...localWarnings, ...result.warnings];
         if (allWarnings.length > 0) setWarnings(allWarnings);
       }

@@ -21,6 +21,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     off). **Inspect** says why, and the hierarchy panel warns on the child (**Terrain mismatch**).
   - **Update from child maps**, in the Terrain tool's panel, paints them with each child's main
     terrain there (one undo step).
+- **Child maps start from their parent's terrain**: a map with no tiles that is added under a
+  parent is filled from it. Each cell gets the terrain of the parent cell under its centre, so
+  there is detail to paint into. With a child map open, **Fill from parent map** in the Terrain
+  tool's panel does the same for its empty cells (one undo step). Tiles match by legend code,
+  falling back to another variant of the terrain (shallow water for deep).
 
 ---
 

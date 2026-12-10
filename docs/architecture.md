@@ -78,7 +78,7 @@ FantasyMapBuilder/
 │   ├── utils/                   # heightGrid, heightBrush, terrainHeights, heightGeneration,
 │   │                            # spotHeights, contours, surfaceFit, water, flow, carve, elevationFit,
 │   │                            # worldSurface, worldHeights, worldSetUtils, worldWrap, ceilings, heightmap,
-│   │                            # lines, crossScaleLines, terrainMismatch, inspect, importPlan, navigation, …
+│   │                            # lines, crossScaleLines, terrainMismatch, terrainFill, inspect, importPlan, navigation, …
 │   ├── components/              # MapCanvas, LayerPanel + ShowPanel (left), ToolPanel (right:
 │   │                            # Terrain, HeightPanel, WaterPanel, LineControls), dialogs, hooks
 │   └── __tests__/               # Vitest

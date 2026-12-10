@@ -41,6 +41,7 @@ small and readable.
 | Tile | `color_r`, `color_g`, `color_b` | int | Display color (color-only tilesets) |
 | Tile | `category` | string | `TERRAIN`, `WALL`, `OBJECT` or `SPECIAL` |
 | Tile | `heightBase`, `heightRelief` | float | Terrain height settings in meters ([Elevation](elevation.md#heights-from-terrain)) |
+| Tile | `heightOffset` | float | Relative terrain height in meters: above (+) or below (−) the ground around it, instead of `heightBase` ([Relative terrain](elevation.md#relative-terrain-detail-maps)) |
 | Object (point, type `spot height`) | `height` | float | Known ground height in meters |
 | Object (point, type `spot height`) | `reach` | float | How far it pulls the surface, in cells (default 10) |
 | Object (polyline or polygon, type `contour`) | `height` | float | Contour height in meters ([Elevation](elevation.md#contour-lines)) |

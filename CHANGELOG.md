@@ -29,8 +29,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Coarse Detail comes with terrain heights**: every landscape tile of the built-in carries the
   values **Suggest values** gives it (Grassy Plains 100 m, Large Rocky Mountains 2,500 m, Deep
   Salt Water −200 m …), so **Heights from terrain** works on a new world set without setting
-  them up. City, Dungeon and Fine Detail have none. Existing world sets keep their copy.
+  them up. City and Dungeon have none. Existing world sets keep their copy.
 - `GET /api/world_sets/{ws}/tilesets` lists a world set's tilesets as the editor sees them.
+- **Relative terrain heights for detail maps**: a tileset's types can have an **offset** from the
+  ground around them (`heightOffset`) instead of a height above sea level. **Heights from
+  terrain** puts each place at the parent map's ground under it plus its offset, so a town
+  follows the countryside it is in (a pond −1.5 m, a road +0.1 m) instead of sinking to its own
+  sea-level heights. Without a parent, a **Ground level** in the panel is used.
+  - **Heights…** has an **Absolute (landscape)** / **Relative (detail)** switch, and **Suggest
+    values** suggests offsets and relief for relative tilesets.
+  - **Fine Detail** comes with offsets and relief on its ground tiles (walls and objects none).
+  - **Add variation** (on by default) adds bumps of each type's relief in the same step, so a
+    field at town scale isn't flat. **Keep to the parent's ground** re-bases absolute heights to
+    the parent's edges in the same step.
 
 ### Changed
 - **New maps share the world set's copy of a built-in tileset** instead of adding

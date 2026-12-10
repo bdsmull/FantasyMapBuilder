@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   tileTerrainHeight, terrainLookup, cellTerrain, heightsFromTerrain, hasTerrainHeights,
-  suggestTerrainHeight, withTerrainHeight, sampleNeighbours, terrainGaps, describeTerrainGaps,
+  suggestTerrainHeight, suggestTerrainOffset, withTerrainHeight, hasRelativeTerrain, hasAbsoluteTerrain, sampleNeighbours, terrainGaps, describeTerrainGaps,
 } from '../utils/terrainHeights';
 import { builtinTilesetFor, COARSE_DETAIL_TILESET, FINE_DETAIL_TILESET } from '../data/defaultTilesets';
 import { hexNeighbours } from '../utils/heightGrid';
@@ -31,9 +31,9 @@ const square = (w: number, h: number, layers: TmjTileLayer[]): TmjMap => ({
 
 describe('tile settings', () => {
   it('reads base and relief in cm; a string base is accepted; relief is never negative', () => {
-    expect(tileTerrainHeight(tile(0, 'x', 100, 20))).toEqual({ baseCm: 10000, reliefCm: 2000 });
-    expect(tileTerrainHeight(tile(0, 'x', '12.5'))).toEqual({ baseCm: 1250, reliefCm: 0 });
-    expect(tileTerrainHeight(tile(0, 'x', 0, -5))).toEqual({ baseCm: 0, reliefCm: 0 });
+    expect(tileTerrainHeight(tile(0, 'x', 100, 20))).toEqual({ baseCm: 10000, reliefCm: 2000, relative: false });
+    expect(tileTerrainHeight(tile(0, 'x', '12.5'))).toEqual({ baseCm: 1250, reliefCm: 0, relative: false });
+    expect(tileTerrainHeight(tile(0, 'x', 0, -5))).toEqual({ baseCm: 0, reliefCm: 0, relative: false });
     expect(tileTerrainHeight(tile(0, 'x'))).toBeNull();
   });
 
@@ -150,7 +150,7 @@ describe('setTileProperties (store)', () => {
     s().loadMap(square(1, 1, [layer(1, 1, 1, [1])]), 'm', 'ws');
     s().setTileProperties(1, { 2: withTerrainHeight([], 3, 1) });
     const t = s().mapData!.tilesets[0].tiles[2];
-    expect(tileTerrainHeight(t)).toEqual({ baseCm: 300, reliefCm: 100 });
+    expect(tileTerrainHeight(t)).toEqual({ baseCm: 300, reliefCm: 100, relative: false });
     expect(s().isDirty).toBe(true);
     expect(s().mapData!.tilesets[0].tiles[0]).toBe(tileset.tiles[0]);
   });
@@ -176,7 +176,7 @@ describe('terrain without base heights', () => {
     ]);
     expect(emptyCells).toBe(1);
     expect(describeTerrainGaps(gaps, emptyCells)).toBe(
-      'No base height for Forest, Plains (Default Hex); Road (Terrain): 4 cells kept their current height. '
+      'No height setting for Forest, Plains (Default Hex); Road (Terrain): 4 cells kept their current height. '
       + '1 unpainted cell kept its current height.',
     );
   });
@@ -196,5 +196,91 @@ describe('built-in tilesets', () => {
     expect(builtinTilesetFor('site', 'hexagonal')).toBe(FINE_DETAIL_TILESET);
     expect(builtinTilesetFor(undefined, 'hexagonal')).toBe(COARSE_DETAIL_TILESET);
     expect(builtinTilesetFor('custom', 'orthogonal')).toBe(FINE_DETAIL_TILESET);
+  });
+});
+
+describe('relative terrain (offsets from the ground)', () => {
+  const offsetTile = (id: number, type: string, offset: number, relief?: number): TmjTileEntry => ({
+    id, type, properties: [
+      { name: 'heightOffset', type: 'float', value: offset },
+      ...(relief !== undefined ? [{ name: 'heightRelief', type: 'float' as const, value: relief }] : []),
+    ],
+  });
+  // GIDs 1-4 absolute (as above), 5 Field +0, 6 Pond −1.5 m, 7 Quay +1 m
+  const detail = {
+    firstgid: 5, name: 'Detail', tilewidth: 16, tileheight: 16, tilecount: 3, columns: 3, image: '',
+    tiles: [offsetTile(0, 'Field', 0, 0.5), offsetTile(1, 'Pond', -1.5, 0.3), offsetTile(2, 'Quay', 1)],
+  };
+  const map = (data: number[], w = data.length) => ({
+    ...square(w, 1, [layer(1, w, 1, data)]), orientation: 'hexagonal' as const, staggeraxis: 'x' as const, staggerindex: 'odd' as const,
+    hexsidelength: 8, tilesets: [tileset, detail],
+  });
+
+  it('reads an offset as relative; a base wins over an offset', () => {
+    expect(tileTerrainHeight(offsetTile(0, 'Pond', -1.5, 0.3))).toEqual({ baseCm: -150, reliefCm: 30, relative: true });
+    const both = { id: 0, type: 'x', properties: [
+      { name: 'heightOffset', type: 'float' as const, value: 2 }, { name: 'heightBase', type: 'float' as const, value: 7 },
+    ] };
+    expect(tileTerrainHeight(both)).toEqual({ baseCm: 700, reliefCm: 0, relative: false });
+  });
+
+  it('sets relative terrain on the ground under each sample, absolute terrain at its own height', () => {
+    // Hex map: one sample per cell. Ground rises 10 m per cell from 100 m
+    const m = map([5, 6, 7, 1]);
+    const ground = (i: number) => 10_000 + i * 1000;
+    const { cm, changed } = heightsFromTerrain(m, createPatch(m, 0), ground);
+    expect(changed).toBe(4);
+    expect(hasRelativeTerrain(m)).toBe(true);
+    expect(hasAbsoluteTerrain(m)).toBe(true);
+    // Before smoothing: field 100 m, pond 109.5 m, quay 121 m, plains 100 m (absolute); smoothing
+    // blends neighbours, so check the ordering it keeps and that the field follows the ground
+    // A field (offset 0) follows the rising ground (smoothing evens out the ends)
+    const raw = heightsFromTerrain(map([5, 5, 5]), createPatch(map([5, 5, 5]), 0), ground).cm;
+    expect(raw[1]).toBe(11_000);
+    expect(raw[0]).toBeLessThan(raw[1]);
+    expect(raw[2]).toBeGreaterThan(raw[1]);
+    // On level ground the field is exactly the ground
+    expect([...heightsFromTerrain(map([5, 5, 5]), createPatch(map([5, 5, 5]), 0), () => 5000).cm]).toEqual([5000, 5000, 5000]);
+    expect(cm[1]).toBeLessThan(cm[2]);
+  });
+
+  it('without a ground, measures from sea level', () => {
+    const m = map([6, 6]);
+    expect([...heightsFromTerrain(m, createPatch(m, 0)).cm]).toEqual([-150, -150]);
+  });
+
+  it('square maps mix absolute and relative types at a corner by their share', () => {
+    // 2 x 1 cells: Plains (100 m) | Field (+0): the shared corners average 100 m and the ground
+    const m = { ...square(2, 1, [layer(1, 2, 1, [1, 5])]), tilesets: [tileset, detail] };
+    const { cm } = heightsFromTerrain(m, createPatch(m, 0), () => 2000);
+    // Corner samples (3 x 2): left column plains only, right column field only, middle mixed
+    expect(cm[0]).toBeGreaterThan(cm[2]);
+    expect(cm[2]).toBeGreaterThanOrEqual(2000);
+  });
+
+  it('writes an offset with withTerrainHeight(relative), replacing a base', () => {
+    const props = withTerrainHeight(tile(0, 'x', 1, 1).properties, -1.5, 0.3, true);
+    expect(props).toEqual([
+      { name: 'color_r', type: 'int', value: 1 },
+      { name: 'heightOffset', type: 'float', value: -1.5 },
+      { name: 'heightRelief', type: 'float', value: 0.3 },
+    ]);
+  });
+
+  it('suggests offsets for detail terrain names, and none for walls and objects', () => {
+    const s = (n: string) => suggestTerrainOffset(n);
+    expect(s('Fresh Water')).toEqual({ offsetM: -1.5, reliefM: 0.3 });
+    expect(s('Deep Salt Water')?.offsetM).toBe(-8);
+    expect(s('Deep Fresh Water')?.offsetM).toBe(-4);
+    expect(s('Riverbed')?.offsetM).toBe(-2);
+    expect(s('Cobbled Road')).toEqual({ offsetM: 0.1, reliefM: 0.1 });
+    expect(s('Wood Floor')).toEqual({ offsetM: 0.2, reliefM: 0 });
+    expect(s('Quay')?.offsetM).toBe(1);
+    expect(s('Town Blocks')?.offsetM).toBe(0.3);
+    expect(s('Winter corn')).toEqual({ offsetM: 0, reliefM: 0.5 });
+    expect(s('Pasture')).toEqual({ offsetM: 0, reliefM: 1 });
+    expect(s('Woodland')).toEqual({ offsetM: 0, reliefM: 1.5 });
+    expect(s('Heath')?.reliefM).toBe(2);
+    for (const n of ['Stone Wall', 'Wood Wall', 'Cliff', 'Tree', 'Rock', 'Bridge', 'Door', 'Chest']) expect(s(n), n).toBeNull();
   });
 });

@@ -35,22 +35,30 @@ its name, click to select it for painting and filling. Hide the tool panel with 
 
 ## Terrain heights
 
-Each tile can have two optional custom properties (floats, meters), used by
+Each tile can have optional custom properties (floats, meters), used by
 [Heights from terrain](elevation.md#heights-from-terrain) and [Generate](elevation.md#generate):
 
 | Property | Meaning |
 |---|---|
-| `heightBase` | Typical ground height of this terrain |
+| `heightBase` | **Absolute**: typical ground height of this terrain, above sea level |
+| `heightOffset` | **Relative**: how far this terrain sits above (+) or below (−) the ground around it |
 | `heightRelief` | How much the ground varies within it |
 
-Edit them with **Heights…** (in the map's units). **Suggest values** fills blanks for common
-terrain names; nothing changes until **Apply**. They're saved into the shared `.tsj` when the map
-is saved.
+A tileset is either absolute or relative. Landscape tilesets (world to province maps) use
+base heights; detail tilesets (towns, sites, rooms) use offsets, so a pond is 1.5 m below the
+fields around it wherever the town is. The ground is the parent map's
+([Relative terrain](elevation.md#relative-terrain-detail-maps)).
 
-The built-in **Coarse Detail** comes with the suggested values on every landscape tile (not City
-or Dungeon), so Heights from terrain works on a new world set straight away. **Fine Detail**
-comes without: at Site scale, landscape heights per type would put a pond 100 m below the grass
-around it. A site's ground usually comes from its parent map instead.
+Edit them with **Heights…** (in the map's units), choosing **Absolute (landscape)** or
+**Relative to the parent's ground (detail)**. **Suggest values** fills blanks for common
+terrain names, with base heights or offsets to suit; nothing changes until **Apply**. They're
+saved into the shared `.tsj` when the map is saved.
+
+The built-in **Coarse Detail** comes with the suggested base heights on every landscape tile,
+and **Fine Detail** with the suggested offsets on its ground tiles (Fresh Water −1.5 m,
+Deep Salt Water −8 m, Road +0.1 m, floors +0.2 m, Sand −0.3 m, Grass 0 m with 1 m relief …;
+walls and objects have none). City and Dungeon have none. Heights from terrain works on a new
+world set straight away.
 
 ---
 

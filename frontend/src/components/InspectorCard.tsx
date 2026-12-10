@@ -172,7 +172,9 @@ export const InspectorCard: React.FC<Props> = ({ footprints, onOpenMap }) => {
               <span style={{ width: 10, height: 10, flex: '0 0 10px', background: t.color ?? '#555', border: '1px solid #222' }} />
               <span style={{ flex: 1 }}>
                 {t.type}
-                {t.terrain && <span style={{ color: '#888' }}> · base {formatHeight(t.terrain.baseCm, units)}</span>}
+                {t.terrain && <span style={{ color: '#888' }}> · {t.terrain.relative
+                  ? `${t.terrain.baseCm >= 0 ? '+' : '−'}${formatHeight(Math.abs(t.terrain.baseCm), units)} on the ground`
+                  : `base ${formatHeight(t.terrain.baseCm, units)}`}</span>}
               </span>
               <span style={{ color: '#777', fontSize: 11 }} title={`Tileset: ${t.tileset}`}>
                 {t.layer}{t.layerVisible ? '' : ' (hidden)'}

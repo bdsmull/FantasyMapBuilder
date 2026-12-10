@@ -26,8 +26,9 @@
  * Coarse Detail's landscape tiles carry heightBase/heightRelief, so Heights from terrain works
  * on a new world set: the values Manage Tilesets → Heights… → Suggest values gives their names
  * (utils/terrainHeights.ts). City and Dungeon get none (their height is their surroundings').
- * Fine Detail gets none: at Site scale, landscape heights per type (grass 100 m, a pond −2 m)
- * would turn every pond into a 100 m pit; a site's ground comes from its parent instead.
+ * Fine Detail's ground tiles carry relative heights instead (heightOffset/heightRelief): how far
+ * each sits above or below the ground around it (a pond −1.5 m, a road +0.1 m), the ground being
+ * the parent map's. Landscape heights per type would turn every pond into a 100 m pit.
  * Tiles render as solid-colored blocks using their color_r/g/b properties, with a terrain
  * symbol on top (canvas/terrainSymbols.ts): from the tile's `code`, or its `symbol` property.
  * They used to be named "Default Tile" and "Default Hex"; world sets made then keep those names.
@@ -35,7 +36,7 @@
 
 import type { TmjTileset, TmjTileEntry } from '../types/tmj';
 import { MAP_SCALE_BY_ID } from './mapScales';
-import { suggestTerrainHeight, withTerrainHeight } from '../utils/terrainHeights';
+import { suggestTerrainHeight, suggestTerrainOffset, withTerrainHeight } from '../utils/terrainHeights';
 
 /** Tile property holding the world-legend letter of a terrain type. */
 export const TILE_CODE = 'code';
@@ -59,6 +60,18 @@ function t(
   };
 }
 
+/**
+ * Ground tiles with relative heights (offsets from the ground around them, and relief): the
+ * values "Suggest values" gives their names in a relative tileset. Walls and objects get none.
+ */
+function withOffsets(tiles: TmjTileEntry[]): TmjTileEntry[] {
+  return tiles.map((tile) => {
+    const cat = tile.properties?.find((p) => p.name === 'category')?.value;
+    const offset = cat === 'TERRAIN' ? suggestTerrainOffset(tile.type ?? '') : null;
+    return offset ? { ...tile, properties: withTerrainHeight(tile.properties ?? [], offset.offsetM, offset.reliefM, true) } : tile;
+  });
+}
+
 /** Landscape tiles with their height settings: the values "Suggest values" gives their names. */
 function withHeights(tiles: TmjTileEntry[]): TmjTileEntry[] {
   return tiles.map((tile) => {
@@ -78,7 +91,7 @@ export const FINE_DETAIL_TILESET: TmjTileset = {
   image: '',
   imagewidth: 256,
   imageheight: 128,
-  tiles: [
+  tiles: withOffsets([
     t(0,  'Grass',           106, 168,  79, 'TERRAIN', 'g'),
     t(1,  'Dirt',            180, 122,  63, 'TERRAIN', 'e'),
     t(2,  'Mud',              95,  75,  50, 'TERRAIN', 'q'),
@@ -111,7 +124,7 @@ export const FINE_DETAIL_TILESET: TmjTileset = {
     t(29, 'Door',            140, 100,  60, 'OBJECT', 'E'),
     t(30, 'Chest',           200, 170,  50, 'OBJECT', 'x'),
     t(31, 'Spawn',           255,  80, 180, 'SPECIAL', 'A'),
-  ],
+  ]),
 };
 
 /** 28 landscape types, for overview maps (Town scale and larger): every legend terrain type, and more. */

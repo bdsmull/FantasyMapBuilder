@@ -3,7 +3,7 @@ import { useMapStore } from '../../store/mapStore';
 import type { TmjTileset, TmjTileEntry } from '../../types/tmj';
 import { isTileLayer } from '../../types/tmj';
 import { BUILTIN_TILESETS, builtinTilesetFor } from '../../data/defaultTilesets';
-import { uploadTilesetImage } from '../../api/client';
+import { builtinTilesetIn, uploadTilesetImage } from '../../api/client';
 import { useWorldSetStore } from '../../store/worldSetStore';
 import { resolveUnits } from '../../data/mapScales';
 import { TerrainHeightsEditor } from './TerrainHeightsEditor';
@@ -20,15 +20,18 @@ export const TilesetDialog: React.FC<Props> = ({ onClose }) => {
 
   if (!mapData) return null;
 
-  const handleLoadBuiltin = (template: TmjTileset) => {
-    const alreadyLoaded = mapData.tilesets.some((ts) => ts.name === template.name);
+  const handleLoadBuiltin = async (template: TmjTileset) => {
+    // The world set's copy of the built-in, if it has one, so maps share it
+    const tileset = mapWorldSet ? await builtinTilesetIn(mapWorldSet, template) : template;
+    const map = useMapStore.getState().mapData ?? mapData;
+    const alreadyLoaded = map.tilesets.some((ts) => ts.name === tileset.name || (!!tileset.source && ts.source === tileset.source));
     if (alreadyLoaded) {
-      setError(`"${template.name}" is already loaded.`);
+      setError(`"${tileset.name}" is already loaded.`);
       return;
     }
-    const lastTs = mapData.tilesets[mapData.tilesets.length - 1];
+    const lastTs = map.tilesets[map.tilesets.length - 1];
     const firstgid = lastTs ? lastTs.firstgid + lastTs.tilecount : 1;
-    addTileset({ ...template, firstgid });
+    addTileset({ ...tileset, firstgid });
     setError('');
   };
 

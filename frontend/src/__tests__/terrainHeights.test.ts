@@ -119,7 +119,11 @@ describe('suggestions', () => {
     }
     expect(suggestTerrainHeight('Deep Salt Water')?.baseM).toBe(-200);
     expect(suggestTerrainHeight('Shallow Salt Water')?.baseM).toBe(-5);
-    expect(suggestTerrainHeight('Deep Fresh Water')?.baseM).toBe(-2);
+    expect(suggestTerrainHeight('Deep Fresh Water')?.baseM).toBe(-30);
+    expect(suggestTerrainHeight('Shallow Fresh Water')?.baseM).toBe(-2);
+    expect(suggestTerrainHeight('Salt Water')?.baseM).toBe(-5); // Fine Detail's shallow sea
+    expect(suggestTerrainHeight('Woods')?.baseM).toBe(200);
+    expect(suggestTerrainHeight('Wood Floor')).toBeNull(); // a floor, not a wood
     expect(suggestTerrainHeight('Forested Foothills')?.baseM).toBe(800);
     expect(suggestTerrainHeight('Large Forested Mountains')?.baseM).toBe(2500);
     expect(suggestTerrainHeight('Large Rocky Mountains')?.baseM).toBe(2500);

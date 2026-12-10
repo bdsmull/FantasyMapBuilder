@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useMapStore } from '../../store/mapStore';
 import type { TmjMap } from '../../types/tmj';
-import { saveMap as apiSaveMap, applyTilesetRefs, listMaps, listWorldSets, getWorldSet } from '../../api/client';
+import { saveMap as apiSaveMap, applyTilesetRefs, builtinTilesetIn, listMaps, listWorldSets, getWorldSet } from '../../api/client';
 import { builtinTilesetFor } from '../../data/defaultTilesets';
 import { useWorldSetStore } from '../../store/worldSetStore';
 import { MAP_SCALES, MAP_SCALE_BY_ID, DEFAULT_UNIT_SYSTEM, defaultScaleForShape } from '../../data/mapScales';
@@ -64,6 +64,10 @@ export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated }) => {
   const doCreate = async () => {
     setIsCreating(true);
     const isHex = mapType === 'hex';
+    // The world set's copy of the built-in, if it has one: one shared tileset, heights and all
+    const tileset = includeDefault
+      ? { ...(await builtinTilesetIn(targetWorldSet, builtinTilesetFor(scale, isHex ? 'hexagonal' : 'orthogonal'))), firstgid: 1 }
+      : null;
     const mapData: TmjMap = {
       scale,
       ...(units ? { units } : {}),
@@ -84,7 +88,7 @@ export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated }) => {
         staggerindex: 'odd',
         hexsidelength: hexSize,
       } : {}),
-      tilesets: includeDefault ? [builtinTilesetFor(scale, isHex ? 'hexagonal' : 'orthogonal')] : [],
+      tilesets: tileset ? [tileset] : [],
       layers: [
         {
           type: 'tilelayer',

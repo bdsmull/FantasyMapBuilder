@@ -12,13 +12,14 @@ GET  /api/tilesets/{path:path}              Legacy: serve a sprite sheet by abso
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
 from server import data_dir as dd
-from server.tileset_files import IMAGE_SUFFIXES, TILESETS_DIR, image_url, safe_file_stem
+from server.tileset_files import IMAGE_SUFFIXES, TILESETS_DIR, image_url, inline_tilesets, safe_file_stem
 
 router = APIRouter(tags=["tilesets"])
 
@@ -52,6 +53,24 @@ async def upload_tileset_image(world_set: str, file: UploadFile):
         n += 1
     target.write_bytes(await file.read())
     return {"image": image_url(folder.parent.name, target.name)}
+
+
+@router.get("/world_sets/{world_set}/tilesets")
+def list_world_set_tilesets(world_set: str) -> list[dict]:
+    """The world set's shared tilesets as the editor sees them, each with its ``source``
+    (so a map can use the world set's copy rather than adding another). Files that
+    aren't valid JSON are left out."""
+    folder = dd.existing_world_set_dir(world_set)
+    tilesets_dir = folder / TILESETS_DIR
+    result: list[dict] = []
+    for path in sorted(tilesets_dir.glob("*.tsj")) if tilesets_dir.is_dir() else []:
+        try:
+            json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        entry = {"firstgid": 1, "source": f"../{TILESETS_DIR}/{path.name}"}
+        result.extend(inline_tilesets({"tilesets": [entry]}, folder, world_set)["tilesets"])
+    return result
 
 
 @router.get("/world_sets/{world_set}/tilesets/{file_name}")

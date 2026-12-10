@@ -97,7 +97,8 @@ are smooth in between.
 Each terrain type in a tileset can have a **base height** (typical ground height) and a
 **relief** (how much the ground varies; used by [Generate](#generate)).
 
-1. **Edit → Manage Tilesets… → Heights…** on a tileset.
+1. **Edit → Manage Tilesets… → Heights…** on a tileset. The built-in Coarse Detail already
+   has the suggested values; edit them there if your world differs.
 2. Enter values in the map's units, or click **Suggest values** to fill blanks for common
    names (Grassy Plains 100 m / 20 m, Grassy Hills 400 m / 150 m, Foothills 800 m / 250 m,
    Mountains 2,000 m / 800 m, Deep Salt Water or Ocean −200 m / 50 m, Shallow Salt Water

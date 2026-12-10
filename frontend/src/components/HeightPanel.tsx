@@ -7,8 +7,15 @@ import { HeightBrushControls } from './HeightBrushControls';
 import { GenerateControls } from './GenerateControls';
 import { HeightmapExport, HeightmapImport } from './HeightmapControls';
 import { useEdgeFits } from './useEdgeFits';
-import { rebasedHeights, rebaseShiftRange } from '../utils/elevationFit';
-import { hasTerrainHeights, heightsFromTerrain, terrainGaps, describeTerrainGaps } from '../utils/terrainHeights';
+import { edgeFit, groundUnder, rebasedHeights, rebaseShiftRange } from '../utils/elevationFit';
+import {
+  hasAbsoluteTerrain, hasRelativeTerrain, hasTerrainHeights, heightsFromTerrain, terrainGaps, describeTerrainGaps,
+} from '../utils/terrainHeights';
+import type { HeightPatch } from '../utils/heightGrid';
+import { generateHeights, tooCoarse, variationFeatureSizeM } from '../utils/heightGeneration';
+import { useWorldSurfaceStore, surfaceKey } from '../store/worldSurfaceStore';
+import { resolveMetersPerUnit } from '../data/mapScales';
+import { generationPlacement, worldGenerationSettings } from './generationPlacement';
 import { readSpots, spotTargets } from '../utils/spotHeights';
 import { readContours, contourTargets } from '../utils/contours';
 import { fitHeights } from '../utils/surfaceFit';
@@ -21,8 +28,15 @@ import { PanelSection } from './PanelSection';
  * shown is in the left panel's Show section.
  */
 export const HeightPanel: React.FC = () => {
-  const { mapData, mapName, heights, addElevation, removeElevation } = useMapStore();
+  const { mapData, mapName, mapWorldSet, heights, addElevation, removeElevation } = useMapStore();
   const worldSetUnits = useWorldSetStore((s) => s.activeWorldSet?.units);
+  const activeWorldSetName = useWorldSetStore((s) => s.activeWorldSetName);
+  const surface = useWorldSurfaceStore();
+  // Heights from terrain options (#66 follow-up): relative terrain, re-base, variation
+  const [keepToParent, setKeepToParent] = useState(true);
+  const [addVariation, setAddVariation] = useState(true);
+  const [groundLevel, setGroundLevel] = useState('0');
+  const [working, setWorking] = useState(false);
   const [adding, setAdding] = useState(false);
   const [startHeight, setStartHeight] = useState('0');
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -61,22 +75,61 @@ export const HeightPanel: React.FC = () => {
   };
   /** Why heights from terrain set nothing. */
   const terrainProblem = () => (terrainReady
-    ? `None of the terrain painted on this map has a base height. ${setUpHint}`
-    : `This map's terrain types have no base heights yet. ${setUpHint}`);
+    ? `None of the terrain painted on this map has a height setting (base or offset). ${setUpHint}`
+    : `This map's terrain types have no height settings yet. ${setUpHint}`);
 
-  /** Set heights from the painted terrain (one undo step); returns how many samples it set. */
-  const fromTerrain = (): number => {
+  // The parent's ground, which relative terrain (offsets) is measured from
+  const parent = surface.parentKey === surfaceKey(mapWorldSet, mapName) ? surface.parent : null;
+  const relative = hasRelativeTerrain(mapData);
+  const absolute = hasAbsoluteTerrain(mapData);
+  const groundCm = parseHeightToCm(groundLevel, units);
+  const mpu = resolveMetersPerUnit(mapData, worldSetUnits);
+  const canVary = relative && mapWorldSet === activeWorldSetName && !!mpu
+    && !tooCoarse({ seed: 0, featureSizeM: variationFeatureSizeM(mpu) }, mpu);
+
+  /**
+   * Heights from the painted terrain, as one result: relative types on the parent's ground
+   * (or `levelCm` without a parent), then re-based to the parent's ground and varied as the
+   * options say. Returns the heights, how many samples terrain set, and what was done.
+   */
+  const terrainHeights = async (map: typeof mapData, patch: HeightPatch, levelCm: number) => {
+    const ground = parent ? groundUnder(map, patch.cols, patch.rows, parent.place, parent.map, parent.patch) : null;
+    let { cm, changed } = heightsFromTerrain(map, patch, ground ? (i) => ground[i] : () => levelCm);
+    const done: string[] = [];
+    if (changed > 0 && relative && parent) done.push(`relative types on the ground of '${parent.name}'`);
+    if (changed > 0 && keepToParent && parent && absolute) {
+      const fit = edgeFit(map, { ...patch, cm }, parent.place, parent.map, parent.patch);
+      if (fit && Math.round(fit.meanAbsDiffCm) > 0) {
+        cm = rebasedHeights(map, { ...patch, cm }, fit, tilt);
+        done.push(`re-based to '${parent.name}'`);
+      }
+    }
+    if (changed > 0 && addVariation && canVary && mpu) {
+      const stored = await worldGenerationSettings();
+      const { origin, circumferenceM } = await generationPlacement(mapName, map, mpu);
+      const varied = generateHeights(map, { ...patch, cm }, {
+        settings: { ...stored, featureSizeM: variationFeatureSizeM(mpu) },
+        mpu, origin, strength: 1, fallbackReliefCm: 0, circumferenceM,
+      });
+      if (varied.changed > 0) { cm = varied.cm; done.push('variation added'); }
+    }
+    return { cm, changed, done };
+  };
+
+  /** Set heights from the painted terrain (one undo step); returns how many samples it set and what was done. */
+  const fromTerrain = async (): Promise<{ changed: number; done: string[] }> => {
     const { mapData: map, heights: patch } = useMapStore.getState();
-    if (!map || !patch) return 0;
-    const result = heightsFromTerrain(map, patch);
+    if (!map || !patch || groundCm === null) return { changed: 0, done: [] };
+    const result = await terrainHeights(map, patch, groundCm);
     if (result.changed > 0) replaceHeights(result.cm);
-    return result.changed;
+    return result;
   };
 
   /** Add elevation starting from the terrain; explains instead when there's nothing to start from. */
-  const addFromTerrain = () => {
+  const addFromTerrain = async () => {
     if (startCm === null) return;
-    const result = heightsFromTerrain(mapData, createPatch(mapData, startCm));
+    // Without a parent, relative terrain sits on the starting height
+    const result = await terrainHeights(mapData, createPatch(mapData, startCm), startCm);
     if (result.changed === 0) { setAddNote(terrainProblem()); return; }
     pendingGapNote.current = gapsAfterTerrain();
     addElevation(startCm);
@@ -114,8 +167,8 @@ export const HeightPanel: React.FC = () => {
             <button
               className="btn-secondary"
               disabled={startCm === null}
-              title="Start from the painted terrain types' base heights; places without one get the starting height"
-              onClick={addFromTerrain}
+              title="Start from the painted terrain types' heights; places without one get the starting height"
+              onClick={() => { addFromTerrain().catch((e) => setAddNote(String(e))); }}
             >
               Add from terrain
             </button>{' '}
@@ -170,18 +223,22 @@ export const HeightPanel: React.FC = () => {
         <button
           className="btn-secondary"
           style={{ fontSize: 11 }}
-          title="Set heights from the painted terrain types' base heights, smoothed between types. Hand-set heights are kept. Undoable."
+          disabled={working || groundCm === null}
+          title="Set heights from the painted terrain types' heights, smoothed between types. Relative types sit on the parent map's ground. Hand-set heights are kept. Undoable."
           onClick={() => {
-            const n = fromTerrain();
-            const allHandSet = terrainReady && heightsFromTerrain(mapData, { ...heights, mask: new Uint8Array(heights.mask.length) }).changed > 0;
-            const gaps = n > 0 ? gapsAfterTerrain() : '';
-            setTerrainNote(n > 0 ? `Set ${n.toLocaleString('en-US')} heights from terrain.`
-              : allHandSet ? 'All the terrain with base heights is under hand-set heights (Release unprotects them).'
-              : terrainProblem());
-            setGapNote(gaps);
+            setWorking(true);
+            fromTerrain().then(({ changed: n, done }) => {
+              const allHandSet = terrainReady && heightsFromTerrain(mapData, { ...heights, mask: new Uint8Array(heights.mask.length) }).changed > 0;
+              const gaps = n > 0 ? gapsAfterTerrain() : '';
+              setTerrainNote(n > 0 ? `Set ${n.toLocaleString('en-US')} heights from terrain${done.length ? ` (${done.join('; ')})` : ''}.`
+                : allHandSet ? 'All the terrain with heights is under hand-set heights (Release unprotects them).'
+                : terrainProblem());
+              setGapNote(gaps);
+            }).catch((e) => setTerrainNote(`Heights from terrain failed: ${e instanceof Error ? e.message : String(e)}`))
+              .finally(() => setWorking(false));
           }}
         >
-          Heights from terrain
+          {working ? 'Working…' : 'Heights from terrain'}
         </button>{' '}
         <button
           className={`btn-secondary${generating ? ' active' : ''}`}
@@ -228,6 +285,29 @@ export const HeightPanel: React.FC = () => {
             </button>
           );
         })()}
+        {(relative || (parent && absolute)) && (
+          <div style={{ marginTop: 4, color: '#aaa' }}>
+            {relative && !parent && (
+              <label title="Relative terrain (offsets such as a pond's −1.5 m) is measured from this height: this map has no parent with heights to follow" style={{ marginRight: 8 }}>
+                Ground level ({unitLabel}){' '}
+                <input type="text" value={groundLevel} onChange={(e) => setGroundLevel(e.target.value)}
+                  style={{ width: 60, borderColor: groundCm === null ? '#c44' : undefined }} />
+              </label>
+            )}
+            {parent && absolute && (
+              <label title={`After setting heights, shift (or with Tilt to match, tilt) this map so its edges meet '${parent.name}''s ground`} style={{ marginRight: 8 }}>
+                <input type="checkbox" checked={keepToParent} onChange={(e) => setKeepToParent(e.target.checked)} /> Keep to the parent's ground
+              </label>
+            )}
+            {relative && (
+              <label title={canVary
+                ? "Also add bumps of each type's relief, up to 16 cells across, from the world set's pattern (as Generate does)"
+                : "Needs this map's scale and its world set open"}>
+                <input type="checkbox" checked={addVariation && canVary} disabled={!canVary} onChange={(e) => setAddVariation(e.target.checked)} /> Add variation
+              </label>
+            )}
+          </div>
+        )}
         {terrainNote && <div style={{ color: '#888', marginTop: 4 }}>{terrainNote}</div>}
         {gapNote && <div style={{ color: '#fbbf24', marginTop: 4 }}>⚠ {gapNote}</div>}
       </div>

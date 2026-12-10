@@ -1,15 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { useMapStore } from '../store/mapStore';
 import { useWorldSetStore } from '../store/worldSetStore';
-import { getMap } from '../api/client';
 import { resolveMetersPerUnit } from '../data/mapScales';
 import type { UnitSystem } from '../data/mapScales';
 import { parseHeightToCm } from '../utils/heightGrid';
 import {
-  DEFAULT_FEATURE_SIZE_M, DEFAULT_ROUGHNESS, MIN_ROUGHNESS, MAX_ROUGHNESS, generateHeights, mapOriginMeters, minWavelengthFor, randomSeed, reliefSamples, tooCoarse,
+  DEFAULT_FEATURE_SIZE_M, DEFAULT_ROUGHNESS, MIN_ROUGHNESS, MAX_ROUGHNESS, generateHeights, minWavelengthFor, randomSeed, reliefSamples, tooCoarse,
 } from '../utils/heightGeneration';
-import type { GenerationSettings, PlacedMapSource } from '../utils/heightGeneration';
-import { wrapsX } from '../utils/worldWrap';
+import type { GenerationSettings } from '../utils/heightGeneration';
+import { generationPlacement } from './generationPlacement';
 
 const _METERS_PER_MILE = 1609.344;
 
@@ -72,21 +71,8 @@ export const GenerateControls: React.FC<{ units: UnitSystem; onClose: () => void
         setGeneration(settings);
         await saveWorldSet();
       }
-      // Place this map in the world: fetch its ancestors for their cell sizes
-      const sources = new Map<string, PlacedMapSource>([[mapName, { map: mapData, mpu }]]);
-      let node = activeWorldSet.nodes.find((n) => n.mapName === mapName);
-      while (node?.parentMapName && !sources.has(node.parentMapName)) {
-        const parent = await getMap(activeWorldSet.name, node.parentMapName);
-        const parentMpu = resolveMetersPerUnit(parent, activeWorldSet.units);
-        if (!parentMpu) break;
-        sources.set(node.parentMapName, { map: parent, mpu: parentMpu });
-        const parentName: string = node.parentMapName;
-        node = activeWorldSet.nodes.find((n) => n.mapName === parentName);
-      }
-      const origin = mapOriginMeters(mapName, activeWorldSet.nodes, (n) => sources.get(n));
-      // On a wrapped world the detail repeats once per turn, on every map in it
-      const root = node && !node.parentMapName ? sources.get(node.mapName) : undefined;
-      const circumferenceM = root && wrapsX(root.map) ? root.map.width * root.mpu : undefined;
+      // Place this map in the world
+      const { origin, circumferenceM } = await generationPlacement(mapName, mapData, mpu);
       const current = useMapStore.getState().heights;
       if (!current) return;
       const result = generateHeights(mapData, current, {

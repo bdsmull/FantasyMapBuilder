@@ -94,8 +94,9 @@ are smooth in between.
 
 ## Heights from terrain
 
-Each terrain type in a tileset can have a **base height** (typical ground height) and a
-**relief** (how much the ground varies; used by [Generate](#generate)).
+Each terrain type in a tileset can have a **base height** (typical ground height) or an
+**offset** from the ground around it (see [Relative terrain](#relative-terrain-detail-maps)),
+and a **relief** (how much the ground varies; used by [Generate](#generate)).
 
 1. **Edit → Manage Tilesets… → Heights…** on a tileset. The built-in Coarse Detail already
    has the suggested values; edit them there if your world differs.
@@ -118,6 +119,30 @@ painted types have no base height, the panel warns which ones (and in which tile
 many cells kept their height, e.g. *No base height for Grassy Plains, Forested Plains (Coarse Detail): 3,456
 cells kept their current height*. A map often uses several tilesets; each needs its own
 settings.
+
+### Relative terrain (detail maps)
+
+A town or site map sits on its parent's ground: the Nauram town is in a valley of the
+countryside around it, not at its own sea-level heights. Detail tilesets such as **Fine Detail**
+therefore give each type an **offset** instead of a base height: Grass 0 m, Road +0.1 m, Quay
++1 m, Fresh Water −1.5 m, Riverbed −2 m. Heights from terrain puts each place at the parent
+map's ground under it plus its type's offset, so the town follows the countryside's slopes and
+its pond is a pond rather than a pit.
+
+- Without a parent map with heights, offsets are measured from a **Ground level** you set in
+  the panel (0 by default; with **Add from terrain**, the starting height).
+- **Add variation** (on by default) also adds bumps of each type's relief in the same undo step,
+  so a field rolls a little (Grass 1 m, corn 0.5 m, Woodland 1.5 m, Heath 2 m) instead of being
+  flat. The bumps are up to 16 cells across, from the world set's pattern, so maps of one scale
+  that meet match. It needs the map's scale and its world set open; run
+  [Generate…](#generate) afterwards for larger or different bumps.
+- A map mixing absolute and relative tilesets gets both: absolute types at their base height,
+  relative ones on the parent's ground.
+- **Keep to the parent's ground** (on by default, with a parent and absolute types) re-bases the
+  result to the parent's edges as [Fit to parent](#fitting-a-child-to-its-parent) does, in the same
+  undo step. Relative types already sit on the parent's ground and need no re-base.
+
+**Inspect** shows a relative type's setting as e.g. *−1.5 m on the ground*.
 
 ---
 

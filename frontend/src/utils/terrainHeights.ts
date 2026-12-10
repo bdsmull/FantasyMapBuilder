@@ -1,9 +1,15 @@
 /**
  * Heights from terrain types (#8 phase 3a).
  *
- * A terrain tile can carry two Tiled custom properties (floats, meters):
- *   heightBase   – typical ground height for this terrain
+ * A terrain tile can carry Tiled custom properties (floats, meters):
+ *   heightBase   – absolute: typical ground height for this terrain, above sea level
+ *                  (landscape tilesets such as Coarse Detail)
+ *   heightOffset – relative: how far this terrain sits above or below the ground around it
+ *                  (detail tilesets such as Fine Detail): a pond −1.5 m, a road +0.1 m.
+ *                  The ground is the parent map's, under each sample (or a ground level
+ *                  when there is no parent), so a town follows the countryside it's in.
  *   heightRelief – how much the ground varies within it (used by generation, 3b)
+ * A tile has a base or an offset, not both (a base wins).
  * They live in the world set's shared .tsj tileset, so a type means the same on
  * every map that uses it.
  *
@@ -21,12 +27,16 @@ import { hexNeighbours } from './heightGrid';
 import { canonicalSample, hasSeamTwin, mod, wrapsX } from './worldWrap';
 
 export const TILE_HEIGHT_BASE = 'heightBase';
+export const TILE_HEIGHT_OFFSET = 'heightOffset';
 export const TILE_HEIGHT_RELIEF = 'heightRelief';
 
 /** Height settings of a terrain type, in cm. */
 export interface TerrainHeight {
+  /** The base height (absolute), or the offset from the ground (relative). */
   baseCm: number;
   reliefCm: number;
+  /** An offset from the ground around it (`heightOffset`) rather than a height above sea level. */
+  relative: boolean;
 }
 
 const _GID_MASK = 0x0fffffff; // strip Tiled's flip flags
@@ -37,11 +47,17 @@ function _num(props: TmjProperty[] | undefined, name: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/** A tile's height settings, or null if it has no base height. */
+/** A tile's height settings, or null if it has neither a base height nor an offset. */
 export function tileTerrainHeight(tile: Pick<TmjTileEntry, 'properties'> | undefined): TerrainHeight | null {
   const base = _num(tile?.properties, TILE_HEIGHT_BASE);
-  if (base === null) return null;
-  return { baseCm: Math.round(base * 100), reliefCm: Math.round(Math.max(0, _num(tile?.properties, TILE_HEIGHT_RELIEF) ?? 0) * 100) };
+  const offset = base === null ? _num(tile?.properties, TILE_HEIGHT_OFFSET) : null;
+  const value = base ?? offset;
+  if (value === null) return null;
+  return {
+    baseCm: Math.round(value * 100),
+    reliefCm: Math.round(Math.max(0, _num(tile?.properties, TILE_HEIGHT_RELIEF) ?? 0) * 100),
+    relative: base === null,
+  };
 }
 
 /** Lookup from a cell's GID to its terrain height settings. */
@@ -187,19 +203,39 @@ export function smoothSamples(
   }
 }
 
+/** Whether any painted terrain on the map has a relative height (an offset from the ground). */
+export function hasRelativeTerrain(map: TmjMap): boolean {
+  return cellTerrain(map).some((t) => t?.relative);
+}
+
+/** Whether any painted terrain on the map has an absolute (base) height. */
+export function hasAbsoluteTerrain(map: TmjMap): boolean {
+  return cellTerrain(map).some((t) => t && !t.relative);
+}
+
 /**
  * New heights for the patch from the map's terrain. Returns the heights and how many
  * samples were set from terrain (0 = the map has no terrain settings under any free sample).
+ *
+ * Relative terrain is set from `ground`: the height (cm) of the ground around each sample
+ * (by sample index), usually the parent map's ground under it. Without one, sea level.
  */
-export function heightsFromTerrain(map: TmjMap, patch: HeightPatch): { cm: Int32Array; changed: number } {
+export function heightsFromTerrain(
+  map: TmjMap, patch: HeightPatch, ground: (i: number) => number = () => 0,
+): { cm: Int32Array; changed: number } {
   const { cols, rows } = patch;
-  const { values, has } = terrainSamples(map, cols, rows, (t) => t.baseCm);
+  // A sample's terrain can mix absolute and relative types (square maps average the cells
+  // at a corner): its height is the average of each type's own, a relative one being the
+  // ground plus its offset
+  const { values: absolute, has } = terrainSamples(map, cols, rows, (t) => (t.relative ? 0 : t.baseCm));
+  const relShare = terrainSamples(map, cols, rows, (t) => (t.relative ? 1 : 0)).values;
+  const offsets = terrainSamples(map, cols, rows, (t) => (t.relative ? t.baseCm : 0)).values;
   const out = patch.cm.slice();
   const free = new Uint8Array(cols * rows); // set from terrain, and free to smooth
   let changed = 0;
   for (let i = 0; i < out.length; i++) {
     if (patch.mask[i] || !has[i]) continue;
-    out[i] = Math.round(values[i]);
+    out[i] = Math.round(absolute[i] + offsets[i] + (relShare[i] > 0 ? relShare[i] * ground(i) : 0));
     free[i] = 1;
     changed++;
   }
@@ -207,7 +243,7 @@ export function heightsFromTerrain(map: TmjMap, patch: HeightPatch): { cm: Int32
   return { cm: out, changed };
 }
 
-/** Painted terrain with no base height: a tile type, its tileset, and the cells it leaves without one. */
+/** Painted terrain with no height setting: a tile type, its tileset, and the cells it leaves without one. */
 export interface TerrainGap {
   tileset: string;
   type: string;
@@ -246,7 +282,7 @@ export function terrainGaps(map: TmjMap): { gaps: TerrainGap[]; emptyCells: numb
 const _MAX_NAMED_GAPS = 6;
 
 /**
- * A note on what heights from terrain left alone, e.g. 'No base height for Plains, Forest
+ * A note on what heights from terrain left alone, e.g. 'No height setting for Plains, Forest
  * (Default Regional): 3,456 cells kept their current height.' Empty when nothing was missed.
  */
 export function describeTerrainGaps(gaps: TerrainGap[], emptyCells: number): string {
@@ -261,7 +297,7 @@ export function describeTerrainGaps(gaps: TerrainGap[], emptyCells: number): str
     const list = [...bySet].map(([ts, types]) => `${types.join(', ')} (${ts})`).join('; ');
     const more = gaps.length > named.length ? ` and ${gaps.length - named.length} more type${gaps.length - named.length === 1 ? '' : 's'}` : '';
     const cells = gaps.reduce((s, g) => s + g.cells, 0);
-    parts.push(`No base height for ${list}${more}: ${kept(cells, 'cell')}`);
+    parts.push(`No height setting for ${list}${more}: ${kept(cells, 'cell')}`);
   }
   if (emptyCells) parts.push(kept(emptyCells, 'unpainted cell'));
   return parts.join(' ');
@@ -300,6 +336,50 @@ const _SUGGESTIONS: [string[], number, number][] = [
   [['plain', 'grass', 'meadow', 'prairie', 'steppe', 'savanna', 'farm', 'field'], 100, 20],
 ];
 
+/**
+ * [name keywords, offset m, relief m] for relative (detail) terrain, most specific first:
+ * how far a type sits above or below the ground around it, and how much it varies.
+ */
+const _OFFSET_SUGGESTIONS: [string[], number, number][] = [
+  [['deep salt water', 'deep sea', 'deep ocean'], -8, 1],
+  [['deep fresh water', 'deep water', 'deep lake', 'deep river'], -4, 0.5],
+  [['riverbed', 'river bed'], -2, 0.3],
+  [['ford', 'shallows'], -0.5, 0.2],
+  [['water', 'river', 'lake', 'pond', 'sea', 'ocean', 'harbour', 'harbor', 'stream', 'canal', 'moat'], -1.5, 0.3],
+  [['swamp', 'marsh', 'bog', 'fen'], -0.5, 0.2],
+  [['wetland', 'mud', 'reed'], -0.3, 0.2],
+  [['beach', 'sand', 'shore'], -0.3, 0.3],
+  [['quay', 'wharf', 'pier', 'dock', 'jetty'], 1, 0],
+  // Before 'wood' and 'stone': a wood floor is no wood
+  [['floor'], 0.2, 0],
+  [['road', 'street', 'cobble', 'paving', 'paved', 'plaza', 'square', 'yard'], 0.1, 0.1],
+  [['path', 'track', 'trail', 'lane'], 0, 0.1],
+  [['building', 'house', 'block', 'inn', 'tavern', 'stable', 'temple', 'church', 'chapel', 'shrine', 'keep',
+    'tower', 'warehouse', 'barn', 'mill', 'village', 'hamlet', 'hut', 'shop', 'hall', 'castle', 'fort'], 0.3, 0],
+  [['woodland', 'forest', 'woods', 'copse', 'grove', 'thicket', 'jungle'], 0, 1.5],
+  [['heath', 'moor', 'scrub', 'brush'], 0, 2],
+  [['orchard', 'vineyard'], 0, 1],
+  [['field', 'corn', 'wheat', 'barley', 'oat', 'crop', 'fallow', 'farm', 'plough', 'plow', 'arable'], 0, 0.5],
+  [['meadow', 'pasture', 'grass', 'lawn', 'garden', 'park', 'green'], 0, 1],
+  [['gravel', 'dirt', 'earth', 'soil', 'ground'], 0, 0.3],
+  [['snow', 'ice', 'tundra', 'glacier'], 0, 0.5],
+  [['lava'], 0, 0.5],
+  [['hill', 'mound', 'barrow', 'knoll'], 3, 2],
+];
+
+/** Things on the ground rather than ground: no offset suggested (they keep the ground under them). */
+const _NOT_GROUND = /\b(wall|walls|cliff|tree|rock|chest|door|spawn|stairs|bridge)\b/;
+
+/** Suggested [offset m, relief m] for a relative (detail) terrain name, or null if it isn't recognised. */
+export function suggestTerrainOffset(name: string): { offsetM: number; reliefM: number } | null {
+  const n = name.toLowerCase();
+  if (_NOT_GROUND.test(n)) return null;
+  for (const [keys, offsetM, reliefM] of _OFFSET_SUGGESTIONS) {
+    if (keys.some((k) => n.includes(k))) return { offsetM, reliefM };
+  }
+  return null;
+}
+
 /** Suggested [base m, relief m] for a terrain name, or null if it isn't recognised. */
 export function suggestTerrainHeight(name: string): { baseM: number; reliefM: number } | null {
   const n = name.toLowerCase();
@@ -309,10 +389,13 @@ export function suggestTerrainHeight(name: string): { baseM: number; reliefM: nu
   return null;
 }
 
-/** A tile's properties with the height settings replaced (null removes one). */
-export function withTerrainHeight(props: TmjProperty[], baseM: number | null, reliefM: number | null): TmjProperty[] {
-  const rest = props.filter((p) => p.name !== TILE_HEIGHT_BASE && p.name !== TILE_HEIGHT_RELIEF);
-  if (baseM !== null) rest.push({ name: TILE_HEIGHT_BASE, type: 'float', value: baseM });
+/**
+ * A tile's properties with the height settings replaced (null removes one): `baseM` is a
+ * base height, or with `relative` an offset from the ground.
+ */
+export function withTerrainHeight(props: TmjProperty[], baseM: number | null, reliefM: number | null, relative = false): TmjProperty[] {
+  const rest = props.filter((p) => p.name !== TILE_HEIGHT_BASE && p.name !== TILE_HEIGHT_OFFSET && p.name !== TILE_HEIGHT_RELIEF);
+  if (baseM !== null) rest.push({ name: relative ? TILE_HEIGHT_OFFSET : TILE_HEIGHT_BASE, type: 'float', value: baseM });
   if (reliefM !== null) rest.push({ name: TILE_HEIGHT_RELIEF, type: 'float', value: reliefM });
   return rest;
 }

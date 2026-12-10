@@ -200,6 +200,13 @@ export function reliefSamples(map: TmjMap, cols: number, rows: number, fallbackC
   return { reliefCm: values, fromTerrain };
 }
 
+/**
+ * Feature size for "Add variation" (heights from terrain): the largest bumps 16 cells
+ * across, so a field on a town map rolls within the map rather than only in waves
+ * kilometres long. Maps of one scale share it, so they still match where they meet.
+ */
+export const variationFeatureSizeM = (mpu: number) => 16 * mpu;
+
 /** The shortest wavelength a map can show: two cells. */
 export const minWavelengthFor = (mpu: number) => 2 * mpu;
 

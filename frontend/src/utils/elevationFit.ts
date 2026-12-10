@@ -28,6 +28,24 @@ export interface EdgeFit {
   plane: { a: number; b: number; c: number };
 }
 
+/**
+ * The parent's own ground (cm) under each of the child's height samples (row-major): what
+ * relative terrain is measured from (heights from terrain).
+ */
+export function groundUnder(
+  child: TmjMap, cols: number, rows: number, place: ChildPlacement, parent: TmjMap, parentPatch: HeightPatch,
+): Float64Array {
+  const out = new Float64Array(cols * rows);
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const { u, v } = sampleCell(child, col, row);
+      const p = cellToPixel(parent, place.left + u / place.scale, place.top + v / place.scale);
+      out[row * cols + col] = heightAt(parent, parentPatch, p.x, p.y);
+    }
+  }
+  return out;
+}
+
 /** Compare the child's edge band with the parent's own heights under it. Null without edge samples. */
 export function edgeFit(
   child: TmjMap, childPatch: HeightPatch, place: ChildPlacement, parent: TmjMap, parentPatch: HeightPatch,

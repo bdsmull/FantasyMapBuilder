@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { BUILTIN_TILESETS, COARSE_DETAIL_TILESET, FINE_DETAIL_TILESET, TILE_CODE } from '../data/defaultTilesets';
 import type { TmjTileset } from '../types/tmj';
-import { suggestTerrainHeight, tileTerrainHeight } from '../utils/terrainHeights';
+import { suggestTerrainHeight, suggestTerrainOffset, tileTerrainHeight } from '../utils/terrainHeights';
 
 /** The terrain types of the world legend (geography.md), by letter. */
 const _LEGEND_CODES = 'MmLlHhRrTtPpDdFfWwOoIiSs'.split('');
@@ -18,7 +18,21 @@ function codes(ts: TmjTileset): Record<string, string> {
 }
 
 describe('built-in tilesets', () => {
-  it('Coarse Detail comes with the suggested heights on its landscape tiles; City, Dungeon and Fine Detail have none', () => {
+  it('Fine Detail comes with relative heights on its ground tiles; walls and objects have none', () => {
+    const fine = (name: string) => tileTerrainHeight(FINE_DETAIL_TILESET.tiles!.find((t) => t.type === name));
+    for (const tile of FINE_DETAIL_TILESET.tiles!) {
+      const cat = tile.properties?.find((p) => p.name === 'category')?.value;
+      const own = tileTerrainHeight(tile);
+      if (cat !== 'TERRAIN') { expect(own, tile.type).toBeNull(); continue; }
+      const s = suggestTerrainOffset(tile.type ?? '')!;
+      expect(own, tile.type).toEqual({ baseCm: Math.round(s.offsetM * 100), reliefCm: Math.round(s.reliefM * 100), relative: true });
+    }
+    expect(fine('Fresh Water')).toEqual({ baseCm: -150, reliefCm: 30, relative: true });
+    expect(fine('Grass')).toEqual({ baseCm: 0, reliefCm: 100, relative: true });
+    expect(fine('Road')).toEqual({ baseCm: 10, reliefCm: 10, relative: true });
+  });
+
+  it('Coarse Detail comes with the suggested heights on its landscape tiles; City and Dungeon have none', () => {
     for (const tile of COARSE_DETAIL_TILESET.tiles ?? []) {
       const own = tileTerrainHeight(tile);
       if (tile.type === 'City' || tile.type === 'Dungeon') {
@@ -26,10 +40,10 @@ describe('built-in tilesets', () => {
         continue;
       }
       const s = suggestTerrainHeight(tile.type ?? '')!;
-      expect(own, tile.type).toEqual({ baseCm: s.baseM * 100, reliefCm: s.reliefM * 100 });
+      expect(own, tile.type).toEqual({ baseCm: s.baseM * 100, reliefCm: s.reliefM * 100, relative: false });
     }
-    expect(tileTerrainHeight(COARSE_DETAIL_TILESET.tiles![0])).toEqual({ baseCm: 250_000, reliefCm: 90_000 });
-    expect(FINE_DETAIL_TILESET.tiles!.every((t) => tileTerrainHeight(t) === null)).toBe(true);
+    expect(tileTerrainHeight(COARSE_DETAIL_TILESET.tiles![0])).toEqual({ baseCm: 250_000, reliefCm: 90_000, relative: false });
+    expect(FINE_DETAIL_TILESET.tiles!.every((t) => tileTerrainHeight(t)?.relative !== false)).toBe(true);
   });
 
   it('Coarse Detail has a tile for every legend code and the added ones, once each', () => {

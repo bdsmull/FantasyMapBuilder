@@ -221,6 +221,12 @@ def _tree(c: _Pen, x: float, base: float, s: float) -> None:
     c.stroke()
 
 
+def _trees(c: _Pen, base: float, s: float) -> None:
+    """Two small trees side by side under a forested relief symbol."""
+    _tree(c, 0.38, base, s)
+    _tree(c, 0.62, base, s)
+
+
 def _tuft(c: _Pen, x: float, base: float, s: float) -> None:
     """Grass: three upright ticks, the middle one tallest."""
     c.begin_path()
@@ -460,14 +466,15 @@ _DRAW: dict[str, Callable[[_Pen], None]] = {
     "mountains-rocky-large": lambda c: (_peak(c, 0.72, 0.8, 0.42, 0.38), _peak(c, 0.42, 0.82, 0.66, 0.62)),
     "mountains-rocky-small": lambda c: _peak(c, 0.5, 0.76, 0.5, 0.42),
     "volcano": _volcano,
-    "mountains-forested-large": lambda c: (_peak(c, 0.5, 0.74, 0.62, 0.56), _tree(c, 0.2, 0.9, 0.32), _tree(c, 0.8, 0.9, 0.32)),
+    # Forested relief: the same shapes as rocky and grassy, with trees where they have rocks or grass
+    "mountains-forested-large": lambda c: (_peak(c, 0.72, 0.72, 0.42, 0.38), _peak(c, 0.42, 0.74, 0.66, 0.62), _trees(c, 0.94, 0.2)),
     "mountains-forested-small": lambda c: (_peak(c, 0.42, 0.72, 0.46, 0.4), _tree(c, 0.74, 0.86, 0.32)),
     "foothills-grassy": lambda c: (_peak(c, 0.32, 0.6, 0.4, 0.26), _peak(c, 0.66, 0.6, 0.4, 0.22), _tuft(c, 0.5, 0.88, 0.18)),
     "hills-grassy": lambda c: (_bump(c, 0.32, 0.6, 0.42, 0.18), _bump(c, 0.68, 0.6, 0.42, 0.15), _tuft(c, 0.5, 0.88, 0.18)),
     "foothills-rocky": lambda c: (_peak(c, 0.32, 0.6, 0.4, 0.26), _peak(c, 0.66, 0.6, 0.4, 0.22), _rocks(c)),
     "hills-rocky": lambda c: (_bump(c, 0.32, 0.6, 0.42, 0.18), _bump(c, 0.68, 0.6, 0.42, 0.15), _rocks(c)),
-    "foothills-forested": lambda c: (_peak(c, 0.36, 0.7, 0.46, 0.34), _tree(c, 0.72, 0.84, 0.38)),
-    "hills-forested": lambda c: (_bump(c, 0.36, 0.7, 0.48, 0.2), _tree(c, 0.72, 0.84, 0.38)),
+    "foothills-forested": lambda c: (_peak(c, 0.32, 0.6, 0.4, 0.26), _peak(c, 0.66, 0.6, 0.4, 0.22), _trees(c, 0.92, 0.24)),
+    "hills-forested": lambda c: (_bump(c, 0.32, 0.6, 0.42, 0.18), _bump(c, 0.68, 0.6, 0.42, 0.15), _trees(c, 0.92, 0.24)),
     "plateau": _plateau,
     "plains": lambda c: (_tuft(c, 0.25, 0.5, 0.18), _tuft(c, 0.72, 0.42, 0.18), _tuft(c, 0.48, 0.82, 0.18)),
     "desert-sandy": _desert_sandy,

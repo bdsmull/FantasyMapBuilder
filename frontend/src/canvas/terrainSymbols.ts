@@ -121,6 +121,12 @@ function _tree(c: Ctx, x: number, base: number, s: number): void {
   c.stroke();
 }
 
+/** Two small trees side by side under a forested relief symbol. */
+function _trees(c: Ctx, base: number, s: number): void {
+  _tree(c, 0.38, base, s);
+  _tree(c, 0.62, base, s);
+}
+
 /** Grass: three upright ticks, the middle one tallest. */
 function _tuft(c: Ctx, x: number, base: number, s: number): void {
   c.beginPath();
@@ -168,7 +174,8 @@ const _DRAW: Record<TerrainSymbol, (c: Ctx) => void> = {
     c.moveTo(0.5, 0.36); c.quadraticCurveTo(0.4, 0.27, 0.5, 0.2); c.quadraticCurveTo(0.6, 0.13, 0.52, 0.06);
     c.stroke();
   },
-  'mountains-forested-large': (c) => { _peak(c, 0.5, 0.74, 0.62, 0.56); _tree(c, 0.2, 0.9, 0.32); _tree(c, 0.8, 0.9, 0.32); },
+  // Forested relief: the same shapes as rocky and grassy, with trees where they have rocks or grass
+  'mountains-forested-large': (c) => { _peak(c, 0.72, 0.72, 0.42, 0.38); _peak(c, 0.42, 0.74, 0.66, 0.62); _trees(c, 0.94, 0.2); },
   'mountains-forested-small': (c) => { _peak(c, 0.42, 0.72, 0.46, 0.4); _tree(c, 0.74, 0.86, 0.32); },
   'foothills-grassy': (c) => { _peak(c, 0.32, 0.6, 0.4, 0.26); _peak(c, 0.66, 0.6, 0.4, 0.22); _tuft(c, 0.5, 0.88, 0.18); },
   'hills-grassy': (c) => { _bump(c, 0.32, 0.6, 0.42, 0.18); _bump(c, 0.68, 0.6, 0.42, 0.15); _tuft(c, 0.5, 0.88, 0.18); },
@@ -180,8 +187,8 @@ const _DRAW: Record<TerrainSymbol, (c: Ctx) => void> = {
     _bump(c, 0.32, 0.6, 0.42, 0.18); _bump(c, 0.68, 0.6, 0.42, 0.15);
     _dot(c, 0.3, 0.8, 0.04); _dot(c, 0.52, 0.86, 0.04); _dot(c, 0.72, 0.8, 0.04);
   },
-  'foothills-forested': (c) => { _peak(c, 0.36, 0.7, 0.46, 0.34); _tree(c, 0.72, 0.84, 0.38); },
-  'hills-forested': (c) => { _bump(c, 0.36, 0.7, 0.48, 0.2); _tree(c, 0.72, 0.84, 0.38); },
+  'foothills-forested': (c) => { _peak(c, 0.32, 0.6, 0.4, 0.26); _peak(c, 0.66, 0.6, 0.4, 0.22); _trees(c, 0.92, 0.24); },
+  'hills-forested': (c) => { _bump(c, 0.32, 0.6, 0.42, 0.18); _bump(c, 0.68, 0.6, 0.42, 0.15); _trees(c, 0.92, 0.24); },
   'plateau': (c) => {
     c.beginPath();
     c.moveTo(0.12, 0.7); c.lineTo(0.28, 0.4); c.lineTo(0.72, 0.4); c.lineTo(0.88, 0.7);

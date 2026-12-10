@@ -55,6 +55,14 @@ A region needs a name. An unnamed region drawn in Tiled is shown, but doesn't co
 
 ---
 
+## Outside the editor
+
+The Godot and Python libraries answer the same question from the files: `regions_at(map, x, y)`
+lists the regions holding a world point, seen from a map, in the same order as Inspect (see
+[World Coordinates](world-coordinates.md#7-named-regions)).
+
+---
+
 ## In the map file
 
 A region is a Tiled polygon object of type `region`. The region's name is the object's name

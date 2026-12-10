@@ -18,11 +18,16 @@ ws.world_to_pixel("nauram-town", x, y)
 ws.world_rect("nauram-town")                     # {"west", "east", "south", "north"}
 [m.name for m in ws.maps_at(ws.roots[0], x, y)]  # most detailed map first
 ws.world_height(ws.roots[0], x, y)               # ground height in meters, or None
+ws.regions_at("nauram-town", x, y)               # [Region(name, map, id)], innermost first
+ws.in_region("nauram-town", x, y, "The Bowl")    # any case
 ```
 
 `world_height` reads the world's height raster (`world_heights/<root>.r32`), which the editor's
 server builds and keeps up to date. It's `None` when the root map has no heights, or off the
 raster.
+
+`regions_at` lists the named regions holding a world point, seen from a map: its own
+(innermost first), then those of the maps above it, each name once (compared in lower case).
 
 Methods return `None` for maps that aren't placed in the world set.
 

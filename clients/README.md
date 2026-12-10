@@ -1,8 +1,9 @@
 # Clients: world coordinates outside the editor
 
 Libraries that read a Fantasy Map Builder world set folder and give world positions: meters
-east (x) and north (y) of the world origin on the root map, and the ground height anywhere (from
-the height raster the editor's server keeps in the folder). They need no editor or server.
+east (x) and north (y) of the world origin on the root map, the ground height anywhere (from
+the height raster the editor's server keeps in the folder), and the named regions a spot is in.
+They need no editor or server.
 
 | Folder | What |
 |---|---|

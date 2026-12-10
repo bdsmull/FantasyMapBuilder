@@ -75,6 +75,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   first tileset, so a second one (such as Fine Detail added to a map using Coarse Detail) was
   listed in Manage Tilesets but its tiles couldn't be picked. Each tileset now has its own
   palette, under its name.
+- **Removing a tileset no longer changes other tiles**: removing a map's first tileset renumbered
+  the ones after it, but the painted cells kept their old numbers, so they turned into other
+  tiles (Fine Detail's Sand into Spawn Point, Grass into Stairs once Coarse Detail was removed).
+  The other tilesets now keep their numbers.
 
 ---
 

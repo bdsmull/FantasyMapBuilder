@@ -262,6 +262,7 @@ export interface MapStore {
 
   // ---- Tileset management ----
   addTileset: (tileset: TmjMap['tilesets'][0]) => void;
+  /** Remove a tileset; the others keep their firstgid, so painted tiles keep their meaning. */
   removeTileset: (firstgid: number) => void;
   /**
    * Replace tiles' custom properties (by local tile ID) in one tileset. Tilesets are
@@ -1228,13 +1229,9 @@ export const useMapStore = create<MapStore>((set, get) => ({
   removeTileset: (firstgid) => {
     const { mapData } = get();
     if (!mapData) return;
+    // The other tilesets keep their firstgid (TMJ allows gaps): renumbering them would
+    // change what every painted GID, tile object and undo step after the gap means
     const newTilesets = mapData.tilesets.filter((ts) => ts.firstgid !== firstgid);
-    // Recompute firstgid offsets
-    let nextGid = 1;
-    for (const ts of newTilesets) {
-      ts.firstgid = nextGid;
-      nextGid += ts.tilecount;
-    }
     set({
       mapData: { ...mapData, tilesets: newTilesets },
       isDirty: true,

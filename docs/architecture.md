@@ -108,6 +108,7 @@ All routes are under `/api`. Names are world set and map names (URL-encoded).
 | `POST` | `/world_sets/{ws}/maps/upload` | Upload a `.tmj` (multipart). Registered before `{name}` so it isn't taken as a map name |
 | `GET` | `/world_sets/{ws}/maps/{name}/download` | The raw `.tmj` |
 | `POST` | `/world_sets/{ws}/tilesets/images` | Upload a sprite sheet |
+| `GET` | `/world_sets/{ws}/tilesets` | The world set's tilesets, inlined (each with its `source`) |
 | `GET` | `/world_sets/{ws}/tilesets/{file}` | Serve a tileset image |
 | `GET` | `/tilesets/{path}` | Serve an image by absolute path (old maps) |
 | `GET` / `PUT` / `DELETE` | `/world_sets/{ws}/heights/{name}` | Height patch as binary: little-endian int32 cm, then one mask byte per sample; size in `X-Height-Cols` / `X-Height-Rows` headers |

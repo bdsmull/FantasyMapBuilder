@@ -4,7 +4,7 @@
  * In production the FastAPI server serves both the API and the React build.
  */
 
-import type { TmjMap } from '../types/tmj';
+import type { TmjMap, TmjTileset } from '../types/tmj';
 import type { WorldSet } from '../types/worldSet';
 import { mapFromFile, mapToFile } from './tmjFile';
 import type { HeightPatch } from '../utils/heightGrid';
@@ -86,6 +86,26 @@ export function applyTilesetRefs(data: TmjMap, refs: TilesetRef[]): TmjMap {
         : ts;
     }),
   };
+}
+
+/** A world set's shared tilesets, as the editor sees them (each with its `source`). */
+export async function listWorldSetTilesets(worldSet: string): Promise<TmjTileset[]> {
+  return handleResponse<TmjTileset[]>(await fetch(`${BASE}/world_sets/${encodeURIComponent(worldSet)}/tilesets`));
+}
+
+/**
+ * The world set's copy of a built-in tileset (the file with its name), so maps share it
+ * and its edits (heights, renamed tiles…), or the built-in itself if the world set has none.
+ */
+export async function builtinTilesetIn(worldSet: string, builtin: TmjTileset): Promise<TmjTileset> {
+  try {
+    const copy = (await listWorldSetTilesets(worldSet)).find(
+      (ts) => ts.source === `../tilesets/${builtin.name}.tsj` && ts.tilecount > 0,
+    );
+    return copy ?? builtin;
+  } catch {
+    return builtin; // offline or an old server: a new copy is still a working tileset
+  }
 }
 
 /** Delete a map from a world set. */

@@ -23,7 +23,7 @@ them, with each tile's [terrain symbol](#terrain-symbols); the editor draws them
 
 | Action | Effect |
 |---|---|
-| **Add Coarse Detail** / **Add Fine Detail** | Adds a built-in color tileset (once); the one that suits the map's scale is listed first |
+| **Add Coarse Detail** / **Add Fine Detail** | Adds a built-in color tileset (once): the world set's copy if it has one (see [Existing world sets](#existing-world-sets)); the one that suits the map's scale is listed first |
 | **Add from PNG…** | Adds your own sprite sheet: give a name and the tile size; one tile per cell of the sheet |
 | **Heights…** | Base height and relief for each terrain type (see below) |
 | **Remove** | Removes a tileset no layer uses |
@@ -46,6 +46,11 @@ Each tile can have two optional custom properties (floats, meters), used by
 Edit them with **Heights…** (in the map's units). **Suggest values** fills blanks for common
 terrain names; nothing changes until **Apply**. They're saved into the shared `.tsj` when the map
 is saved.
+
+The built-in **Coarse Detail** comes with the suggested values on every landscape tile (not City
+or Dungeon), so Heights from terrain works on a new world set straight away. **Fine Detail**
+comes without: at Site scale, landscape heights per type would put a pond 100 m below the grass
+around it. A site's ground usually comes from its parent map instead.
 
 ---
 
@@ -242,8 +247,13 @@ The legend's road symbols (`* = - | .`) are road classes, not tiles: see
 ### Existing world sets
 
 A world set keeps the copy of a built-in it was given, so updating the editor doesn't change
-it. A new map added to a world set that already has an older Coarse Detail or Fine Detail gets
-the new one as a second tileset file, `Coarse Detail (2)` or `Fine Detail (2)`.
+it. New maps share that copy: a new map, or **Add Coarse Detail** / **Add Fine Detail**, uses the
+world set's `Coarse Detail.tsj` or `Fine Detail.tsj` if it has one, with your edits to it
+(heights, names, colors). Only a world set without one gets a fresh copy of the built-in.
+
+A copy named **Default Hex** or **Default Tile**, from before the built-ins were renamed, isn't
+reused: it lacks most of the legend's types. A new map in such a world set gets Coarse Detail or
+Fine Detail beside it.
 
 ---
 

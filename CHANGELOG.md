@@ -26,6 +26,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   there is detail to paint into. With a child map open, **Fill from parent map** in the Terrain
   tool's panel does the same for its empty cells (one undo step). Tiles match by legend code,
   falling back to another variant of the terrain (shallow water for deep).
+- **Coarse Detail comes with terrain heights**: every landscape tile of the built-in carries the
+  values **Suggest values** gives it (Grassy Plains 100 m, Large Rocky Mountains 2,500 m, Deep
+  Salt Water −200 m …), so **Heights from terrain** works on a new world set without setting
+  them up. City, Dungeon and Fine Detail have none. Existing world sets keep their copy.
+- `GET /api/world_sets/{ws}/tilesets` lists a world set's tilesets as the editor sees them.
+
+### Changed
+- **New maps share the world set's copy of a built-in tileset** instead of adding
+  `Coarse Detail (2)`, so they get its heights and other edits. **Add Coarse Detail** / **Add
+  Fine Detail** in Manage Tilesets does the same.
+- **Suggest values**: Deep Fresh Water is now −30 m (was −2 m, as shallow), Fine Detail's Salt
+  Water −5 m like Shallow Salt Water, and Wood Floor is no longer taken for a wood.
 
 ---
 

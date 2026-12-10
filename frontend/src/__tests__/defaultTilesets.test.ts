@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { BUILTIN_TILESETS, COARSE_DETAIL_TILESET, FINE_DETAIL_TILESET, TILE_CODE } from '../data/defaultTilesets';
 import type { TmjTileset } from '../types/tmj';
+import { suggestTerrainHeight, tileTerrainHeight } from '../utils/terrainHeights';
 
 /** The terrain types of the world legend (geography.md), by letter. */
 const _LEGEND_CODES = 'MmLlHhRrTtPpDdFfWwOoIiSs'.split('');
@@ -17,6 +18,20 @@ function codes(ts: TmjTileset): Record<string, string> {
 }
 
 describe('built-in tilesets', () => {
+  it('Coarse Detail comes with the suggested heights on its landscape tiles; City, Dungeon and Fine Detail have none', () => {
+    for (const tile of COARSE_DETAIL_TILESET.tiles ?? []) {
+      const own = tileTerrainHeight(tile);
+      if (tile.type === 'City' || tile.type === 'Dungeon') {
+        expect(own, tile.type).toBeNull();
+        continue;
+      }
+      const s = suggestTerrainHeight(tile.type ?? '')!;
+      expect(own, tile.type).toEqual({ baseCm: s.baseM * 100, reliefCm: s.reliefM * 100 });
+    }
+    expect(tileTerrainHeight(COARSE_DETAIL_TILESET.tiles![0])).toEqual({ baseCm: 250_000, reliefCm: 90_000 });
+    expect(FINE_DETAIL_TILESET.tiles!.every((t) => tileTerrainHeight(t) === null)).toBe(true);
+  });
+
   it('Coarse Detail has a tile for every legend code and the added ones, once each', () => {
     expect(Object.values(codes(COARSE_DETAIL_TILESET)).sort()).toEqual([..._LEGEND_CODES, ..._EXTRA_CODES].sort());
     expect(Object.keys(codes(COARSE_DETAIL_TILESET))).toHaveLength(COARSE_DETAIL_TILESET.tiles.length);

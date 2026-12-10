@@ -23,6 +23,11 @@
  * Coarse Detail lists the legend's types in the legend's order, with the other types beside the
  * nearest legend type (Volcano after the rocky mountains, Tundra after the ice). A world set keeps
  * the copy it was given, so changing these doesn't change maps already painted.
+ * Coarse Detail's landscape tiles carry heightBase/heightRelief, so Heights from terrain works
+ * on a new world set: the values Manage Tilesets → Heights… → Suggest values gives their names
+ * (utils/terrainHeights.ts). City and Dungeon get none (their height is their surroundings').
+ * Fine Detail gets none: at Site scale, landscape heights per type (grass 100 m, a pond −2 m)
+ * would turn every pond into a 100 m pit; a site's ground comes from its parent instead.
  * Tiles render as solid-colored blocks using their color_r/g/b properties, with a terrain
  * symbol on top (canvas/terrainSymbols.ts): from the tile's `code`, or its `symbol` property.
  * They used to be named "Default Tile" and "Default Hex"; world sets made then keep those names.
@@ -30,6 +35,7 @@
 
 import type { TmjTileset, TmjTileEntry } from '../types/tmj';
 import { MAP_SCALE_BY_ID } from './mapScales';
+import { suggestTerrainHeight, withTerrainHeight } from '../utils/terrainHeights';
 
 /** Tile property holding the world-legend letter of a terrain type. */
 export const TILE_CODE = 'code';
@@ -51,6 +57,14 @@ function t(
       ...(code ? [{ name: TILE_CODE, type: 'string' as const, value: code }] : []),
     ],
   };
+}
+
+/** Landscape tiles with their height settings: the values "Suggest values" gives their names. */
+function withHeights(tiles: TmjTileEntry[]): TmjTileEntry[] {
+  return tiles.map((tile) => {
+    const height = suggestTerrainHeight(tile.type ?? '');
+    return height ? { ...tile, properties: withTerrainHeight(tile.properties ?? [], height.baseM, height.reliefM) } : tile;
+  });
 }
 
 /** 32 tiles of ground, water, floors, walls and objects, for detailed maps (Site scale and smaller). */
@@ -111,7 +125,7 @@ export const COARSE_DETAIL_TILESET: TmjTileset = {
   image: '',
   imagewidth: 256,
   imageheight: 128,
-  tiles: [
+  tiles: withHeights([
     t(0,  'Large Rocky Mountains',   110, 100, 110, 'TERRAIN', 'M'),
     t(1,  'Small Rocky Mountains',   140, 130, 135, 'TERRAIN', 'm'),
     t(2,  'Volcano',                 180,  50,  20, 'TERRAIN', 'v'),
@@ -140,7 +154,7 @@ export const COARSE_DETAIL_TILESET: TmjTileset = {
     t(25, 'Swamp',                    80, 110,  60, 'TERRAIN', 's'),
     t(26, 'City',                    190, 190, 190, 'OBJECT', 'C'),
     t(27, 'Dungeon',                  80,  60,  80, 'SPECIAL', 'c'),
-  ],
+  ]),
 };
 
 /** The built-in tilesets, coarse first. */

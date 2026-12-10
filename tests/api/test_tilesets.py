@@ -185,3 +185,30 @@ async def test_same_tileset_ignores_property_order_and_placement():
         tile["properties"].reverse()
     assert same_tileset(a, b)
     assert not same_tileset(a, _tileset(tiles=[_tile(0, "Grass", (10, 200, 31))]))
+
+
+async def test_list_world_set_tilesets(client, sample_tmj, tilesets_dir):
+    """The world set's tilesets, inlined as the editor sees them, each with its source:
+    a new map can use the world set's copy rather than adding another."""
+    resp = await client.get("/api/world_sets/ws/tilesets")
+    assert resp.status_code == 200 and resp.json() == []
+
+    await client.post(f"{MAPS}/m", json=_map(sample_tmj, _tileset("Coarse Detail"), _tileset("Other", firstgid=3)))
+    (tilesets_dir / "Broken.tsj").write_text("{not json", encoding="utf-8")
+    listed = (await client.get("/api/world_sets/ws/tilesets")).json()
+    assert [(t["name"], t["source"]) for t in listed] == [
+        ("Coarse Detail", "../tilesets/Coarse Detail.tsj"),
+        ("Other", "../tilesets/Other.tsj"),
+    ]
+    assert listed[0]["image"] == ""  # a swatch: the editor draws tile colors
+    assert [t["type"] for t in listed[0]["tiles"]] == ["Grass", "Sea"]
+
+    # Saving a map with that copy (source kept) reuses the file instead of adding "Coarse Detail (2)"
+    copy = {**listed[0], "firstgid": 1}
+    resp = await client.post(f"{MAPS}/n", json=_map(sample_tmj, copy))
+    assert resp.json()["tilesets"][0]["source"] == "../tilesets/Coarse Detail.tsj"
+    assert sorted(p.name for p in tilesets_dir.glob("*.tsj")) == ["Broken.tsj", "Coarse Detail.tsj", "Other.tsj"]
+
+
+async def test_list_tilesets_of_missing_world_set(client):
+    assert (await client.get("/api/world_sets/nope/tilesets")).status_code == 404

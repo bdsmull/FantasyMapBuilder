@@ -38,6 +38,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Fine Detail** in Manage Tilesets does the same.
 - **Suggest values**: Deep Fresh Water is now −30 m (was −2 m, as shallow), Fine Detail's Salt
   Water −5 m like Shallow Salt Water, and Wood Floor is no longer taken for a wood.
+- **Dialogs finish what you asked for and close.**
+  - **Opening a world set** (clicking it in **Edit → World Sets…**, or choosing it in the left
+    panel's selector) opens its top map and closes the dialog. Its settings and map list moved
+    behind a **Manage…** button, which now has a **Close** button too.
+  - **Creating a world set** goes straight on to **New Map**, and a world set's first map
+    becomes the top of its hierarchy.
+  - **Add** / **Save** in the map placement form close the dialog. **Cancel** closes it when it
+    was opened from a map or the hierarchy panel.
+  - **Create new map…** in the placement form (now beside **Add**, below the placement fields)
+    places the new map as set there, opens it and closes all the dialogs. It asks about unsaved
+    changes to the open map first.
 
 ### Fixed
 - **"Missing map" warning on a newly created map**: the hierarchy panel read the world set's map

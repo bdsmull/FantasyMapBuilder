@@ -130,6 +130,13 @@ export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated }) => {
         // Standard standalone flow. The current map is being replaced (dirty guard
         // already handled), so switching world set here doesn't need to close it.
         if (targetWorldSet !== activeWorldSetName) await setActiveWorldSet(targetWorldSet);
+        // A world set's first map becomes the top of its hierarchy (later ones are placed
+        // under a parent: Add child map here, or World Sets → Manage → Add map node)
+        const ws = useWorldSetStore.getState();
+        if (ws.activeWorldSetName === targetWorldSet && ws.activeWorldSet?.nodes.length === 0) {
+          ws.addNode({ mapName, parentMapName: null, parentAnchor: null, z: 0, zLabel: null });
+          await ws.saveWorldSet();
+        }
         loadMap(applyTilesetRefs(mapData, refs), mapName, targetWorldSet);
       }
       onClose();
@@ -142,8 +149,8 @@ export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated }) => {
   const handleCreate = () => {
     if (!name.trim()) { setError('Map name is required'); return; }
     if (!targetWorldSet) { setError('Create a world set first (Edit → World Sets…)'); return; }
-    // Only a standalone create replaces the open map; from the World Sets dialog it stays open
-    if (isDirty && currentName && !onCreated) { setDirtyWarn(true); return; }
+    // The new map opens in place of the current one (from the World Sets dialog too, once placed)
+    if (isDirty && currentName) { setDirtyWarn(true); return; }
     doCreate();
   };
 

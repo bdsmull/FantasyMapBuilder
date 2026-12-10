@@ -123,6 +123,11 @@ from its header; the editor remembers which ones you closed.
    (plains, forest, mountains…) for Town scale and larger, **Fine Detail** (grass, stone floor,
    walls…) for Site scale and smaller.
 
+The new map opens as soon as you click **Create**. If it's the first map in its world set, it
+becomes the top of the world set's hierarchy; to make a map inside another one, right-click the
+parent map → **Add child map here** → **Create new map…** (see
+[Placing a child map](world-sets.md#placing-a-child-map)).
+
 **File → Open…** (`Ctrl+O`) lists the maps of the active world set, or of **All world sets**.
 You can also upload a `.tmj` file from your device.
 

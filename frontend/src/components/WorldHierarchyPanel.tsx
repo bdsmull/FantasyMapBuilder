@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { useMapStore } from '../store/mapStore';
-import { navigateToMap, activateWorldSet } from '../utils/navigation';
+import { navigateToMap, activateWorldSet, openWorldSet } from '../utils/navigation';
 import {
   getWarnings,
   withOpenMap,
@@ -285,7 +285,7 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog }) =
           <select
             className="hierarchy-switcher"
             value={activeWorldSetName}
-            onChange={(e) => activateWorldSet(e.target.value).catch((err) => window.alert(err instanceof Error ? err.message : String(err)))}
+            onChange={(e) => openWorldSet(e.target.value).catch((err) => window.alert(err instanceof Error ? err.message : String(err)))}
           >
             {worldSetNames.map((n) => (
               <option key={n} value={n}>{n}</option>

@@ -181,3 +181,22 @@ export function builtinTilesetFor(scaleId: string | undefined, orientation: stri
   const shape = MAP_SCALE_BY_ID[scaleId ?? '']?.defaultShape ?? (orientation === 'hexagonal' ? 'hex' : 'tile');
   return shape === 'hex' ? COARSE_DETAIL_TILESET : FINE_DETAIL_TILESET;
 }
+
+/**
+ * The largest cells (meters) that also get Fine Detail beside Coarse Detail: Local scale
+ * (1 km). Coarser maps, where roads and ponds are too small to paint, get Coarse only.
+ */
+const _FINE_DETAIL_MAX_CELL_M = 1000;
+
+/**
+ * The built-in tilesets a new map starts with, in order: builtinTilesetFor's, and for maps
+ * from Town to Local scale Fine Detail as well, after Coarse Detail (which matches the parent's
+ * terrain when the map is filled from it).
+ */
+export function builtinTilesetsFor(scaleId: string | undefined, orientation: string): TmjTileset[] {
+  const main = builtinTilesetFor(scaleId, orientation);
+  const cell = MAP_SCALE_BY_ID[scaleId ?? '']?.metric.metersPerUnit;
+  return main === COARSE_DETAIL_TILESET && cell !== undefined && cell <= _FINE_DETAIL_MAX_CELL_M
+    ? [COARSE_DETAIL_TILESET, FINE_DETAIL_TILESET]
+    : [main];
+}

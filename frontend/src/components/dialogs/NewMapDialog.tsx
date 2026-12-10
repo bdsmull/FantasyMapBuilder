@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useMapStore } from '../../store/mapStore';
 import type { TmjMap } from '../../types/tmj';
 import { saveMap as apiSaveMap, applyTilesetRefs, builtinTilesetIn, listMaps, listWorldSets, getWorldSet } from '../../api/client';
-import { builtinTilesetFor } from '../../data/defaultTilesets';
+import { builtinTilesetsFor } from '../../data/defaultTilesets';
 import { useWorldSetStore } from '../../store/worldSetStore';
 import { MAP_SCALES, MAP_SCALE_BY_ID, DEFAULT_UNIT_SYSTEM, defaultScaleForShape } from '../../data/mapScales';
 import type { UnitSystem } from '../../data/mapScales';
@@ -64,10 +64,15 @@ export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated }) => {
   const doCreate = async () => {
     setIsCreating(true);
     const isHex = mapType === 'hex';
-    // The world set's copy of the built-in, if it has one: one shared tileset, heights and all
-    const tileset = includeDefault
-      ? { ...(await builtinTilesetIn(targetWorldSet, builtinTilesetFor(scale, isHex ? 'hexagonal' : 'orthogonal'))), firstgid: 1 }
-      : null;
+    // The world set's copies of the built-ins, if it has them: shared tilesets, heights and all
+    const tilesets: TmjMap['tilesets'] = [];
+    if (includeDefault) {
+      for (const builtin of builtinTilesetsFor(scale, isHex ? 'hexagonal' : 'orthogonal')) {
+        const last = tilesets[tilesets.length - 1];
+        const ts = await builtinTilesetIn(targetWorldSet, builtin);
+        tilesets.push({ ...ts, firstgid: last ? last.firstgid + last.tilecount : 1 });
+      }
+    }
     const mapData: TmjMap = {
       scale,
       ...(units ? { units } : {}),
@@ -88,7 +93,7 @@ export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated }) => {
         staggerindex: 'odd',
         hexsidelength: hexSize,
       } : {}),
-      tilesets: tileset ? [tileset] : [],
+      tilesets,
       layers: [
         {
           type: 'tilelayer',
@@ -245,7 +250,7 @@ export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated }) => {
               onChange={(e) => setIncludeDefault(e.target.checked)}
               style={{ marginRight: 6 }}
             />
-            Include default tileset
+            Include default tilesets
           </label>
         </div>
 

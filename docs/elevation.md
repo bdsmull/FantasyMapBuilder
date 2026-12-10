@@ -99,12 +99,17 @@ Each terrain type in a tileset can have a **base height** (typical ground height
 and a **relief** (how much the ground varies; used by [Generate](#generate)).
 
 1. **Edit → Manage Tilesets… → Heights…** on a tileset. The built-in Coarse Detail already
-   has the suggested values; edit them there if your world differs.
+   has the suggested base heights, and Fine Detail the suggested offsets; edit them there if
+   your world differs. Choose **Absolute (landscape)** for base heights or **Relative to the
+   parent's ground (detail)** for offsets (a tileset without settings starts on Relative,
+   except Coarse Detail).
 2. Enter values in the map's units, or click **Suggest values** to fill blanks for common
-   names (Grassy Plains 100 m / 20 m, Grassy Hills 400 m / 150 m, Foothills 800 m / 250 m,
-   Mountains 2,000 m / 800 m, Deep Salt Water or Ocean −200 m / 50 m, Shallow Salt Water
-   −5 m / 2 m …). Nothing changes until you click **Apply**. Types like *Canyon*
-   or *Sunken Land* get no suggestion, because their height depends on their surroundings.
+   names. Absolute tilesets get base heights and relief (Grassy Plains 100 m / 20 m, Grassy
+   Hills 400 m / 150 m, Foothills 800 m / 250 m, Mountains 2,000 m / 800 m, Deep Salt Water or
+   Ocean −200 m / 50 m, Shallow Salt Water −5 m / 2 m …); types like *Canyon* or *Sunken Land*
+   get none, because their height depends on their surroundings. Relative tilesets get offsets
+   and relief (see [Relative terrain](#relative-terrain-detail-maps)). Nothing changes until you
+   click **Apply**.
 3. In the Height tool's Elevation section, click **Heights from terrain**.
 
 Each height is set from the terrain around it (on square maps, the average of the cells
@@ -114,9 +119,9 @@ the terrain under it. Hand-set heights are kept; places with no terrain settings
 height. One undo step.
 
 The settings are stored in the world set's shared tileset, so a terrain type means the same on
-every map. If nothing happens, the panel explains why, e.g. no base heights set yet. If some
-painted types have no base height, the panel warns which ones (and in which tileset) and how
-many cells kept their height, e.g. *No base height for Grassy Plains, Forested Plains (Coarse Detail): 3,456
+every map. If nothing happens, the panel explains why, e.g. no height settings yet. If some
+painted types have neither a base height nor an offset, the panel warns which ones (and in which
+tileset) and how many cells kept their height, e.g. *No height setting for Grassy Plains, Forested Plains (Coarse Detail): 3,456
 cells kept their current height*. A map often uses several tilesets; each needs its own
 settings.
 

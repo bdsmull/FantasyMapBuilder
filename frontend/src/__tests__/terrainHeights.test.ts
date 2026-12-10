@@ -3,7 +3,7 @@ import {
   tileTerrainHeight, terrainLookup, cellTerrain, heightsFromTerrain, hasTerrainHeights,
   suggestTerrainHeight, suggestTerrainOffset, withTerrainHeight, hasRelativeTerrain, hasAbsoluteTerrain, tilesetIsRelative, sampleNeighbours, terrainGaps, describeTerrainGaps,
 } from '../utils/terrainHeights';
-import { builtinTilesetFor, COARSE_DETAIL_TILESET, FINE_DETAIL_TILESET } from '../data/defaultTilesets';
+import { builtinTilesetFor, builtinTilesetsFor, COARSE_DETAIL_TILESET, FINE_DETAIL_TILESET } from '../data/defaultTilesets';
 import { hexNeighbours } from '../utils/heightGrid';
 import { createPatch } from '../utils/heightGrid';
 import { useMapStore } from '../store/mapStore';
@@ -196,6 +196,14 @@ describe('built-in tilesets', () => {
     expect(builtinTilesetFor('site', 'hexagonal')).toBe(FINE_DETAIL_TILESET);
     expect(builtinTilesetFor(undefined, 'hexagonal')).toBe(COARSE_DETAIL_TILESET);
     expect(builtinTilesetFor('custom', 'orthogonal')).toBe(FINE_DETAIL_TILESET);
+  });
+
+  it('new maps from Town to Local scale also get Fine Detail, after Coarse Detail', () => {
+    const names = (scale: string | undefined, o = 'hexagonal') => builtinTilesetsFor(scale, o).map((t) => t.name);
+    for (const s of ['town', 'city', 'local']) expect(names(s), s).toEqual(['Coarse Detail', 'Fine Detail']);
+    for (const s of ['province', 'kingdom', 'continent', 'world']) expect(names(s), s).toEqual(['Coarse Detail']);
+    for (const s of ['site', 'dungeon', 'battle', 'room']) expect(names(s, 'orthogonal'), s).toEqual(['Fine Detail']);
+    expect(names(undefined)).toEqual(['Coarse Detail']);
   });
 });
 

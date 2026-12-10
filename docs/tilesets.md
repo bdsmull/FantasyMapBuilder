@@ -25,7 +25,7 @@ them, with each tile's [terrain symbol](#terrain-symbols); the editor draws them
 |---|---|
 | **Add Coarse Detail** / **Add Fine Detail** | Adds a built-in color tileset (once): the world set's copy if it has one (see [Existing world sets](#existing-world-sets)); the one that suits the map's scale is listed first |
 | **Add from PNG…** | Adds your own sprite sheet: give a name and the tile size; one tile per cell of the sheet |
-| **Heights…** | Base height and relief for each terrain type (see below) |
+| **Heights…** | Base height or offset, and relief, for each terrain type (see below) |
 | **Remove** | Removes a tileset no layer uses |
 
 The **tile palette**, in the Terrain tool's panel, shows every tileset of the map, each under its
@@ -129,9 +129,10 @@ and hexes work with either. A new map gets the one that suits its scale.
 World sets made before these names keep their tilesets as **Default Tile** (now Fine Detail) and
 **Default Hex** (now Coarse Detail); the tiles are the same.
 
-### "Fine Detail" — Site scale and smaller (32 tiles)
+### "Fine Detail" — Local scale and smaller (32 tiles)
 
-Ground, water, floors, walls and objects for rooms, dungeons and sites.
+Ground, water, floors, walls and objects for rooms, dungeons and sites. New Town, City and
+Local maps get it after Coarse Detail, for roads, ponds and fields in the landscape.
 
 | Local ID | Name | Category | Code |
 |----------|------|----------|------|

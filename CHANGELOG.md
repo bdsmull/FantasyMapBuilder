@@ -37,7 +37,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   follows the countryside it is in (a pond −1.5 m, a road +0.1 m) instead of sinking to its own
   sea-level heights. Without a parent, a **Ground level** in the panel is used.
   - **Heights…** has an **Absolute (landscape)** / **Relative (detail)** switch, and **Suggest
-    values** suggests offsets and relief for relative tilesets.
+    values** suggests offsets and relief for relative tilesets. A tileset without settings starts
+    on Relative (Fine Detail, a copy made before it came with offsets, your own tilesets); only
+    Coarse Detail starts on Absolute.
   - **Fine Detail** comes with offsets and relief on its ground tiles (walls and objects none).
   - **Add variation** (on by default) adds bumps of each type's relief in the same step, so a
     field at town scale isn't flat. **Keep to the parent's ground** re-bases absolute heights to

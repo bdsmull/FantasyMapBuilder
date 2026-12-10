@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   tileTerrainHeight, terrainLookup, cellTerrain, heightsFromTerrain, hasTerrainHeights,
-  suggestTerrainHeight, suggestTerrainOffset, withTerrainHeight, hasRelativeTerrain, hasAbsoluteTerrain, sampleNeighbours, terrainGaps, describeTerrainGaps,
+  suggestTerrainHeight, suggestTerrainOffset, withTerrainHeight, hasRelativeTerrain, hasAbsoluteTerrain, tilesetIsRelative, sampleNeighbours, terrainGaps, describeTerrainGaps,
 } from '../utils/terrainHeights';
 import { builtinTilesetFor, COARSE_DETAIL_TILESET, FINE_DETAIL_TILESET } from '../data/defaultTilesets';
 import { hexNeighbours } from '../utils/heightGrid';
@@ -282,5 +282,23 @@ describe('relative terrain (offsets from the ground)', () => {
     expect(s('Woodland')).toEqual({ offsetM: 0, reliefM: 1.5 });
     expect(s('Heath')?.reliefM).toBe(2);
     for (const n of ['Stone Wall', 'Wood Wall', 'Cliff', 'Tree', 'Rock', 'Bridge', 'Door', 'Chest']) expect(s(n), n).toBeNull();
+  });
+});
+
+describe('tilesetIsRelative (the Heights editor\'s starting mode)', () => {
+  const bare = (name: string) => ({ name, tiles: [tile(0, 'Grass'), tile(1, 'Sand')] });
+  it('goes by the settings a tileset has', () => {
+    expect(tilesetIsRelative(tileset)).toBe(false); // base heights
+    expect(tilesetIsRelative(FINE_DETAIL_TILESET)).toBe(true); // offsets
+    expect(tilesetIsRelative(COARSE_DETAIL_TILESET)).toBe(false);
+    // Fine Detail's offsets, renamed and with Coarse's name: still relative
+    expect(tilesetIsRelative({ ...FINE_DETAIL_TILESET, name: 'Coarse Detail' })).toBe(true);
+  });
+
+  it('without settings: relative, except Coarse Detail and its numbered copies', () => {
+    expect(tilesetIsRelative(bare('Fine Detail'))).toBe(true);
+    expect(tilesetIsRelative(bare('Nauram Town'))).toBe(true);
+    expect(tilesetIsRelative(bare('Coarse Detail'))).toBe(false);
+    expect(tilesetIsRelative(bare('Coarse Detail (2)'))).toBe(false);
   });
 });

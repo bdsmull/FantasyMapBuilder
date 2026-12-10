@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Named regions** (issue #10): draw named areas (a continent, a kingdom, "the Bowl") with the
+  new **Regions** tool (`6`). Each is a closed shape with a name, on a **Regions** layer, drawn
+  as a tinted area with its name. Regions can be drawn inside others.
+  - **Inspect** lists the regions a spot is in: the map's own (innermost first), then those of
+    its parent map at the same place, and so on up the hierarchy. A detailed map placed inside a
+    region is in it without storing anything. The Regions panel shows the regions the open map
+    lies in.
+  - Names are matched without regard to case. Shapes with the same name are one region.
+  - **Show → Regions** hides or shows them. In the file a region is a Tiled polygon of type `region`.
+
 ---
 
 ## [2.3.0] - 2026-12-10

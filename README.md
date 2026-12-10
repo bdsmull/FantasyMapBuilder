@@ -36,7 +36,9 @@ works from other devices on the same network, such as an iPad.
 - **World coordinates** — every point has a position in meters east and north of a world
   origin, shown in the status bar and Inspect card; Godot 4 and Python libraries read the same
   positions, and the ground height anywhere, straight from the files ([World Coordinates](docs/world-coordinates.md))
-- **Inspect tool** — click anywhere to see terrain, elevation, objects and child maps
+- **Regions** — named areas such as a kingdom or "the Bowl"; a spot on any map reports the
+  regions it's in, looked up through the maps above it ([Regions](docs/regions.md))
+- **Inspect tool** — click anywhere to see terrain, elevation, regions, objects and child maps
 - **Undo / redo** for every edit
 - **Portable** — export or import a whole world set as one `.mapset` file, or import a single map
 - **Touch support** — pinch to zoom and pan on iPad and touchscreens
@@ -118,7 +120,7 @@ The data folder is not committed to git.
 ```bash
 pip install -r requirements-dev.txt
 pytest                         # Python: models, TMJ I/O, API, Python client (379 tests)
-cd frontend && npm test        # Frontend: Vitest (608 tests)
+cd frontend && npm test        # Frontend: Vitest (620 tests)
 ```
 
 ---

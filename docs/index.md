@@ -22,7 +22,8 @@ same network.
 | **Tilesets** | Built-in color tilesets or your own sprite sheets, shared across a world set |
 | **Elevation** | Paint heights, build them from terrain types, generate natural detail, fit them to spot heights and contour lines; lakes, the sea and streams; parents show their children's heights |
 | **Roads and rivers** | Lines with real-world widths that show across map scales and can be refined on more detailed maps |
-| **Inspect** | Click anywhere to see terrain, elevation, objects and child maps |
+| **Regions** | Named areas (a kingdom, "the Bowl") that every spot inside them, on any more detailed map, belongs to |
+| **Inspect** | Click anywhere to see terrain, elevation, regions, objects and child maps |
 | **Sharing** | Export or import a world set as one `.mapset` file, or import a single map |
 
 ---
@@ -33,6 +34,7 @@ same network.
 - [World Sets & Scales](world-sets.md) — building a hierarchy of maps
 - [Elevation](elevation.md) — giving maps a height surface
 - [Roads & Rivers](roads-rivers.md) — drawing lines and carrying them across scales
+- [Regions](regions.md) — naming areas, and which regions a spot is in
 - [File Format](file-format.md) — what is stored where, for Tiled and game-engine use
 - [Architecture](architecture.md) — how the code is organized
 - [Changelog](https://github.com/bdsmull/FantasyMapBuilder/blob/main/CHANGELOG.md) — what changed in each release

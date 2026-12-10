@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+---
+
+## [2.3.0] - 2026-12-10
+
 ### Added
 - **Parent terrain checked against child maps** (issue #11): a parent map's cells are compared
   with the more detailed child maps placed on them, and the editor offers to update them. Nothing

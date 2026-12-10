@@ -41,7 +41,7 @@ async def _lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="Fantasy RPG Map Editor API",
-    version="2.2.0",
+    version="2.3.0",
     description="REST API for the Fantasy RPG Map Editor web app.",
     lifespan=_lifespan,
 )

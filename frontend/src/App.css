@@ -230,6 +230,7 @@ body {
 
 /* Tile palette (in the Terrain tool's panel) */
 .tile-palette { display: block; }
+.tile-palette-name { font-size: 11px; color: #aaa; margin: 6px 0 2px; }
 
 /* ============================================================
    Canvas area

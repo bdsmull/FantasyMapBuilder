@@ -4,20 +4,43 @@ import { tilesetImageUrl } from '../api/client';
 import { CursorTooltip } from './CursorTooltip';
 import { drawTerrainSymbol, symbolInk, tileSymbol } from '../canvas/terrainSymbols';
 import { TILE_CODE } from '../data/defaultTilesets';
+import type { TmjTileset } from '../types/tmj';
 
 /** Palette canvas pixels per tile pixel. */
 const _RESOLUTION = 2;
 
+/** Every tileset of the open map, each under its name when there are several. */
 export const TilePalette: React.FC = () => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { mapData, activeGid, setActiveGid } = useMapStore();
+  const tilesets = useMapStore((s) => s.mapData?.tilesets);
+  if (!tilesets || tilesets.length === 0) {
+    return (
+      <div className="panel-empty" style={{ padding: '8px' }}>
+        No tileset loaded
+      </div>
+    );
+  }
+  return (
+    <>
+      {tilesets.map((ts) => (
+        <div key={`${ts.firstgid}-${ts.name}`}>
+          {tilesets.length > 1 && <div className="tile-palette-name">{ts.name}</div>}
+          <TilesetPalette tileset={ts} />
+        </div>
+      ))}
+    </>
+  );
+};
 
-  const tileset = mapData?.tilesets[0] ?? null;
+/** One tileset's tiles; clicking one makes it the tile to paint. */
+const TilesetPalette: React.FC<{ tileset: TmjTileset }> = ({ tileset }) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const activeGid = useMapStore((s) => s.activeGid);
+  const setActiveGid = useMapStore((s) => s.setActiveGid);
   const [tooltip, setTooltip] = useState<{ label: string; x: number; y: number } | null>(null);
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !tileset) return;
+    if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
@@ -65,11 +88,10 @@ export const TilePalette: React.FC = () => {
 
   function highlightSelected(
     ctx: CanvasRenderingContext2D,
-    ts: NonNullable<typeof tileset>,
+    ts: TmjTileset,
     tw: number,
     th: number,
   ) {
-    if (!mapData) return;
     // Find the local ID for the active GID within this tileset
     const lid = activeGid - ts.firstgid;
     if (lid < 0 || lid >= ts.tilecount) return;
@@ -84,7 +106,6 @@ export const TilePalette: React.FC = () => {
   useEffect(() => { draw(); }, [draw]);
 
   const tileAtEvent = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!tileset) return null;
     const canvas = canvasRef.current!;
     const rect = canvas.getBoundingClientRect();
     const cols = tileset.columns || 8;
@@ -98,7 +119,7 @@ export const TilePalette: React.FC = () => {
   const onMouseMove = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     const lid = tileAtEvent(e);
     if (lid === null) { setTooltip(null); return; }
-    const entry = tileset?.tiles.find((t) => t.id === lid);
+    const entry = tileset.tiles.find((t) => t.id === lid);
     if (entry?.type) {
       const code = entry.properties.find((p) => p.name === TILE_CODE)?.value;
       setTooltip({ label: typeof code === 'string' ? `${entry.type} (${code})` : entry.type, x: e.clientX, y: e.clientY });
@@ -110,18 +131,9 @@ export const TilePalette: React.FC = () => {
   const onMouseLeave = useCallback(() => setTooltip(null), []);
 
   const onClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!tileset) return;
     const lid = tileAtEvent(e);
     if (lid !== null) setActiveGid(tileset.firstgid + lid);
   }, [tileset, setActiveGid]);
-
-  if (!tileset) {
-    return (
-      <div className="panel-empty" style={{ padding: '8px' }}>
-        No tileset loaded
-      </div>
-    );
-  }
 
   return (
     <>
@@ -132,7 +144,7 @@ export const TilePalette: React.FC = () => {
             onClick={onClick}
             onMouseMove={onMouseMove}
             onMouseLeave={onMouseLeave}
-            style={{ display: 'block', width: '100%', cursor: 'pointer', imageRendering: tileset?.image ? 'pixelated' : 'auto' }}
+            style={{ display: 'block', width: '100%', cursor: 'pointer', imageRendering: tileset.image ? 'pixelated' : 'auto' }}
           />
         </div>
       </div>

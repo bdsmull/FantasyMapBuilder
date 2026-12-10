@@ -28,7 +28,8 @@ them, with each tile's [terrain symbol](#terrain-symbols); the editor draws them
 | **Heights…** | Base height and relief for each terrain type (see below) |
 | **Remove** | Removes a tileset no layer uses |
 
-The **tile palette**, in the Terrain tool's panel, shows the active tileset; hover a tile to see
+The **tile palette**, in the Terrain tool's panel, shows every tileset of the map, each under its
+name when there are several; hover a tile to see
 its name, click to select it for painting and filling. Hide the tool panel with its × or `P`.
 
 ---

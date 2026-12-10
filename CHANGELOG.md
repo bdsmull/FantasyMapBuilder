@@ -71,6 +71,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   files once, when the world set was opened, so a map created and added afterwards was reported
   as missing until the page was reloaded, even once saved. The list is now read again whenever
   the world set changes, and a map that loads or is saved counts as present.
+- **Every tileset shows in the tile palette**: the Terrain tool's palette only showed a map's
+  first tileset, so a second one (such as Fine Detail added to a map using Coarse Detail) was
+  listed in Manage Tilesets but its tiles couldn't be picked. Each tileset now has its own
+  palette, under its name.
 
 ---
 

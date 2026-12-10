@@ -38,9 +38,15 @@ footprint shows as a placeholder) and can't use generation.
 
 ## Working with world sets
 
-- **Choose the active world set** in the selector at the top of the left panel, or in
-  **Edit → World Sets…**, where you can also create, export and delete world sets.
-  Deleting moves the folder to the data folder's `.trash`, where it can be recovered by hand.
+- **Open a world set** with the selector at the top of the left panel, or by clicking it in
+  **Edit → World Sets…**. Its top map (its first map without a parent) opens; if one of its maps
+  is already open, that one stays.
+- **Edit → World Sets…** also creates, manages, exports and deletes world sets:
+  - **Create** makes an empty world set and goes straight on to **New Map**. Its first map
+    becomes the top of its hierarchy.
+  - **Manage…** shows its default units, floor thickness and maps, with **Add map node**,
+    **Import map…** and **Remove**.
+  - **Delete** moves the folder to the data folder's `.trash`, where it can be recovered by hand.
 - The **hierarchy panel** shows the active world set as a tree. Click a map to open it.
   Right-click a map for **Add child here**, **Change parent** and **Remove from world set**.
 - A map can exist in the world set's folder without being placed in the hierarchy ("unplaced");
@@ -51,9 +57,12 @@ footprint shows as a placeholder) and can't use generation.
 Any of these:
 
 - On the parent map, right-click where the child should go → **Add child map here**.
-- In **Edit → World Sets…**, add a map and choose its **Parent**, **Anchor col/row** (the parent
-  cell it sits on) and **Z level**.
+- In **Edit → World Sets… → Manage… → Add map node**, choose the map, its **Parent**,
+  **Anchor col/row** (the parent cell it sits on) and **Z level**.
 - In the hierarchy panel, right-click the parent → **Add child here**.
+
+**Add** places the map and closes the dialog. **Create new map…** (beside it) makes a new map
+instead, places it as set in the form, opens it and closes the dialogs.
 
 The child is centred on its anchor cell. To put it at an exact spot, see below.
 

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useWorldSetStore } from '../../store/worldSetStore';
 import { useMapStore } from '../../store/mapStore';
-import { activateWorldSet } from '../../utils/navigation';
+import { activateWorldSet, navigateToMap, openWorldSet } from '../../utils/navigation';
 import { ImportMapDialog } from './ImportMapDialog';
 import { NewMapDialog } from './NewMapDialog';
 import {
@@ -48,11 +48,13 @@ interface Props {
   initialAnchor?: { col: number; row: number };
   /** When true, hides (not disables) the Parent field in configure view (Plan 7-02). */
   hideParent?: boolean;
+  /** After a new world set is created: close and start a new map in it. */
+  onNewMap?: () => void;
 }
 
 export const WorldSetDialog: React.FC<Props> = ({
   onClose, initialView, initialParentMapName, initialMapName,
-  initialAnchor, hideParent,
+  initialAnchor, hideParent, onNewMap,
 }) => {
   type View = 'list' | 'nodes' | 'configure';
   const [view, setView] = useState<View>(initialView ?? 'list');
@@ -66,8 +68,8 @@ export const WorldSetDialog: React.FC<Props> = ({
   const [importName, setImportName] = useState('');
   const [notice, setNotice] = useState('');
   const [showImportMap, setShowImportMap] = useState(false);
-  // "Create new map…" in configure view. The New Map dialog opens on top of this one, which
-  // stays open: the new map is then selected here, ready to add as a node.
+  // "Create new map…" in configure view. The New Map dialog opens on top of this one; the new
+  // map is then placed with this form's settings and opened (see handleMapCreated).
   const [showNewMap, setShowNewMap] = useState(false);
 
   // Cached TmjMap data for any map referenced by the active world set.
@@ -155,15 +157,27 @@ export const WorldSetDialog: React.FC<Props> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** Open a world set (its top map) and close the dialog. */
   const handleSelect = async (name: string) => {
     try {
-      await activateWorldSet(name);
+      await openWorldSet(name);
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  /** Manage a world set's maps and settings (opening it too). */
+  const handleManage = async (name: string) => {
+    try {
+      await openWorldSet(name);
       // Cached map data and map lists belong to the previous world set
       setMapDataCache({});
       setAllMaps([]);
+      setError('');
       setView('nodes');
     } catch (e) {
-      setError(String(e));
+      setError(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -179,10 +193,10 @@ export const WorldSetDialog: React.FC<Props> = ({
       const updated = await listWorldSets();
       setWorldSets(updated);
       await activateWorldSet(name);
-      setMapDataCache({});
-      setAllMaps([]);
       setNewName('');
-      setView('nodes');
+      // A new world set has no maps: go straight on to making its first one
+      if (onNewMap) onNewMap();
+      else onClose();
     } catch (e) {
       setError(String(e));
     } finally {
@@ -331,26 +345,27 @@ export const WorldSetDialog: React.FC<Props> = ({
   const needsScale =
     !!selectedMapData && resolveMetersPerUnit(selectedMapData, worldSetUnits) == null;
 
-  const handleAddNode = async () => {
-    if (!selectedMap || !selectedMapData) {
-      setError('Select a map first');
-      return;
-    }
+  /**
+   * Add `mapName` to the world set (or save its changed placement in edit mode) with the
+   * form's parent, anchor and Z. True when it's done; otherwise the form shows the error.
+   */
+  const addNodeFor = async (mapName: string, mapData: TmjMap): Promise<boolean> => {
+    const needsScale = resolveMetersPerUnit(mapData, worldSetUnits) == null;
     setLoading(true);
     setError('');
     setWarnings([]);
     try {
       // Step 1 — write the scale back to the map file BEFORE adding node (D-03 sequence).
       // Units are left unset so the map inherits the world set's units.
-      let finalMapData = selectedMapData;
+      let finalMapData = mapData;
       if (needsScale) {
         if (!MAP_SCALE_BY_ID[chosenScale]) {
           setError(`Unknown scale id '${chosenScale}'`);
-          return;
+          return false;
         }
-        const { metersPerUnit: _mpu, ...rest } = selectedMapData;
+        const { metersPerUnit: _mpu, ...rest } = mapData;
         finalMapData = { ...rest, scale: chosenScale };
-        await saveMap(activeWorldSetName ?? '', selectedMap, finalMapData);
+        await saveMap(activeWorldSetName ?? '', mapName, finalMapData);
       }
 
       // Step 2 — client-side warnings (scale inversion + footprint overlap).
@@ -379,10 +394,10 @@ export const WorldSetDialog: React.FC<Props> = ({
         // Overlap of real areas against existing siblings at same parent + same z.
         if (parentMPU && activeWorldSet) {
           // A node keeps its fine position while its anchor cell stays the same
-          const existing = activeWorldSet.nodes.find((n) => n.mapName === selectedMap);
+          const existing = activeWorldSet.nodes.find((n) => n.mapName === mapName);
           const sameCell = existing?.parentAnchor?.col === anchorCol && existing?.parentAnchor?.row === anchorRow;
           const candidate: RectNode = {
-            mapName: selectedMap,
+            mapName: mapName,
             z,
             rect: childRect(
               finalMapData.width, finalMapData.height,
@@ -400,7 +415,7 @@ export const WorldSetDialog: React.FC<Props> = ({
             if (!sibData) continue;
             const sibMPU = resolveMetersPerUnit(sibData, worldSetUnits);
             if (!sibMPU) continue;
-            if (sib.mapName === selectedMap) continue;
+            if (sib.mapName === mapName) continue;
             siblingFootprints.push({
               mapName: sib.mapName,
               z: sib.z,
@@ -409,7 +424,7 @@ export const WorldSetDialog: React.FC<Props> = ({
           }
           const overlaps = detectRectOverlaps([candidate, ...siblingFootprints], wrapsX(parentData) ? parentData.width : undefined);
           for (const [a, b] of overlaps) {
-            const other = a === selectedMap ? b : a;
+            const other = a === mapName ? b : a;
             localWarnings.push(`Footprint overlaps with '${other}' at the same Z level.`);
           }
         }
@@ -423,7 +438,7 @@ export const WorldSetDialog: React.FC<Props> = ({
         const existing = activeWorldSet?.nodes.find((n) => n.mapName === initialMapName);
         if (!existing) {
           setError(`Node '${initialMapName}' no longer exists`);
-          return;
+          return false;
         }
         const parentChanged = existing.parentMapName !== parentMapName;
         if (parentChanged) {
@@ -439,7 +454,7 @@ export const WorldSetDialog: React.FC<Props> = ({
           if (!result.ok) {
             setError(result.error);
             setWarnings(localWarnings);
-            return;
+            return false;
           }
           const allWarnings = [...localWarnings, ...result.warnings];
           if (allWarnings.length > 0) setWarnings(allWarnings);
@@ -454,7 +469,7 @@ export const WorldSetDialog: React.FC<Props> = ({
       } else {
         // Create mode (existing behavior)
         const node: WorldSetNode = {
-          mapName: selectedMap,
+          mapName: mapName,
           parentMapName,
           parentAnchor: parentMapName ? { col: anchorCol, row: anchorRow } : null,
           z,
@@ -463,7 +478,7 @@ export const WorldSetDialog: React.FC<Props> = ({
         // A blank map added under a parent starts with the parent's terrain (the open
         // map as the editor has it, unsaved strokes included)
         const editor = useMapStore.getState();
-        const isOpen = editor.mapName === selectedMap && editor.mapWorldSet === activeWorldSetName && !!editor.mapData;
+        const isOpen = editor.mapName === mapName && editor.mapWorldSet === activeWorldSetName && !!editor.mapData;
         const target = isOpen ? editor.mapData! : finalMapData;
         let fill: TerrainFill['changes'] = [];
         if (parentData && parentMPU && childMPU && node.parentAnchor && isBlank(target)) {
@@ -474,14 +489,14 @@ export const WorldSetDialog: React.FC<Props> = ({
         }
         // Saved before the node is added, so the views that refetch on it see the terrain
         if (fill.length > 0 && !isOpen) {
-          await saveMap(activeWorldSetName ?? '', selectedMap, applyFill(finalMapData, fill));
+          await saveMap(activeWorldSetName ?? '', mapName, applyFill(finalMapData, fill));
         }
         const result = addNode(node);
         if (!result.ok) {
-          if (fill.length > 0 && !isOpen) await saveMap(activeWorldSetName ?? '', selectedMap, finalMapData);
+          if (fill.length > 0 && !isOpen) await saveMap(activeWorldSetName ?? '', mapName, finalMapData);
           setError(result.error);
           setWarnings(localWarnings); // still surface soft warnings even on hard fail
-          return;
+          return false;
         }
         // The open map: one undo step, saved with it
         if (fill.length > 0 && isOpen) editor.applyTileChanges(fill);
@@ -491,13 +506,39 @@ export const WorldSetDialog: React.FC<Props> = ({
 
       // Step 4 — persist.
       await saveWorldSet();
-
-      // Step 5 — go back to nodes view.
-      setView('nodes');
+      return true;
     } catch (e) {
       setError(String(e));
+      return false;
     } finally {
       setLoading(false);
+    }
+  };
+
+  /** Add or Save: place the selected map, then close (the hierarchy panel shows the result). */
+  const handleAddNode = async () => {
+    if (!selectedMap || !selectedMapData) {
+      setError('Select a map first');
+      return;
+    }
+    if (await addNodeFor(selectedMap, selectedMapData)) onClose();
+  };
+
+  /**
+   * A map made with "Create new map…": place it with the form's settings, open it and
+   * close the dialogs. If it can't be placed, it stays selected in the form with the error.
+   */
+  const handleMapCreated = async (name: string) => {
+    setAllMaps((prev) => (prev.includes(name) ? prev : [...prev, name].sort()));
+    setSelectedMap(name);
+    try {
+      const data = await getMap(activeWorldSetName ?? '', name);
+      setSelectedMapData(data);
+      if (!(await addNodeFor(name, data))) return;
+      await navigateToMap(name, { saveFirst: false }); // NewMapDialog already asked about unsaved changes
+      onClose();
+    } catch (e) {
+      setError(String(e));
     }
   };
 
@@ -519,13 +560,22 @@ export const WorldSetDialog: React.FC<Props> = ({
                     onClick={() => handleSelect(name)}
                   >
                     <span>{name}</span>
+                    <button
+                      className="btn-secondary"
+                      onClick={(e) => { e.stopPropagation(); handleManage(name); }}
+                      disabled={loading}
+                      title="Units, floor thickness, and the maps in it: add, import, remove"
+                      style={{ marginLeft: 'auto', marginRight: 8 }}
+                    >
+                      Manage…
+                    </button>
                     <a
                       href={mapsetDownloadUrl(name)}
                       download={`${name}.mapset`}
                       onClick={(e) => e.stopPropagation()}
                       className="download-link"
                       title="Export as .mapset"
-                      style={{ marginLeft: 'auto', marginRight: 8 }}
+                      style={{ marginRight: 8 }}
                     >
                       Export
                     </a>
@@ -670,7 +720,7 @@ export const WorldSetDialog: React.FC<Props> = ({
             {notice && <div style={{ color: '#8c8', margin: '8px 0' }}>{notice}</div>}
             {error && <div className="dialog-error">{error}</div>}
             <div className="dialog-buttons">
-              <button className="btn-secondary" onClick={() => { setError(''); setNotice(''); setView('list'); }}>Back</button>
+              <button className="btn-secondary" onClick={() => { setError(''); setNotice(''); setView('list'); }}>All world sets</button>
               <button className="btn-secondary" onClick={() => { setNotice(''); setShowImportMap(true); }} disabled={!activeWorldSetName}>
                 Import map…
               </button>
@@ -685,6 +735,7 @@ export const WorldSetDialog: React.FC<Props> = ({
               >
                 Add map node
               </button>
+              <button onClick={onClose}>Close</button>
             </div>
             {showImportMap && activeWorldSetName && (
               <ImportMapDialog
@@ -716,25 +767,10 @@ export const WorldSetDialog: React.FC<Props> = ({
               </select>
             </div>
 
-            {!initialMapName && (
-              <div className="dialog-row">
-                <button
-                  className="btn-secondary"
-                  onClick={() => setShowNewMap(true)}
-                  disabled={loading}
-                >
-                  Create new map…
-                </button>
-              </div>
-            )}
             {showNewMap && (
               <NewMapDialog
                 onClose={() => setShowNewMap(false)}
-                onCreated={(name) => {
-                  // The map list was read before the map existed
-                  setAllMaps((prev) => (prev.includes(name) ? prev : [...prev, name].sort()));
-                  handleMapSelect(name);
-                }}
+                onCreated={handleMapCreated}
               />
             )}
 
@@ -827,11 +863,25 @@ export const WorldSetDialog: React.FC<Props> = ({
             <div className="dialog-buttons">
               <button
                 className="btn-secondary"
-                onClick={() => { setError(''); setWarnings([]); setView('nodes'); }}
+                onClick={() => {
+                  // Opened straight to this form (from a map or the hierarchy panel): Cancel closes
+                  if (initialView === 'configure') { onClose(); return; }
+                  setError(''); setWarnings([]); setView('nodes');
+                }}
                 disabled={loading}
               >
-                Back
+                {initialView === 'configure' ? 'Cancel' : 'Back'}
               </button>
+              {!initialMapName && (
+                <button
+                  className="btn-secondary"
+                  onClick={() => { setError(''); setShowNewMap(true); }}
+                  disabled={loading}
+                  title="Make a new map, place it as set above and open it"
+                >
+                  Create new map…
+                </button>
+              )}
               <button
                 className="btn-primary"
                 onClick={handleAddNode}

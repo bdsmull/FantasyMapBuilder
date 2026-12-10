@@ -5,7 +5,8 @@
  */
 
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { navigateToMap, activateWorldSet } from '../utils/navigation';
+import { navigateToMap, activateWorldSet, openWorldSet } from '../utils/navigation';
+import { getMap } from '../api/client';
 import { useMapStore } from '../store/mapStore';
 import { useWorldSetStore } from '../store/worldSetStore';
 import type { TmjMap } from '../types/tmj';
@@ -201,5 +202,54 @@ describe('activateWorldSet', () => {
     setActiveSpy.mockRejectedValue(new Error('404'));
     await expect(activateWorldSet('missing')).rejects.toThrow(/404/);
     expect(closeSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('openWorldSet', () => {
+  const node = (mapName: string, parentMapName: string | null) =>
+    ({ mapName, parentMapName, parentAnchor: parentMapName ? { col: 0, row: 0 } : null, z: 0, zLabel: null });
+  let closeSpy: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    closeSpy = vi.fn(() => useMapStore.setState({ mapData: null, mapName: '', mapWorldSet: undefined }));
+    useMapStore.setState({ mapData: makeTmj(), mapName: 'm', mapWorldSet: 'ws', isDirty: false, closeMap: closeSpy });
+    // Activating loads the world set, as the real store does
+    useWorldSetStore.setState({
+      setActiveWorldSet: vi.fn(async (name: string | null) => {
+        useWorldSetStore.setState({
+          activeWorldSetName: name,
+          activeWorldSet: name === 'other'
+            ? { name, version: '1.0', nodes: [node('town', 'world'), node('world', null)] }
+            : { name: name ?? '', version: '1.0', nodes: [] },
+        });
+      }),
+    });
+    vi.mocked(getMap).mockResolvedValue(makeTmj());
+  });
+
+  it("opens the world set's top map in place of a map from another world set", async () => {
+    await openWorldSet('other');
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+    expect(getMap).toHaveBeenCalledWith('other', 'world');
+    expect(loadSpy).toHaveBeenCalledWith(expect.anything(), 'world', 'other');
+  });
+
+  it('keeps a map of the same world set open', async () => {
+    useMapStore.setState({ isDirty: true });
+    await openWorldSet('ws');
+    expect(getMap).not.toHaveBeenCalled();
+    expect(loadSpy).not.toHaveBeenCalled();
+  });
+
+  it('opens nothing in a world set without maps', async () => {
+    await openWorldSet('empty');
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+    expect(getMap).not.toHaveBeenCalled();
+  });
+
+  it('refuses to leave a map with unsaved changes', async () => {
+    useMapStore.setState({ isDirty: true });
+    await expect(openWorldSet('other')).rejects.toThrow(/unsaved changes/);
+    expect(loadSpy).not.toHaveBeenCalled();
   });
 });

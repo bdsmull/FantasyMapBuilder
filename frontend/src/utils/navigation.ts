@@ -67,6 +67,22 @@ export async function navigateToMap(
   loadMap(data, name, worldSet);
 }
 
+
+/**
+ * Open a world set: make it active and open its top map (its first map without a parent),
+ * unless one of its maps is already open. A world set with no maps is just made active.
+ *
+ * @throws as activateWorldSet does (unsaved changes to a map of another world set), or
+ *         if the top map can't be loaded.
+ */
+export async function openWorldSet(name: string): Promise<void> {
+  await activateWorldSet(name);
+  const { mapData, mapWorldSet } = useMapStore.getState();
+  if (mapData && mapWorldSet === name) return; // already showing one of its maps
+  const root = useWorldSetStore.getState().activeWorldSet?.nodes.find((n) => n.parentMapName === null);
+  if (root) await navigateToMap(root.mapName, { saveFirst: false });
+}
+
 /**
  * Make `name` the active world set (or none, for null).
  *

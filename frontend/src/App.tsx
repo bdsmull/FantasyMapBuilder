@@ -202,6 +202,7 @@ export const App: React.FC = () => {
           initialMapName={worldSetDialogArgs.initialMapName}
           initialAnchor={worldSetDialogArgs.initialAnchor}
           hideParent={worldSetDialogArgs.hideParent}
+          onNewMap={() => { setWorldSetDialogArgs({}); setActiveDialog('new'); }}
         />
       )}
       {lineClassesOpen && <LineClassesDialog onClose={() => setLineClassesOpen(false)} />}

@@ -15,7 +15,9 @@ import { waterAt } from '../utils/water';
 import { useWaterView } from './useWaterView';
 import { ceilingAtPixel, describeCeiling, readCeilings } from '../utils/ceilings';
 import { useCeilingContext } from './useCeilings';
-import { useWorldFrame } from './useWorldFrame';
+import { useAncestorFrames, useWorldFrame } from './useWorldFrame';
+import { regionsAt } from '../utils/regions';
+import { RegionSwatch } from './RegionControls';
 import { formatWorld, pixelToWorld } from '../utils/worldCoords';
 
 /** Screen pixels around a point object that count as clicking it. */
@@ -50,6 +52,7 @@ export const InspectorCard: React.FC<Props> = ({ footprints, onOpenMap }) => {
   const waterView = useWaterView();
   const ceilingCtx = useCeilingContext();
   const frame = useWorldFrame();
+  const ancestors = useAncestorFrames();
   const terrainChecks = useTerrainCheckStore();
   const [copied, setCopied] = useState(false);
   useEffect(() => { setCopied(false); }, [inspected]);
@@ -115,6 +118,24 @@ export const InspectorCard: React.FC<Props> = ({ footprints, onOpenMap }) => {
                 {copied ? 'Copied' : 'Copy'}
               </button>
             </div>
+          </div>
+        );
+      })()}
+
+      {info && (() => {
+        // Named regions (#10): this map's, innermost first, then those of the maps above
+        const regions = regionsAt({ name: mapName, map: mapData, frame }, ancestors, inspected.x, inspected.y);
+        if (regions.length === 0) return null;
+        return (
+          <div style={_section}>
+            <div style={_label}>Regions</div>
+            {regions.map((r) => (
+              <div key={`${r.mapName}#${r.id}`} style={{ display: 'flex', alignItems: 'center' }}>
+                <RegionSwatch name={r.name} />
+                <span style={{ flex: 1 }}>{r.name}</span>
+                {r.inherited && <span style={{ color: '#777', fontSize: 11 }} title={`Drawn on '${r.mapName}'`}>{r.mapName}</span>}
+              </div>
+            ))}
           </div>
         );
       })()}

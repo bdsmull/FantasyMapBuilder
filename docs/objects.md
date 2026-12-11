@@ -13,7 +13,7 @@ properties, exactly as in Tiled.
 | Point | `"point": true` | Places, NPCs, spawn points, spot heights |
 | Rectangle | `width` and `height` | Rooms, trigger zones |
 | Ellipse | `"ellipse": true` | Circular areas |
-| Polygon | `polygon` points | Regions with irregular outlines |
+| Polygon | `polygon` points | Regions, ceilings, areas with irregular outlines |
 | Polyline | `polyline` points | Roads and rivers |
 | Tile object | `gid` | A tile placed as a sprite |
 
@@ -36,6 +36,7 @@ name; the color follows the object's type.
 | Contour lines | **Height** tool → Contour mode ([Elevation](elevation.md#contour-lines)) |
 | Lakes and seas | **Water** tool → Lakes & sea ([Elevation](elevation.md#lakes-and-seas)) |
 | Roads and rivers | **Roads** tool (`4`), **Water** tool → Rivers ([Roads & Rivers](roads-rivers.md)) |
+| Named regions | **Regions** tool (`6`) ([Regions](regions.md)) |
 | Snap a child map to a place | Right-click the point on the parent → **Move &lt;child&gt; to &lt;point&gt;** ([World Sets](world-sets.md#exact-placement)) |
 
 Other shapes and general property editing aren't built into the editor yet; create them in
@@ -51,6 +52,7 @@ Tiled and the editor shows them.
 | Contour | polyline or polygon (closed), type `contour`; `height` (m), `reach` (cells) | A line of known ground height |
 | Water | point, type `water`; `height` (m) | A lake or sea: water fills the basin around it up to this surface |
 | Road or river | polyline, type = class ID (e.g. `major-road`); optional `widths`, `refines` | A line with real-world width |
+| Region | polygon, type `region`; the name is the object's name | A named area; spots inside it, and on maps placed inside it, are in it ([Regions](regions.md)) |
 
 All other objects are kept exactly as they are. See
 [File Format](file-format.md#editor-custom-properties).

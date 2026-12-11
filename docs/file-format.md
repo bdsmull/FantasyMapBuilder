@@ -50,6 +50,7 @@ small and readable.
 | Map | `headroom` | float | The level's ceiling height above its floor, in meters ([Ceilings](elevation.md#ceilings)); absent = none |
 | Map | `slab` | float | Thickness of the map's floor, in meters: the level below's ceiling is this much under it; absent = the world set's `floorSlabM` |
 | Object (polygon, type `ceiling`) | `headroom` | float | Ceiling height above the floor inside the shape, in meters ([Ceilings](elevation.md#ceilings)) |
+| Object (polygon, type `region`) | — | — | A named region; the name is the object's name, matched without regard to case ([Regions](regions.md)). The editor puts new ones on a `Regions` layer |
 | Object (point, type `world-origin`) | — | — | The world origin, on a world set's root map ([World Coordinates](world-coordinates.md#5-the-world-origin)); the editor puts it on a `World` layer |
 | Object (polyline) | type | — | Line class ID, e.g. `major-road`, `river` ([Roads & Rivers](roads-rivers.md)); `contour` is a contour line instead |
 | Object (polyline) | `widths` | string | Width in meters per point, comma-separated; blank = class width (e.g. `",,25,40"`) |

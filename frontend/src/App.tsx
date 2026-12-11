@@ -25,6 +25,7 @@ import { useViewStore } from './store/viewStore';
 import { lineToolKey } from './tools/lineTool';
 import { contourKey } from './tools/contourMode';
 import { ceilingKey } from './tools/ceilingMode';
+import { regionKey } from './tools/regionTool';
 import { waterKey } from './tools/waterMode';
 import { pointKey } from './tools/pointTool';
 import { keepsKeys } from './utils/keyboard';
@@ -99,6 +100,7 @@ export const App: React.FC = () => {
       if (state.selectedTool === 'height' && state.heightBrush.mode === 'contour' && contourKey(e.key, state)) { e.preventDefault(); return; }
       if (state.selectedTool === 'height' && state.heightBrush.mode === 'ceiling' && ceilingKey(e.key, state)) { e.preventDefault(); return; }
       if (state.selectedTool === 'point' && pointKey(e.key, state)) { e.preventDefault(); return; }
+      if (state.selectedTool === 'regions' && regionKey(e.key, state)) { e.preventDefault(); return; }
       if (state.selectedTool === 'water') {
         // Esc stops Convert to River first, in either mode
         const used = view.waterMode === 'rivers'
@@ -113,6 +115,7 @@ export const App: React.FC = () => {
       if (e.key === '3') { setTool('water'); return; }
       if (e.key === '4') { setTool('roads'); return; }
       if (e.key === '5') { setTool('point'); return; }
+      if (e.key === '6') { setTool('regions'); return; }
       if (e.key === 'g' || e.key === 'G') { setShowGrid(!showGrid); return; }
       if (e.key === 'Escape') { setActiveDialog(null); useViewStore.getState().setInspected(null); return; }
     }

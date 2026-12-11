@@ -20,6 +20,8 @@ const _SYMBOLS_KEY = 'showTerrainSymbols';
 
 const _TERRAIN_CHECKS_KEY = 'showTerrainMismatches';
 
+const _REGIONS_KEY = 'showRegions';
+
 /** A remembered on/off setting (on unless stored as off). */
 function _stored(key: string): boolean {
   try {
@@ -74,6 +76,12 @@ export interface ViewStore {
   /** Height tool, Ceiling mode: the selected ceiling object (its point is `selectedPoint`). Drawing uses `draftLine` and `dragPoints`. */
   selectedCeilingId: number | null;
   selectCeiling: (id: number | null, point?: number | null) => void;
+  /** Regions tool (#10): the selected region (its point is `selectedPoint`). Drawing uses `draftLine` and `dragPoints`. */
+  selectedRegionId: number | null;
+  selectRegion: (id: number | null, point?: number | null) => void;
+  /** The "Regions" toggle: region outlines and names (always shown in the Regions tool). Remembered in this browser. */
+  showRegions: boolean;
+  setShowRegions: (show: boolean) => void;
   /** Line drawing (Roads, Water → Rivers): the selected line and point (index), the line being drawn, and the class for new lines. */
   selectedLineId: number | null;
   selectedPoint: number | null;
@@ -145,6 +153,13 @@ export const useViewStore = create<ViewStore>((set) => ({
   selectContour: (id, point = null) => set({ selectedContourId: id, selectedPoint: id === null ? null : point }),
   selectedCeilingId: null,
   selectCeiling: (id, point = null) => set({ selectedCeilingId: id, selectedPoint: id === null ? null : point }),
+  selectedRegionId: null,
+  selectRegion: (id, point = null) => set({ selectedRegionId: id, selectedPoint: id === null ? null : point }),
+  showRegions: _stored(_REGIONS_KEY),
+  setShowRegions: (show) => {
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem(_REGIONS_KEY, String(show)); } catch { /* not stored */ }
+    set({ showRegions: show });
+  },
   selectedLineId: null,
   selectedPoint: null,
   selectLine: (id, point = null) => set({ selectedLineId: id, selectedPoint: id === null ? null : point }),

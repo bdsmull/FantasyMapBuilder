@@ -1,0 +1,66 @@
+# Regions
+
+A **region** is a named area: a continent, a kingdom, a forest, "the Bowl". You draw it once,
+on the map where it makes sense, and every spot inside it belongs to it: on that map, and on
+every more detailed map placed inside it.
+
+---
+
+## Drawing regions
+
+Choose the **Regions** tool (`6`).
+
+| Task | How |
+|---|---|
+| Draw a region | Click to add corners. Click the first corner, double-click or press `Enter` to close it (three corners or more). `Backspace` removes the last corner, `Esc` cancels. Once started, a region goes across child maps: clicking a child map's footprint adds a corner (a click there to *start* one opens the child map) |
+| Name it | A new region is called "Region 1", "Region 2" … and is selected: type its name in the tool panel and press `Enter` |
+| Select a region | Click its outline, or its name in the panel's list (which also centres the map on it). Clicking inside a region starts a new one, so regions can be drawn inside others |
+| Reshape it | Drag a corner; drag the small dot in the middle of a side to add a corner there. This works over child maps' footprints too |
+| Delete a corner | Click the corner to select it (it turns yellow), then **Delete corner** in the panel or `Delete`. A region keeps at least three corners, so **Delete corner** is greyed out until a corner is selected and the region has more than three |
+| Delete the region | **Delete region**, or `Delete` with no corner selected |
+
+Each change is one undo step. New regions go on a **Regions** object layer, which is created
+when it's needed. Hide the layer, or untick **Show → Regions**, to hide them. The Regions tool
+always shows them.
+
+Each region is drawn as a tinted area with a colored outline and its name. The color comes from
+the name, so a region drawn on several maps has the same color on each of them.
+
+---
+
+## Which regions a spot is in
+
+**Inspect** (`I`) lists the regions holding the spot you click under **Regions**:
+
+1. this map's regions, the innermost (smallest) first;
+2. then the regions of its parent map at the same place in the world, then the grandparent's,
+   and so on up to the root. These show which map they're drawn on.
+
+So with "Northern Lands" drawn on the world map, "Kingdom of Andra" on the continent map and
+"The Bowl" inside it, a spot in a village in the Bowl reports *The Bowl, Kingdom of Andra,
+Northern Lands*. Nothing is copied to the village map: the names are looked up through the
+hierarchy, so moving or reshaping a region on the continent changes what the village reports.
+Maps above count only once the map is placed in the world (see
+[World Sets & Scales](world-sets.md)).
+
+The Regions tool's panel also shows **This map lies in**: the regions of the maps above that
+cover the open map's centre.
+
+### Names
+
+Names are matched without regard to case. "The Bowl" on the continent and "the bowl" on a more
+detailed map are the same region, and it's listed once. The same goes for two shapes with one
+name on a map: together they are one region (a kingdom with an island, say).
+
+A region needs a name: the editor won't let you clear one. A region without a name (drawn in
+Tiled, or named only with spaces) is still drawn, without a label, and the Regions panel lists
+it as "(unnamed)" so you can select it and name it. Until it has a name it isn't part of any
+lookup: Inspect doesn't list it, and it isn't in the panel's **This map lies in**.
+
+---
+
+## In the map file
+
+A region is a Tiled polygon object of type `region`. The region's name is the object's name
+(see [File Format](file-format.md#editor-custom-properties)). Tiled shows and edits regions as
+ordinary polygons. A polygon given the type `region` in Tiled becomes a region in the editor.

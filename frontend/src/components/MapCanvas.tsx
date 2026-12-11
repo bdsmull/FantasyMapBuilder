@@ -13,7 +13,7 @@ import { useMapStore } from '../store/mapStore';
 import { renderTileMap } from '../canvas/tileRenderer';
 import { renderHexMap, clearHexTileCache } from '../canvas/hexRenderer';
 import { hexLayout, pixelToHex } from '../canvas/hexGeometry';
-import { screenToTile } from '../canvas/canvasUtils';
+import { centredPan, screenToTile } from '../canvas/canvasUtils';
 import type { ViewState } from '../canvas/canvasUtils';
 import { mod, reachShifts, seamDelta, turnReach, unrolledHex, wrapPixelX, wrapsX, wrapView } from '../utils/worldWrap';
 import { mapPixelSize } from '../utils/worldCoords';
@@ -240,6 +240,16 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     if (useMapStore.getState().isDirty) setDirtyGuardTarget(openMapRequest);
     else navigateToMap(openMapRequest, { saveFirst: false }).catch(console.error);
   }, [openMapRequest]);
+
+  // A panel asked to centre the map on a point (an item picked from a list); keeps the zoom
+  const centreRequest = useViewStore((s) => s.centreRequest);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!centreRequest || !canvas) return;
+    useViewStore.getState().requestCentre(null);
+    const { zoom, setPan } = useMapStore.getState();
+    setPan(centredPan(centreRequest.x, centreRequest.y, zoom, canvas.width, canvas.height));
+  }, [centreRequest]);
 
   // A spot selection belongs to the open map
   useEffect(() => { useViewStore.getState().setSelectedSpotId(null); }, [store.mapName, store.mapWorldSet]);

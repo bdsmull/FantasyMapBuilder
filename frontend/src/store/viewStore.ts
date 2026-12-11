@@ -103,6 +103,12 @@ export interface ViewStore {
   setShowTerrainChecks: (show: boolean) => void;
   /** A map to open, asked for by a panel (the canvas handles unsaved changes first). */
   openMapRequest: string | null;
+  /**
+   * A panel asked to centre the map on this map-pixel point (e.g. an item picked from a
+   * list); the canvas pans there, keeping the zoom, and clears it.
+   */
+  centreRequest: MapPoint | null;
+  requestCentre: (pos: MapPoint | null) => void;
   requestOpenMap: (name: string | null) => void;
   /** The road and river classes dialog is open. */
   lineClassesOpen: boolean;
@@ -166,6 +172,8 @@ export const useViewStore = create<ViewStore>((set) => ({
     set({ showTerrainChecks: show });
   },
   openMapRequest: null,
+  centreRequest: null,
+  requestCentre: (pos) => set({ centreRequest: pos }),
   requestOpenMap: (name) => set({ openMapRequest: name }),
   lineClassesOpen: false,
   setLineClassesOpen: (open) => set({ lineClassesOpen: open }),

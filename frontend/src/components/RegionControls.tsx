@@ -5,6 +5,8 @@ import { readRegions, regionKey, regionHue, regionsAt } from '../utils/regions';
 import { cellToPixel } from '../utils/worldSurface';
 import { useAncestorFrames, useWorldFrame } from './useWorldFrame';
 import { ValueField } from './SpotHeightControls';
+import { removeRegionCorner } from '../tools/regionTool';
+import { cornerRemovable, MIN_SHAPE_CORNERS } from '../tools/shapeEditor';
 
 const _note: React.CSSProperties = { color: '#888', marginBottom: 4 };
 
@@ -25,6 +27,7 @@ export const RegionControls: React.FC = () => {
   const selectedId = useViewStore((s) => s.selectedRegionId);
   const selectRegion = useViewStore((s) => s.selectRegion);
   const drafting = useViewStore((s) => s.draftLine !== null);
+  const selectedPoint = useViewStore((s) => s.selectedPoint);
   const frame = useWorldFrame();
   const ancestors = useAncestorFrames();
   // The regions of the maps above, at this map's centre
@@ -59,7 +62,17 @@ export const RegionControls: React.FC = () => {
               {sameName === 1 ? 'Another shape' : `${sameName} other shapes`} on this map {sameName === 1 ? 'has' : 'have'} this name: together they are one region.
             </div>
           )}
-          <div style={_note}>Drag corners to move them; drag a midpoint to add one. Delete removes the selected corner.</div>
+          <div style={_note}>Drag corners to move them; drag a midpoint to add one. Click a corner to select it.</div>
+          <button
+            style={{ fontSize: 11, marginRight: 6 }}
+            disabled={!cornerRemovable(selected.points, selectedPoint)}
+            title={selected.points.length <= MIN_SHAPE_CORNERS
+              ? `A region needs at least ${MIN_SHAPE_CORNERS} corners`
+              : selectedPoint === null ? 'Click a corner on the map to select it first' : 'Remove the selected corner (Delete)'}
+            onClick={() => removeRegionCorner(useMapStore.getState())}
+          >
+            Delete corner
+          </button>
           <button className="btn-danger" style={{ fontSize: 11 }} onClick={() => { deleteRegion(selected.id); selectRegion(null); }}>
             Delete region
           </button>

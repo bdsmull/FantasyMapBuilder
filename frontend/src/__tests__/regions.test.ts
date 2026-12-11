@@ -7,7 +7,8 @@ import { withWrap, wrapsX } from '../utils/worldWrap';
 import type { WorldMapSource } from '../utils/worldCoords';
 import { useMapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
-import { regionTool, regionKey as regionToolKey } from '../tools/regionTool';
+import { regionTool, regionKey as regionToolKey, removeRegionCorner } from '../tools/regionTool';
+import { cornerRemovable } from '../tools/shapeEditor';
 import type { TmjMap, TmjObject } from '../types/tmj';
 import type { WorldSetNode } from '../types/worldSet';
 
@@ -190,5 +191,28 @@ describe('the Regions tool', () => {
     expect(readRegions(s().mapData!)[0].points).toHaveLength(3);
     regionToolKey('Delete', s()); // no corner selected: the whole region
     expect(readRegions(s().mapData!)).toHaveLength(0);
+  });
+
+  it('Delete corner: only with a corner selected and more than three corners', () => {
+    const square4 = [{ x: 10, y: 10 }, { x: 100, y: 10 }, { x: 100, y: 100 }, { x: 10, y: 100 }];
+    expect(cornerRemovable(square4, null)).toBe(false);
+    expect(cornerRemovable(square4, 1)).toBe(true);
+    expect(cornerRemovable(square4, 4)).toBe(false);
+    expect(cornerRemovable(square4.slice(0, 3), 1)).toBe(false);
+
+    const id = s().addRegion(square4, 'Bowl')!;
+    v().selectRegion(id);
+    expect(removeRegionCorner(s())).toBe(false); // no corner selected: nothing happens
+    expect(readRegions(s().mapData!)[0].points).toHaveLength(4);
+    v().selectRegion(id, 1);
+    expect(removeRegionCorner(s())).toBe(true);
+    expect(readRegions(s().mapData!)[0].points).toEqual([{ x: 10, y: 10 }, { x: 100, y: 100 }, { x: 10, y: 100 }]);
+    expect(v().selectedRegionId).toBe(id);
+    expect(v().selectedPoint).toBeNull();
+    v().selectRegion(id, 0);
+    expect(removeRegionCorner(s())).toBe(false); // three corners left: the region stays whole
+    expect(readRegions(s().mapData!)[0].points).toHaveLength(3);
+    s().undo();
+    expect(readRegions(s().mapData!)[0].points).toHaveLength(4);
   });
 });

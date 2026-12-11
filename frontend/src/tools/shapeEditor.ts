@@ -16,6 +16,14 @@ import { useViewStore } from '../store/viewStore';
 import type { Pt } from '../utils/lines';
 import { pointAt, midpointAt, nearestOnLine } from '../utils/lines';
 
+/** The fewest corners a closed shape can have. */
+export const MIN_SHAPE_CORNERS = 3;
+
+/** Whether the selected corner can be removed: one is selected and the shape keeps enough corners. */
+export function cornerRemovable(points: readonly unknown[], selectedPoint: number | null): boolean {
+  return selectedPoint !== null && selectedPoint >= 0 && selectedPoint < points.length && points.length > MIN_SHAPE_CORNERS;
+}
+
 /** Screen pixels around an outline, corner or handle that count as clicking it. */
 export const SHAPE_PICK_RADIUS_PX = 8;
 const _DOUBLE_CLICK_MS = 400;
@@ -41,6 +49,8 @@ export interface ShapeEditor {
   cancel: () => void;
   /** Ends a drag; returns whether one was in progress. */
   release: (store: MapStore) => boolean;
+  /** Removes the selected shape's selected corner (see cornerRemovable); returns whether it did. */
+  removeCorner: (store: MapStore) => boolean;
   /**
    * Keyboard; returns true when the key was used. Enter closes the shape, Esc cancels
    * (or deselects), Backspace removes the last drawn corner, Delete/Backspace removes the
@@ -67,6 +77,13 @@ export function shapeEditor(kind: ShapeKind): ShapeEditor {
     const shapes = kind.read(store);
     for (let i = shapes.length - 1; i >= 0; i--) if (nearestOnLine(_path(shapes[i].points), pos.x, pos.y).d <= r) return shapes[i];
     return null;
+  };
+  const removeCorner = (store: MapStore) => {
+    const s = selected(store), i = _view().selectedPoint;
+    if (!s || !cornerRemovable(s.points, i)) return false;
+    kind.update(store, s.id, s.points.filter((_, k) => k !== i));
+    kind.select(s.id, null);
+    return true;
   };
   const finish = (store: MapStore) => {
     const draft = _view().draftLine;
@@ -147,6 +164,8 @@ export function shapeEditor(kind: ShapeKind): ShapeEditor {
       return d !== null;
     },
 
+    removeCorner,
+
     key(key, store) {
       const view = _view();
       if (view.draftLine) {
@@ -164,10 +183,7 @@ export function shapeEditor(kind: ShapeKind): ShapeEditor {
       if (key !== 'Delete' && key !== 'Backspace') return false;
       const s = selected(store);
       if (!s) { kind.select(null); return true; }
-      if (view.selectedPoint !== null && s.points.length > 3) {
-        kind.update(store, s.id, s.points.filter((_, k) => k !== view.selectedPoint));
-        kind.select(s.id, null);
-      } else {
+      if (!removeCorner(store)) {
         kind.remove(store, s.id);
         kind.select(null);
       }

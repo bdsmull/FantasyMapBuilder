@@ -16,7 +16,8 @@ Choose the **Regions** tool (`6`).
 | Name it | A new region is called "Region 1", "Region 2" … and is selected: type its name in the tool panel and press `Enter` |
 | Select a region | Click its outline, or its name in the panel's list. Clicking inside a region starts a new one, so regions can be drawn inside others |
 | Reshape it | Drag a corner; drag the small dot in the middle of a side to add a corner there. This works over child maps' footprints too |
-| Delete a corner or the region | Select a corner and press `Delete`. With no corner selected, `Delete` (or **Delete region**) removes the whole region |
+| Delete a corner | Click the corner to select it (it turns yellow), then **Delete corner** in the panel or `Delete`. A region keeps at least three corners, so **Delete corner** is greyed out until a corner is selected and the region has more than three |
+| Delete the region | **Delete region**, or `Delete` with no corner selected |
 
 Each change is one undo step. New regions go on a **Regions** object layer, which is created
 when it's needed. Hide the layer, or untick **Show → Regions**, to hide them. The Regions tool

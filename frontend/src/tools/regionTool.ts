@@ -31,3 +31,6 @@ export const regionTool: Tool = {
 
 /** Keyboard for the Regions tool; returns true when the key was used (see ShapeEditor.key). */
 export const regionKey = _editor.key;
+
+/** The panel's Delete corner: removes the selected region's selected corner, if it has more than three. */
+export const removeRegionCorner = _editor.removeCorner;

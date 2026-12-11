@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     region is in it without storing anything. The Regions panel shows the regions the open map
     lies in.
   - Names are matched without regard to case. Shapes with the same name are one region.
+  - **Delete corner** in the panel removes the selected corner (no keyboard needed, e.g. on an
+    iPad). It's available while a corner is selected and the region has more than three.
   - **Show → Regions** hides or shows them. In the file a region is a Tiled polygon of type `region`.
   - The Godot addon and Python package (0.3.0) answer the same question from the files:
     `regions_at(map, x, y)` lists the regions holding a world point seen from a map, and

@@ -14,8 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     an existing point's marker now places a new point instead of selecting that one.
   - **Drag a point to move it** (one undo step). A click without moving only selects it.
   - **Rename** the selected point in the tool panel.
-  - The panel lists the map's points under **On this map**; click one to select it. Points on
-    hidden layers are listed dimmed.
+  - The panel lists the map's points under **On this map**; click one to select it and centre
+    the map on it. Points on hidden layers are listed dimmed.
   - Points on a child map's footprint can be selected and dragged; a click there used to open
     the child map.
 

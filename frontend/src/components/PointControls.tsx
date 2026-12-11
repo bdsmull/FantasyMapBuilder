@@ -25,7 +25,7 @@ export function listPoints(map: TmjMap): Array<{ object: TmjObject; layer: strin
 
 /**
  * The Points tool's panel: the selected point (rename, delete), the world origin on a
- * root map, and the list of the map's points (click one to select it).
+ * root map, and the list of the map's points (click one to select it and centre the map on it).
  */
 export const PointControls: React.FC = () => {
   const { mapData, mapName, mapWorldSet, activeLayerIndex, updatePoint } = useMapStore();
@@ -97,8 +97,8 @@ export const PointControls: React.FC = () => {
               cursor: 'pointer', padding: '2px 4px', background: o.id === selectedId ? '#3a3a20' : 'transparent',
               opacity: layerVisible && o.visible ? 1 : 0.5,
             }}
-            title={layerVisible && o.visible ? `Select this point (on the "${layerName}" layer)` : `Select this point (hidden: on the "${layerName}" layer)`}
-            onClick={() => setSelectedId(o.id)}
+            title={layerVisible && o.visible ? `Select this point and centre the map on it (on the "${layerName}" layer)` : `Select this point and centre the map on it (hidden: on the "${layerName}" layer)`}
+            onClick={() => { setSelectedId(o.id); useViewStore.getState().requestCentre({ x: o.x, y: o.y }); }}
           >
             <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{_label(o)}</span>
             {layerCount > 1 && <span style={{ color: '#888', fontSize: 11 }}>{layerName}</span>}

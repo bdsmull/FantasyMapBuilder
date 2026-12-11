@@ -28,6 +28,8 @@ const _editor = shapeEditor({
 /** Whether a ceiling shape's outline, or a handle of the selected one, is at `pos`. */
 export const ceilingPicks = _editor.picks;
 export const ceilingPress = _editor.press;
+/** The panel's Delete corner: removes the selected ceiling shape's selected corner, if it has more than three. */
+export const removeCeilingCorner = _editor.removeCorner;
 export const ceilingDrag = _editor.drag;
 export const ceilingCancel = _editor.cancel;
 /** Ends a drag; returns whether one was in progress. */

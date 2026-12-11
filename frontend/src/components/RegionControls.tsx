@@ -6,7 +6,8 @@ import { cellToPixel } from '../utils/worldSurface';
 import { useAncestorFrames, useWorldFrame } from './useWorldFrame';
 import { ValueField } from './SpotHeightControls';
 import { removeRegionCorner } from '../tools/regionTool';
-import { cornerRemovable, MIN_SHAPE_CORNERS } from '../tools/shapeEditor';
+import { MIN_SHAPE_CORNERS } from '../tools/shapeEditor';
+import { DeleteCornerButton } from './DeleteCornerButton';
 
 const _note: React.CSSProperties = { color: '#888', marginBottom: 4 };
 
@@ -27,7 +28,6 @@ export const RegionControls: React.FC = () => {
   const selectedId = useViewStore((s) => s.selectedRegionId);
   const selectRegion = useViewStore((s) => s.selectRegion);
   const drafting = useViewStore((s) => s.draftLine !== null);
-  const selectedPoint = useViewStore((s) => s.selectedPoint);
   const frame = useWorldFrame();
   const ancestors = useAncestorFrames();
   // The regions of the maps above, at this map's centre
@@ -63,16 +63,7 @@ export const RegionControls: React.FC = () => {
             </div>
           )}
           <div style={_note}>Drag corners to move them; drag a midpoint to add one. Click a corner to select it.</div>
-          <button
-            style={{ fontSize: 11, marginRight: 6 }}
-            disabled={!cornerRemovable(selected.points, selectedPoint)}
-            title={selected.points.length <= MIN_SHAPE_CORNERS
-              ? `A region needs at least ${MIN_SHAPE_CORNERS} corners`
-              : selectedPoint === null ? 'Click a corner on the map to select it first' : 'Remove the selected corner (Delete)'}
-            onClick={() => removeRegionCorner(useMapStore.getState())}
-          >
-            Delete corner
-          </button>
+          <DeleteCornerButton points={selected.points} min={MIN_SHAPE_CORNERS} noun="corner" shape="region" remove={removeRegionCorner} />
           <button className="btn-danger" style={{ fontSize: 11 }} onClick={() => { deleteRegion(selected.id); selectRegion(null); }}>
             Delete region
           </button>

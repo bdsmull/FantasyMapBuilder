@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **Polygon objects drawn as dots**: Tiled saves a polygon with zero width and height, so the
+  editor took every polygon for a point and drew a small dot with a letter at one corner
+  instead of the shape. Polygons (buildings, fields, land use…) now draw as a tinted shape with
+  an outline, coloured by type. Hex maps also draw rectangles, ellipses and polygons now; they
+  used to draw only points.
+
 ---
 
 ## [2.3.0] - 2026-12-10

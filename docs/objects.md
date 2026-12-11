@@ -17,8 +17,9 @@ properties, exactly as in Tiled.
 | Polyline | `polyline` points | Roads and rivers |
 | Tile object | `gid` | A tile placed as a sprite |
 
-The editor draws all of them. Points show as a colored circle with the first letter of their
-name; the color follows the object's type.
+The editor draws all of them, on square and hex maps. Points show as a colored circle with the
+first letter of their name; rectangles, ellipses and polygons as a tinted shape with an outline.
+The color follows the object's type (types it doesn't know share one color).
 
 ---
 

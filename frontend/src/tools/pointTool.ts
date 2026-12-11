@@ -11,7 +11,7 @@ import type { Tool } from './baseTool';
 import type { MapStore } from '../store/mapStore';
 import { isObjectLayer } from '../types/tmj';
 import type { TmjMap, TmjObject } from '../types/tmj';
-import { cellCenter } from '../canvas/canvasUtils';
+import { cellCenter, isPointObject } from '../canvas/canvasUtils';
 import { useViewStore } from '../store/viewStore';
 import { SPOT_TYPE } from '../utils/spotHeights';
 import { WATER_TYPE } from '../utils/water';
@@ -24,8 +24,7 @@ export const POINT_PICK_RADIUS_PX = 10;
 
 /** A plain point object: not a line, area, spot height, water body or the world origin (those have their own handling). */
 export function isPlainPoint(o: TmjObject): boolean {
-  const point = o.point || (o.width === 0 && o.height === 0 && !o.polyline && !o.polygon);
-  return !!point && o.type !== SPOT_TYPE && o.type !== WATER_TYPE && o.type !== WORLD_ORIGIN_TYPE;
+  return isPointObject(o) && o.type !== SPOT_TYPE && o.type !== WATER_TYPE && o.type !== WORLD_ORIGIN_TYPE;
 }
 
 /** Whether the open map is a root of its (active) world set: the one that holds the world origin. */

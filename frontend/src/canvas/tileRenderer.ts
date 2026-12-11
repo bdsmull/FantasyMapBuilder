@@ -11,7 +11,7 @@ import { WORLD_ORIGIN_TYPE } from '../utils/worldCoords';
 import type { TmjMap, TmjTileLayer, TmjObjectLayer } from '../types/tmj';
 import { isTileLayer, isObjectLayer } from '../types/tmj';
 import type { ViewState } from './canvasUtils';
-import { getTileInfo, objectColor } from './canvasUtils';
+import { getTileInfo, isPointObject, objectColor } from './canvasUtils';
 import { MIN_SYMBOL_CELL_PX, symbolInk, symbolStamp, tileSymbol } from './terrainSymbols';
 
 const BACKGROUND = '#141414';
@@ -161,23 +161,29 @@ function drawObjectLayer(
       if (style) drawLine(ctx, obj, zoom, style.cls, style.pixelsPerMeter, { exclude: style.exclude });
       continue;
     }
-    drawObjectMarker(ctx, obj, tileW, zoom);
+    drawObjectShape(ctx, obj, Math.max(4, tileW / 4), zoom);
   }
 }
 
-function drawObjectMarker(
+/**
+ * Draw one object that isn't a line: a point as a filled circle of `pointRadius` map
+ * pixels with its initial; an ellipse, polygon or rectangle as a translucent fill with an
+ * outline, coloured by type; a tile object as a small square. Shared by the square and
+ * hex renderers.
+ */
+export function drawObjectShape(
   ctx: CanvasRenderingContext2D,
   obj: TmjObjectLayer['objects'][0],
-  tileW: number,
+  pointRadius: number,
   zoom: number,
 ): void {
   const color = objectColor(obj.type);
   ctx.strokeStyle = color;
   ctx.lineWidth = 2;
 
-  if (obj.point || (obj.width === 0 && obj.height === 0)) {
+  if (isPointObject(obj)) {
     // Filled circle
-    const r = Math.max(4, tileW / 4) * zoom;
+    const r = pointRadius * zoom;
     const cx = obj.x * zoom;
     const cy = obj.y * zoom;
     ctx.fillStyle = color;
@@ -207,7 +213,7 @@ function drawObjectMarker(
     ctx.stroke();
   } else if (obj.gid !== undefined) {
     // Tile object — small filled square
-    const s = Math.max(6, tileW / 3) * zoom;
+    const s = Math.max(6, pointRadius * 4 / 3) * zoom;
     ctx.fillStyle = color;
     ctx.fillRect(obj.x * zoom, obj.y * zoom, s, s);
     drawLabel(ctx, obj.name.charAt(0), (obj.x + s / 2) * zoom, (obj.y + s / 2) * zoom);

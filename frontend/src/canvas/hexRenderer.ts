@@ -14,8 +14,8 @@ import { WORLD_ORIGIN_TYPE } from '../utils/worldCoords';
 import type { TmjMap, TmjTileLayer, TmjObjectLayer } from '../types/tmj';
 import { isTileLayer, isObjectLayer } from '../types/tmj';
 import type { ViewState } from './canvasUtils';
-import { getTileInfo, objectColor } from './canvasUtils';
-import { drawLabel } from './tileRenderer';
+import { getTileInfo } from './canvasUtils';
+import { drawLabel, drawObjectShape } from './tileRenderer';
 import type { HexLayout } from './hexGeometry';
 import { hexLayout, hexTopLeft, hexPolygon } from './hexGeometry';
 import { MIN_SYMBOL_CELL_PX, symbolInk, symbolStamp, tileSymbol } from './terrainSymbols';
@@ -257,15 +257,7 @@ function drawHexObjectLayer(
       if (style) drawLine(ctx, obj, zoom, style.cls, style.pixelsPerMeter, { exclude: style.exclude });
       continue;
     }
-    if (obj.point || (obj.width === 0 && obj.height === 0)) {
-      const color = objectColor(obj.type);
-      const r = 6 * zoom;
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(obj.x * zoom, obj.y * zoom, r, 0, Math.PI * 2);
-      ctx.fill();
-      drawLabel(ctx, obj.name.charAt(0), obj.x * zoom, obj.y * zoom);
-    }
+    drawObjectShape(ctx, obj, 6, zoom);
   }
 }
 

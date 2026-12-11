@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { useMapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
-import { readRegions, regionKey, regionHue, regionsAt } from '../utils/regions';
+import { labelPoint, readRegions, regionKey, regionHue, regionsAt } from '../utils/regions';
 import { cellToPixel } from '../utils/worldSurface';
 import { useAncestorFrames, useWorldFrame } from './useWorldFrame';
 import { ValueField } from './SpotHeightControls';
@@ -77,8 +77,8 @@ export const RegionControls: React.FC = () => {
             key={r.id}
             className="layer-item"
             style={{ display: 'flex', alignItems: 'center', width: '100%', background: r.id === selectedId ? '#3a3a20' : 'transparent', border: 'none', color: 'inherit', textAlign: 'left', cursor: 'pointer', padding: '2px 4px' }}
-            title="Select this region"
-            onClick={() => selectRegion(r.id)}
+            title="Select this region and centre the map on it"
+            onClick={() => { selectRegion(r.id); useViewStore.getState().requestCentre(labelPoint(r.points)); }}
           >
             <RegionSwatch name={r.name} />
             <span style={{ flex: 1 }}>{r.name || <span style={{ color: '#888' }}>(unnamed)</span>}</span>

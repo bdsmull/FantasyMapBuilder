@@ -22,6 +22,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     `regions_at(map, x, y)` lists the regions holding a world point seen from a map, and
     `in_region` asks about one. The shared conformance suite covers them.
 
+### Fixed
+- **Drawing a contour or ceiling across a child map**: a click on a child map's footprint
+  opened the child map and dropped the shape you were drawing. Once a contour, ceiling or
+  region is started, such a click adds a corner. Their corners and outlines can be dragged
+  over footprints too. A click to *start* a shape on a footprint still opens the child map.
+
 ---
 
 ## [2.3.0] - 2026-12-10

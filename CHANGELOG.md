@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- **Points tool**:
+  - A new point goes exactly where you click, not at the centre of the cell. A click just beside
+    an existing point's marker now places a new point instead of selecting that one.
+  - **Drag a point to move it** (one undo step). A click without moving only selects it.
+  - **Rename** the selected point in the tool panel.
+  - The panel lists the map's points under **On this map**; click one to select it. Points on
+    hidden layers are listed dimmed.
+  - Points on a child map's footprint can be selected and dragged; a click there used to open
+    the child map.
+
 ---
 
 ## [2.3.0] - 2026-12-10

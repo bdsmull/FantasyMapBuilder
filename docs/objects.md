@@ -26,8 +26,11 @@ name; the color follows the object's type.
 
 | Task | How |
 |---|---|
-| Place a point | **Points** tool (`5`): click the map, away from other points. It goes on the active object layer and is selected |
-| Remove a point | **Points** tool: click it to select it (a yellow ring), then **Delete** in the tool panel or the `Delete` key; `Esc` deselects. On maps outside a world set, right-click also removes the nearest point |
+| Place a point | **Points** tool (`5`): click the map where the point goes (not on another point's marker). It goes on the active object layer, named "Point N", and is selected |
+| Select a point | **Points** tool: click its marker (a yellow ring shows it's selected), or its name in the tool panel's **On this map** list. `Esc` deselects |
+| Rename a point | Select it, type the new name in the tool panel and press `Enter` |
+| Move a point | **Points** tool: drag it. A click without moving only selects it. Points on a child map's footprint can be selected and dragged too |
+| Remove a point | Select it, then **Delete point** in the tool panel or the `Delete` key. On maps outside a world set, right-click also removes the nearest point |
 | See an object's details | **Inspect** tool (`I`): click it to see its name, type, shape, layer and custom properties |
 | Spot heights | **Height** tool → Spot mode ([Elevation](elevation.md#spot-heights)) |
 | Contour lines | **Height** tool → Contour mode ([Elevation](elevation.md#contour-lines)) |

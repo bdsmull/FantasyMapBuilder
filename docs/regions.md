@@ -55,7 +55,8 @@ name on a map: together they are one region (a kingdom with an island, say).
 A region needs a name: the editor won't let you clear one. A region without a name (drawn in
 Tiled, or named only with spaces) is still drawn, without a label, and the Regions panel lists
 it as "(unnamed)" so you can select it and name it. Until it has a name it isn't part of any
-lookup: Inspect doesn't list it, and it isn't in the panel's **This map lies in**.
+lookup: Inspect doesn't list it, it isn't in the panel's **This map lies in**, and `regions_at`
+in the [Godot and Python libraries](world-coordinates.md#7-named-regions) leaves it out.
 
 ---
 

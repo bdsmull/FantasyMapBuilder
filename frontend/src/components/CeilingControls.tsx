@@ -7,6 +7,9 @@ import { formatHeight, parseHeightToCm } from '../utils/heightGrid';
 import { readCeilings, mapHeadroomCm, mapSlabCm, slabCm, DEFAULT_CEILING_HEADROOM_CM } from '../utils/ceilings';
 import { useCeilingContext } from './useCeilings';
 import { ValueField } from './SpotHeightControls';
+import { DeleteCornerButton } from './DeleteCornerButton';
+import { removeCeilingCorner } from '../tools/ceilingMode';
+import { MIN_SHAPE_CORNERS } from '../tools/shapeEditor';
 
 type Optional = number | 'unset';
 
@@ -87,8 +90,9 @@ export const CeilingControls: React.FC<{ units: UnitSystem }> = ({ units }) => {
               onChange={(v) => updateCeiling(selected.id, { headroomCm: v })} />
           </label>
           <div style={{ color: '#888', marginBottom: 4 }}>
-            Drag corners to move them; drag a midpoint to add one. Delete removes the selected corner.
+            Drag corners to move them; drag a midpoint to add one. Click a corner to select it.
           </div>
+          <DeleteCornerButton points={selected.points} min={MIN_SHAPE_CORNERS} noun="corner" shape="shape" remove={removeCeilingCorner} />
           <button className="btn-danger" style={{ fontSize: 11 }} onClick={() => { deleteCeiling(selected.id); selectCeiling(null); }}>
             Delete shape
           </button>

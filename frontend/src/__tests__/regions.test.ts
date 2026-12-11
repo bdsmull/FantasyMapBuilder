@@ -8,7 +8,7 @@ import type { WorldMapSource } from '../utils/worldCoords';
 import { useMapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
 import { regionTool, regionKey as regionToolKey, removeRegionCorner } from '../tools/regionTool';
-import { cornerRemovable } from '../tools/shapeEditor';
+import { cornerRemovable } from '../utils/lines';
 import type { TmjMap, TmjObject } from '../types/tmj';
 import type { WorldSetNode } from '../types/worldSet';
 
@@ -195,10 +195,10 @@ describe('the Regions tool', () => {
 
   it('Delete corner: only with a corner selected and more than three corners', () => {
     const square4 = [{ x: 10, y: 10 }, { x: 100, y: 10 }, { x: 100, y: 100 }, { x: 10, y: 100 }];
-    expect(cornerRemovable(square4, null)).toBe(false);
-    expect(cornerRemovable(square4, 1)).toBe(true);
-    expect(cornerRemovable(square4, 4)).toBe(false);
-    expect(cornerRemovable(square4.slice(0, 3), 1)).toBe(false);
+    expect(cornerRemovable(square4, null, 3)).toBe(false);
+    expect(cornerRemovable(square4, 1, 3)).toBe(true);
+    expect(cornerRemovable(square4, 4, 3)).toBe(false);
+    expect(cornerRemovable(square4.slice(0, 3), 1, 3)).toBe(false);
 
     const id = s().addRegion(square4, 'Bowl')!;
     v().selectRegion(id);

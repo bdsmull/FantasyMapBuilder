@@ -14,15 +14,10 @@ import type { MapPoint } from './baseTool';
 import type { MapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
 import type { Pt } from '../utils/lines';
-import { pointAt, midpointAt, nearestOnLine } from '../utils/lines';
+import { pointAt, midpointAt, nearestOnLine, cornerRemovable } from '../utils/lines';
 
 /** The fewest corners a closed shape can have. */
 export const MIN_SHAPE_CORNERS = 3;
-
-/** Whether the selected corner can be removed: one is selected and the shape keeps enough corners. */
-export function cornerRemovable(points: readonly unknown[], selectedPoint: number | null): boolean {
-  return selectedPoint !== null && selectedPoint >= 0 && selectedPoint < points.length && points.length > MIN_SHAPE_CORNERS;
-}
 
 /** Screen pixels around an outline, corner or handle that count as clicking it. */
 export const SHAPE_PICK_RADIUS_PX = 8;
@@ -80,7 +75,7 @@ export function shapeEditor(kind: ShapeKind): ShapeEditor {
   };
   const removeCorner = (store: MapStore) => {
     const s = selected(store), i = _view().selectedPoint;
-    if (!s || !cornerRemovable(s.points, i)) return false;
+    if (!s || !cornerRemovable(s.points, i, MIN_SHAPE_CORNERS)) return false;
     kind.update(store, s.id, s.points.filter((_, k) => k !== i));
     kind.select(s.id, null);
     return true;

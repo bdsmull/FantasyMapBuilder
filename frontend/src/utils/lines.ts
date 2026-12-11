@@ -20,6 +20,15 @@ export const WIDTHS_PROPERTY = 'widths';
 export const CONTOUR_TYPE = 'contour';
 
 /** Whether an object is a line: a polyline with at least two points that isn't a contour. */
+/**
+ * Whether a shape's selected point can be removed: one is selected and the shape keeps at
+ * least `min` points (3 for a closed shape, 2 for an open line). The panels' Delete corner
+ * button is enabled by this, and removing a point with the Delete key follows it too.
+ */
+export function cornerRemovable(points: readonly unknown[], selectedPoint: number | null, min: number): boolean {
+  return selectedPoint !== null && selectedPoint >= 0 && selectedPoint < points.length && points.length > min;
+}
+
 export function isLine(o: TmjObject): boolean {
   return Array.isArray(o.polyline) && o.polyline.length >= 2 && o.type !== CONTOUR_TYPE;
 }

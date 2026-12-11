@@ -13,7 +13,7 @@
 import type { MapPoint } from './baseTool';
 import type { MapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
-import { pointAt, midpointAt } from '../utils/lines';
+import { pointAt, midpointAt, cornerRemovable } from '../utils/lines';
 import { readContours, contourAt, contourPath, minContourPoints } from '../utils/contours';
 import { DEFAULT_REACH_CELLS } from '../utils/spotHeights';
 import { seamDelta } from '../utils/worldWrap';
@@ -125,6 +125,18 @@ export function contourRelease(store: MapStore): boolean {
 }
 
 /**
+ * The panel's Delete point: removes the selected contour's selected point, if it keeps
+ * enough (3 for a loop, 2 for an open contour). Returns whether it did.
+ */
+export function removeContourPoint(store: MapStore): boolean {
+  const c = _selected(store), i = _view().selectedPoint;
+  if (!c || !cornerRemovable(c.points, i, minContourPoints(c.closed))) return false;
+  store.updateContour(c.id, { points: c.points.filter((_, k) => k !== i) });
+  _view().selectContour(c.id, null);
+  return true;
+}
+
+/**
  * Keyboard for Contour mode; returns true when the key was used. Enter finishes,
  * Esc cancels (or deselects), Backspace removes the last drawn point,
  * Delete/Backspace removes the selected point or contour.
@@ -146,10 +158,7 @@ export function contourKey(key: string, store: MapStore): boolean {
   if (key !== 'Delete' && key !== 'Backspace') return false;
   const c = _selected(store);
   if (!c) { view.selectContour(null); return true; }
-  if (view.selectedPoint !== null && c.points.length > minContourPoints(c.closed)) {
-    store.updateContour(c.id, { points: c.points.filter((_, k) => k !== view.selectedPoint) });
-    view.selectContour(c.id, null);
-  } else {
+  if (!removeContourPoint(store)) {
     store.deleteContour(c.id);
     view.selectContour(null);
   }

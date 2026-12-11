@@ -142,12 +142,13 @@ Tools are grouped by subject; each one only changes its own kind of thing.
 
 | Tool | Key | What it does |
 |------|-----|--------------|
-| **Inspect** | `I` | Click to see what's at a point (terrain on each layer, elevation, objects and their properties, child maps); drag to pan. Never changes the map |
+| **Inspect** | `I` | Click to see what's at a point (terrain on each layer, elevation, regions, objects and their properties, child maps); drag to pan. Never changes the map |
 | **Terrain** | `1` | Tiles on the selected tile layer: **Paint** the selected tile (a whole stroke is one undo step), **Fill** a connected area of the same tile, or **Erase**. On desktop, **Shift+click** fills and **dragging with the right button** erases, whatever the mode |
 | **Height** | `2` | Add the map's elevation, then paint it, place spot heights or draw contour lines (see [Elevation](elevation.md)) |
 | **Water** | `3` | **Lakes & sea** (needs elevation) and **Rivers**: draw rivers, streams, brooks and canals, turn the Flow view's streams into rivers, carve them in (see [Water](elevation.md#water)) |
 | **Roads** | `4` | Draw and edit roads, paths and trails (see [Roads & Rivers](roads-rivers.md)) |
 | **Points** | `5` | Place a point object, or click one to select it; `Delete` removes the selected point |
+| **Regions** | `6` | Draw and name regions: a kingdom, a forest, "the Bowl" (see [Regions](regions.md)) |
 
 Erasing belongs to each tool: Terrain erases tiles, and the others delete what you select
 (a spot, a lake, a road …) with **Delete** or the panel's delete button.
@@ -222,13 +223,13 @@ Tilesets are shared by every map in the world set. See [Tilesets](tilesets.md).
 |-----|--------|
 | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` | New map / Open / Save |
 | `Ctrl+Z` / `Ctrl+Y` | Undo / Redo |
-| `I`, `1`–`5` | Tools: Inspect, Terrain, Height, Water, Roads, Points |
+| `I`, `1`–`6` | Tools: Inspect, Terrain, Height, Water, Roads, Points, Regions |
 | `Shift`+click | Terrain: fill, in any mode |
 | Right-drag | Terrain: erase, in any mode |
 | `G` | Grid on/off |
 | `P` | Tool panel on/off |
 | `Esc` | Close a dialog or the inspector; cancel a line being drawn |
-| `Enter` / `Backspace` / `Delete` | Roads, and Water → Rivers: finish a line / remove its last point / delete the selected point or line |
+| `Enter` / `Backspace` / `Delete` | Roads, and Water → Rivers: finish a line / remove its last point / delete the selected point or line. Regions: close the shape / remove its last corner / delete the selected corner or region |
 
 ---
 

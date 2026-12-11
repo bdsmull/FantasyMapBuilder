@@ -17,6 +17,7 @@ const TOOLS: ToolButtonProps[] = [
   { name: 'water', label: 'Water', shortcut: '3' },
   { name: 'roads', label: 'Roads', shortcut: '4' },
   { name: 'point', label: 'Points', shortcut: '5' },
+  { name: 'regions', label: 'Regions', shortcut: '6' },
 ];
 
 interface ToolbarProps {

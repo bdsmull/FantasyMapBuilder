@@ -51,6 +51,7 @@ nav:
     - World Sets & Scales: world-sets.md
     - Elevation: elevation.md
     - Roads & Rivers: roads-rivers.md
+    - Regions: regions.md
   - Core Concepts:
     - Overview: concepts.md
     - Map Types: map-types.md

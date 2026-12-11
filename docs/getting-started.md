@@ -101,8 +101,14 @@ See [World Sets & Scales](world-sets.md#on-disk) for what's inside a world set f
 | **Tool panel** (right) | The active tool's settings, e.g. the tile palette for Terrain (hide it with × or `P`; show it again from View → Tool Panel, or by choosing the tool again) |
 | **Status bar** | Parent map link, map name (`*` = unsaved), size, scale, elevation under the cursor, zoom |
 
+For more room for the map, the **View** menu hides the **Toolbar**, **Left Panel**, **Tool Panel**
+and **Status Bar** (a check mark means shown). The editor remembers your choice in this browser.
+With the toolbar hidden, switch tools with their keys (`I`, `1`–`5`) and use the Edit and View
+menus for undo, zoom and the grid.
+
 On narrow screens (an iPad in portrait) the left panel slides in from the **☰** button and the
-tool panel sits under the map.
+tool panel sits under the map. There, **View → Left Panel** slides the panel in too, which is
+handy when the toolbar (and its ☰ button) is hidden.
 
 Each section of the panels (Layers, Show, the Height tool's Brush and Elevation …) collapses
 from its header; the editor remembers which ones you closed.

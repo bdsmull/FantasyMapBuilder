@@ -42,7 +42,7 @@ export const App: React.FC = () => {
   const [worldSetDialogKey, setWorldSetDialogKey] = useState<number>(0);
   const { mapData, undo, redo, setTool, setShowGrid, showGrid, saveMapToServer } = useMapStore();
   useHeightsLoader();
-  const { showPalette, setShowPalette, lineClassesOpen, setLineClassesOpen } = useViewStore();
+  const { showPalette, setShowPalette, showToolbar, showLeftPanel, showStatusBar, lineClassesOpen, setLineClassesOpen } = useViewStore();
   useWorldSurface();
   useCrossScaleLines();
   useTerrainChecks();
@@ -146,9 +146,10 @@ export const App: React.FC = () => {
           setActiveDialog('worldSets');
         }}
         onMapProperties={() => setActiveDialog('mapProperties')}
+        onOpenLeftPanel={() => setLeftPanelOpen(true)}
       />
-      <Toolbar onToggleLeftPanel={toggleLeftPanel} showPanelToggle={true} />
-      <div className={`editor-body${showPalette ? '' : ' editor-body--no-palette'}`}>
+      {showToolbar && <Toolbar onToggleLeftPanel={toggleLeftPanel} showPanelToggle={true} />}
+      <div className={`editor-body${showPalette ? '' : ' editor-body--no-palette'}${showLeftPanel ? '' : ' editor-body--no-left'}`}>
         {leftPanelOpen && (
           <div className="left-panel-backdrop" onClick={() => setLeftPanelOpen(false)} />
         )}
@@ -186,7 +187,7 @@ export const App: React.FC = () => {
           </aside>
         )}
       </div>
-      <StatusBar />
+      {showStatusBar && <StatusBar />}
 
       {activeDialog === 'new' && (
         <NewMapDialog onClose={() => setActiveDialog(null)} />

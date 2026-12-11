@@ -17,17 +17,21 @@ body {
    App layout — desktop: menu / toolbar / [sidebar | canvas | sidebar] / status
    ============================================================ */
 .app-layout {
-  display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  display: flex;
+  flex-direction: column;
   height: 100vh;
   height: 100dvh;
   width: 100vw;
 }
+/* The toolbar and status bar can be hidden (View menu): the editor body takes what's left */
+.app-layout > * { flex: none; }
 
 .editor-body {
   display: grid;
   grid-template-columns: 190px 1fr 230px;
   overflow: hidden;
+  flex: 1 1 0;
+  min-height: 0;
 }
 
 /* ============================================================
@@ -194,6 +198,13 @@ body {
 .layer-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .editor-body--no-palette { grid-template-columns: 190px 1fr; }
+
+/* View → Left Panel off (wide screens only; narrow screens slide it in from ☰) */
+@media (min-width: 1025px) {
+  .editor-body--no-left { grid-template-columns: 1fr 230px; }
+  .editor-body--no-left.editor-body--no-palette { grid-template-columns: 1fr; }
+  .editor-body--no-left > .left-panel { display: none; }
+}
 
 /* Tool panel (right): the active tool's settings; its body scrolls */
 .tool-panel { display: flex; flex-direction: column; flex: 1; min-height: 0; }

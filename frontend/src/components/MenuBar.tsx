@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useMapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
 import { hexLayout, hexMapPixelSize } from '../canvas/hexGeometry';
+import { useNarrowViewport } from './useNarrowViewport';
 
 interface MenuBarProps {
   onNew: () => void;
@@ -9,11 +10,13 @@ interface MenuBarProps {
   onManageTilesets: () => void;
   onWorldSets: () => void;
   onMapProperties: () => void;
+  /** Slide the left panel in (narrow screens, where View → Left Panel opens it instead of toggling it). */
+  onOpenLeftPanel: () => void;
 }
 
 type MenuName = 'file' | 'edit' | 'view' | null;
 
-export const MenuBar: React.FC<MenuBarProps> = ({ onNew, onOpen, onManageTilesets, onWorldSets, onMapProperties }) => {
+export const MenuBar: React.FC<MenuBarProps> = ({ onNew, onOpen, onManageTilesets, onWorldSets, onMapProperties, onOpenLeftPanel }) => {
   const [openMenu, setOpenMenu] = useState<MenuName>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const { mapData, mapName, isDirty, saveMapToServer, closeMap, undo, redo, past, future, showGrid, setShowGrid, zoom, setZoom, setPan } = useMapStore();
@@ -29,7 +32,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onNew, onOpen, onManageTileset
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  const { showPalette, setShowPalette, showLines, setShowLines } = useViewStore();
+  const {
+    showPalette, setShowPalette, showLines, setShowLines,
+    showToolbar, setShowToolbar, showLeftPanel, setShowLeftPanel, showStatusBar, setShowStatusBar,
+  } = useViewStore();
+  const narrow = useNarrowViewport();
   const toggle = (name: MenuName) => setOpenMenu((prev) => (prev === name ? null : name));
   const close = () => setOpenMenu(null);
 
@@ -166,8 +173,23 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onNew, onOpen, onManageTileset
             <li onClick={() => { close(); setShowGrid(!showGrid); }} className={!hasMap ? 'disabled' : ''}>
               {showGrid ? '✓ ' : '  '}Show Grid <kbd>G</kbd>
             </li>
+            <li onClick={() => { close(); setShowToolbar(!showToolbar); }} title="Tools, undo/redo, zoom and grid (the tool keys work without it)">
+              {showToolbar ? '✓ ' : '  '}Toolbar
+            </li>
+            {narrow ? (
+              <li onClick={() => { close(); onOpenLeftPanel(); }} title="The world set hierarchy, Layers and Show">
+                {'  '}Left Panel
+              </li>
+            ) : (
+              <li onClick={() => { close(); setShowLeftPanel(!showLeftPanel); }} title="The world set hierarchy, Layers and Show">
+                {showLeftPanel ? '✓ ' : '  '}Left Panel
+              </li>
+            )}
             <li onClick={() => { close(); setShowPalette(!showPalette); }}>
               {showPalette ? '✓ ' : '  '}Tool Panel <kbd>P</kbd>
+            </li>
+            <li onClick={() => { close(); setShowStatusBar(!showStatusBar); }} title="Parent map link, map name, size, scale and zoom">
+              {showStatusBar ? '✓ ' : '  '}Status Bar
             </li>
             <li onClick={() => { close(); setShowLines(!showLines); }} title="This map's roads and rivers, and faded ones from parent and child maps">
               {showLines ? '✓ ' : '  '}Roads &amp; Rivers

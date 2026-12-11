@@ -52,7 +52,10 @@ Names are matched without regard to case. "The Bowl" on the continent and "the b
 detailed map are the same region, and it's listed once. The same goes for two shapes with one
 name on a map: together they are one region (a kingdom with an island, say).
 
-A region needs a name. An unnamed region drawn in Tiled is shown, but doesn't count.
+A region needs a name: the editor won't let you clear one. A region without a name (drawn in
+Tiled, or named only with spaces) is still drawn, without a label, and the Regions panel lists
+it as "(unnamed)" so you can select it and name it. Until it has a name it isn't part of any
+lookup: Inspect doesn't list it, and it isn't in the panel's **This map lies in**.
 
 ---
 

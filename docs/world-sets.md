@@ -88,7 +88,10 @@ On a parent map, each child shows as its **footprint**: its real area, with its 
   small solid **marker** with its name beside it, so it stays visible and clickable.
 - **Hover** a footprint to see a tooltip and, faintly, the whole parent cells it touches.
 - **Click** a footprint to open the child (on touch screens, tap once for the name, again to
-  open). Overlapping footprints show a picker.
+  open). Overlapping footprints show a picker. Some clicks go to the tool instead: with
+  **Inspect**, a click inspects the footprint. Roads and rivers are drawn across footprints.
+  A region, contour or ceiling you have started goes across them too, and their corners and
+  outlines can be dragged there.
 - The **status bar** shows a link to the parent map; click it to go back up.
 
 ### Exact placement

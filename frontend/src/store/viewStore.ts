@@ -31,6 +31,8 @@ function _store(key: string, show: boolean): void {
   try { if (typeof localStorage !== 'undefined') localStorage.setItem(key, String(show)); } catch { /* not stored */ }
 }
 
+const _REGIONS_KEY = 'showRegions';
+
 /** A remembered on/off setting (on unless stored as off). */
 function _stored(key: string): boolean {
   try {
@@ -91,6 +93,12 @@ export interface ViewStore {
   /** Height tool, Ceiling mode: the selected ceiling object (its point is `selectedPoint`). Drawing uses `draftLine` and `dragPoints`. */
   selectedCeilingId: number | null;
   selectCeiling: (id: number | null, point?: number | null) => void;
+  /** Regions tool (#10): the selected region (its point is `selectedPoint`). Drawing uses `draftLine` and `dragPoints`. */
+  selectedRegionId: number | null;
+  selectRegion: (id: number | null, point?: number | null) => void;
+  /** The "Regions" toggle: region outlines and names (always shown in the Regions tool). Remembered in this browser. */
+  showRegions: boolean;
+  setShowRegions: (show: boolean) => void;
   /** Line drawing (Roads, Water → Rivers): the selected line and point (index), the line being drawn, and the class for new lines. */
   selectedLineId: number | null;
   selectedPoint: number | null;
@@ -120,6 +128,12 @@ export interface ViewStore {
   setShowTerrainChecks: (show: boolean) => void;
   /** A map to open, asked for by a panel (the canvas handles unsaved changes first). */
   openMapRequest: string | null;
+  /**
+   * A panel asked to centre the map on this map-pixel point (e.g. an item picked from a
+   * list); the canvas pans there, keeping the zoom, and clears it.
+   */
+  centreRequest: MapPoint | null;
+  requestCentre: (pos: MapPoint | null) => void;
   requestOpenMap: (name: string | null) => void;
   /** The road and river classes dialog is open. */
   lineClassesOpen: boolean;
@@ -160,6 +174,13 @@ export const useViewStore = create<ViewStore>((set) => ({
   selectContour: (id, point = null) => set({ selectedContourId: id, selectedPoint: id === null ? null : point }),
   selectedCeilingId: null,
   selectCeiling: (id, point = null) => set({ selectedCeilingId: id, selectedPoint: id === null ? null : point }),
+  selectedRegionId: null,
+  selectRegion: (id, point = null) => set({ selectedRegionId: id, selectedPoint: id === null ? null : point }),
+  showRegions: _stored(_REGIONS_KEY),
+  setShowRegions: (show) => {
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem(_REGIONS_KEY, String(show)); } catch { /* not stored */ }
+    set({ showRegions: show });
+  },
   selectedLineId: null,
   selectedPoint: null,
   selectLine: (id, point = null) => set({ selectedLineId: id, selectedPoint: id === null ? null : point }),
@@ -187,6 +208,8 @@ export const useViewStore = create<ViewStore>((set) => ({
     set({ showTerrainChecks: show });
   },
   openMapRequest: null,
+  centreRequest: null,
+  requestCentre: (pos) => set({ centreRequest: pos }),
   requestOpenMap: (name) => set({ openMapRequest: name }),
   lineClassesOpen: false,
   setLineClassesOpen: (open) => set({ lineClassesOpen: open }),

@@ -10,6 +10,7 @@ import { formatHeight, hasHeightsProperty, patchRange } from '../utils/heightGri
 import { defaultStreamSamples } from '../utils/flow';
 import { shownLines } from '../utils/lines';
 import { mapHeadroomCm } from '../utils/ceilings';
+import { readRegions } from '../utils/regions';
 
 /** The Flow view's stream detail: fewer (only big streams) to more. */
 export const StreamSlider: React.FC = () => {
@@ -52,6 +53,8 @@ export const ShowPanel: React.FC = () => {
   const setShowSymbols = useViewStore((s) => s.setShowSymbols);
   const showTerrainChecks = useViewStore((s) => s.showTerrainChecks);
   const setShowTerrainChecks = useViewStore((s) => s.setShowTerrainChecks);
+  const showRegions = useViewStore((s) => s.showRegions);
+  const setShowRegions = useViewStore((s) => s.setShowRegions);
   const cross = useCrossScaleStore();
   const surface = useWorldSurfaceStore();
   const terrainChecks = useTerrainCheckStore();
@@ -63,6 +66,7 @@ export const ShowPanel: React.FC = () => {
   const other = cross.key === surfaceKey(mapWorldSet, mapName) ? cross.ghosts.length : 0;
   const range = heights ? patchRange(heights) : null;
   const headroomOwn = mapHeadroomCm(mapData);
+  const regionCount = readRegions(mapData).length;
 
   return (
     <div className="show-panel">
@@ -103,6 +107,19 @@ export const ShowPanel: React.FC = () => {
           <span style={{ color: '#888', marginLeft: 6, fontSize: 11 }}>
             {own} here{other ? ` · ${other} from other maps` : ''}
           </span>
+        </span>
+      </label>
+
+      <label
+        className="layer-item"
+        style={{ cursor: 'default' }}
+        title="Named regions on shown layers: a tinted area, a colored outline and the name. Always shown in the Regions tool."
+      >
+        <input type="checkbox" checked={showRegions} onChange={(e) => setShowRegions(e.target.checked)} aria-label="Show regions" />
+        <span className="layer-icon">◌</span>
+        <span className="layer-name">
+          Regions
+          <span style={{ color: '#888', marginLeft: 6, fontSize: 11 }}>{regionCount} here</span>
         </span>
       </label>
 

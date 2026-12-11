@@ -26,6 +26,11 @@ export function cellCenter(map: TmjMap, col: number, row: number): { x: number; 
  * Convert canvas-space pixel coordinates to tile column/row.
  * Returns fractional values; use Math.floor for the cell index.
  */
+/** The pan that puts map pixel (x, y) at the centre of a canvas `width` × `height` at `zoom`. */
+export function centredPan(x: number, y: number, zoom: number, width: number, height: number): { x: number; y: number } {
+  return { x: width / 2 - x * zoom, y: height / 2 - y * zoom };
+}
+
 export function screenToTile(
   px: number,
   py: number,

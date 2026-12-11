@@ -8,6 +8,7 @@ import { TilePalette } from './TilePalette';
 import { HeightPanel } from './HeightPanel';
 import { WaterPanel } from './WaterPanel';
 import { LineControls } from './LineControls';
+import { RegionControls } from './RegionControls';
 import { deletePoint, worldOriginMarker } from '../tools/pointTool';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { useTerrainCheckStore } from '../store/terrainCheckStore';
@@ -25,6 +26,7 @@ export const TOOL_TITLES: Record<ToolName, string> = {
   water: 'Water',
   roads: 'Roads',
   point: 'Points',
+  regions: 'Regions',
 };
 
 const _TERRAIN_MODES: { mode: TerrainMode; label: string; hint: string }[] = [
@@ -252,6 +254,7 @@ export const ToolPanel: React.FC = () => {
           : selectedTool === 'water' ? <WaterPanel />
           : selectedTool === 'roads' ? <LineControls kind="road" />
           : selectedTool === 'point' ? <PointPanel />
+          : selectedTool === 'regions' ? <RegionControls />
           : <div style={_note}>Click the map to see what's there: terrain, height, water, objects and roads.</div>}
       </div>
     </div>

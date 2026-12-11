@@ -8,12 +8,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Named regions** (issue #10): draw named areas (a continent, a kingdom, "the Bowl") with the
+  new **Regions** tool (`6`). Each is a closed shape with a name, on a **Regions** layer, drawn
+  as a tinted area with its name. Regions can be drawn inside others.
+  - **Inspect** lists the regions a spot is in: the map's own (innermost first), then those of
+    its parent map at the same place, and so on up the hierarchy. A detailed map placed inside a
+    region is in it without storing anything. The Regions panel shows the regions the open map
+    lies in.
+  - Names are matched without regard to case. Shapes with the same name are one region.
+  - The Regions panel lists the map's regions; click one to select it and centre the map on it.
+  - **Show → Regions** hides or shows them. In the file a region is a Tiled polygon of type `region`.
+- **Delete corner / Delete point buttons** for regions, ceiling shapes and contours: remove the
+  selected corner without a keyboard (on an iPad, say). Each is available while a corner is
+  selected and the shape keeps enough: more than three corners for a region, a ceiling shape or a
+  closed contour, more than two points for an open contour.
+
 ### Fixed
 - **Polygon objects drawn as dots**: Tiled saves a polygon with zero width and height, so the
   editor took every polygon for a point and drew a small dot with a letter at one corner
   instead of the shape. Polygons (buildings, fields, land use…) now draw as a tinted shape with
   an outline, coloured by type. Hex maps also draw rectangles, ellipses and polygons now; they
   used to draw only points.
+- **Drawing a contour or ceiling across a child map**: a click on a child map's footprint
+  opened the child map and dropped the shape you were drawing. Once a contour, ceiling or
+  region is started, such a click adds a corner. Their corners and outlines can be dragged
+  over footprints too. A click to *start* a shape on a footprint still opens the child map.
 
 ---
 

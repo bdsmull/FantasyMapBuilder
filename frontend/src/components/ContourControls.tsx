@@ -3,9 +3,10 @@ import { useMapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
 import type { UnitSystem } from '../data/mapScales';
 import { bandIntervalCm, formatHeight, parseHeightToCm } from '../utils/heightGrid';
-import { readContours } from '../utils/contours';
+import { readContours, minContourPoints } from '../utils/contours';
 import { DEFAULT_REACH_CELLS } from '../utils/spotHeights';
-import { newContourCm } from '../tools/contourMode';
+import { newContourCm, removeContourPoint } from '../tools/contourMode';
+import { DeleteCornerButton } from './DeleteCornerButton';
 import { goesRound } from '../utils/worldWrap';
 import { ValueField, parseReach } from './SpotHeightControls';
 
@@ -91,8 +92,9 @@ export const ContourControls: React.FC<{ units: UnitSystem }> = ({ units }) => {
             Closed loop
           </label>
           <div style={{ color: '#888', marginBottom: 4 }}>
-            Drag points to move them; drag a midpoint to add one. Delete removes the selected point.
+            Drag points to move them; drag a midpoint to add one. Click a point to select it.
           </div>
+          <DeleteCornerButton points={selected.points} min={minContourPoints(selected.closed)} noun="point" shape="contour" remove={removeContourPoint} />
           <button className="btn-danger" style={{ fontSize: 11 }} onClick={() => { deleteContour(selected.id); selectContour(null); }}>
             Delete contour
           </button>

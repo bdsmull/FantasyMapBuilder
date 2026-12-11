@@ -9,7 +9,7 @@ import { createPatch } from '../utils/heightGrid';
 import { useMapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
 import { heightTool } from '../tools/heightTool';
-import { ceilingKey } from '../tools/ceilingMode';
+import { ceilingKey, removeCeilingCorner } from '../tools/ceilingMode';
 import type { TmjMap, TmjObjectLayer } from '../types/tmj';
 
 const square = (w = 10, h = 10, extra: Partial<TmjMap> = {}): TmjMap => ({
@@ -216,6 +216,20 @@ describe('Ceiling mode', () => {
     expect(readCeilings(s().mapData!)[0].points).toHaveLength(3);
     ceilingKey('Delete', s()); // no corner selected: the whole shape
     expect(readCeilings(s().mapData!)).toHaveLength(0);
+  });
+
+  it('Delete corner: only with a corner selected and more than three corners', () => {
+    const id = s().addCeiling([{ x: 10, y: 10 }, { x: 100, y: 10 }, { x: 100, y: 100 }, { x: 10, y: 100 }], 300)!;
+    v().selectCeiling(id);
+    expect(removeCeilingCorner(s())).toBe(false);
+    v().selectCeiling(id, 2);
+    expect(removeCeilingCorner(s())).toBe(true);
+    expect(readCeilings(s().mapData!)[0].points).toEqual([{ x: 10, y: 10 }, { x: 100, y: 10 }, { x: 10, y: 100 }]);
+    expect(v().selectedCeilingId).toBe(id);
+    expect(v().selectedPoint).toBeNull();
+    v().selectCeiling(id, 0);
+    expect(removeCeilingCorner(s())).toBe(false); // three corners: the shape stays whole
+    expect(readCeilings(s().mapData!)).toHaveLength(1);
   });
 
   it('the map\'s headroom and slab are map properties', () => {

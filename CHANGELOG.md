@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **Elevation lost when a map was opened again**: clicking the open map again (in the world set
+  hierarchy, say) cleared its elevation, and the Height tool stayed on "Loading elevation…" until
+  another map was opened. Opening a map now always loads its elevation, the open one included.
+
 ---
 
 ## [2.3.0] - 2026-12-10

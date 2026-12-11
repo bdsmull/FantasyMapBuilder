@@ -19,6 +19,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - Names are matched without regard to case. Shapes with the same name are one region.
   - **Show → Regions** hides or shows them. In the file a region is a Tiled polygon of type `region`.
 
+### Fixed
+- **Drawing a contour or ceiling across a child map**: a click on a child map's footprint
+  opened the child map and dropped the shape you were drawing. Once a contour, ceiling or
+  region is started, such a click adds a corner. Their corners and outlines can be dragged
+  over footprints too. A click to *start* a shape on a footprint still opens the child map.
+
 ---
 
 ## [2.3.0] - 2026-12-10

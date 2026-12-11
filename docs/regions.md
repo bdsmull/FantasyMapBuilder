@@ -12,10 +12,10 @@ Choose the **Regions** tool (`6`).
 
 | Task | How |
 |---|---|
-| Draw a region | Click to add corners. Click the first corner, double-click or press `Enter` to close it (three corners or more). `Backspace` removes the last corner, `Esc` cancels |
+| Draw a region | Click to add corners. Click the first corner, double-click or press `Enter` to close it (three corners or more). `Backspace` removes the last corner, `Esc` cancels. Once started, a region goes across child maps: clicking a child map's footprint adds a corner (a click there to *start* one opens the child map) |
 | Name it | A new region is called "Region 1", "Region 2" … and is selected: type its name in the tool panel and press `Enter` |
 | Select a region | Click its outline, or its name in the panel's list. Clicking inside a region starts a new one, so regions can be drawn inside others |
-| Reshape it | Drag a corner; drag the small dot in the middle of a side to add a corner there |
+| Reshape it | Drag a corner; drag the small dot in the middle of a side to add a corner there. This works over child maps' footprints too |
 | Delete a corner or the region | Select a corner and press `Delete`. With no corner selected, `Delete` (or **Delete region**) removes the whole region |
 
 Each change is one undo step. New regions go on a **Regions** object layer, which is created

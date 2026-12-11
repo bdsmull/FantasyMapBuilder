@@ -993,7 +993,14 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     const at = origin && pointerToMap(e.nativeEvent);
     const onOrigin = !!origin && !!at && !!store.mapData
       && Math.hypot(seamDelta(store.mapData, at.x, origin.x), origin.y - at.y) * store.zoom <= POINT_PICK_RADIUS_PX;
-    if (store.mapData && store.selectedTool !== 'inspect' && !drawingLines && !onOrigin
+    // Closed shapes (regions, contours, ceilings) are drawn across footprints too, once
+    // started, and their corners and outlines can be taken hold of there. A shape can't be
+    // started on a footprint: that click still opens the child map.
+    const shapeTool = store.selectedTool === 'regions'
+      || (store.selectedTool === 'height' && (store.heightBrush.mode === 'contour' || store.heightBrush.mode === 'ceiling'));
+    const onShape = shapeTool && (!!useViewStore.getState().draftLine
+      || !!TOOLS[store.selectedTool].picks?.(store, pressPos(e.nativeEvent, TOOLS[store.selectedTool])));
+    if (store.mapData && store.selectedTool !== 'inspect' && !drawingLines && !onOrigin && !onShape
       && (e.pointerType === 'mouse' || e.pointerType === 'touch')) {
       const canvasPt = getCanvasPoint(e.nativeEvent);
       const hits = footprintAtPoint(canvasPt.x, canvasPt.y, renderedFootprintsRef.current);

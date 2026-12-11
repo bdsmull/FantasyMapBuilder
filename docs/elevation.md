@@ -203,8 +203,11 @@ of a hill or a valley side.
    **Backspace** removes the last point; **Esc** cancels.
 4. Click **Fit to spots & contours** in the Height tool's Elevation section.
 
-Click a contour to select it: drag its points, drag a segment's midpoint to add a point, and
-**Delete** removes the selected point (or the whole contour when no point is selected). The
+Click a contour to select it: drag its points, or drag a segment's midpoint to add a point.
+To remove a point, click it (it turns yellow), then **Delete point** in the panel or `Delete`.
+The button is greyed out until a point is selected and the contour has points to spare: a
+closed loop keeps at least three, an open contour two. `Delete` with no point selected removes
+the whole contour, as does **Delete contour**. The
 panel edits its name, height and reach, and whether it's a **closed loop**. Every change is one
 undo step.
 
@@ -385,7 +388,9 @@ The Height tool's **Ceiling** mode panel shows the level and what's above it, an
 Click the map to start a **ceiling shape**, click to add corners, and click the first corner
 (or double-click, or press `Enter`) to close it. `Esc` cancels; `Backspace` removes the last
 corner. Click a shape's outline to select it: rename it, change its headroom, drag its corners,
-drag a side's midpoint to add one, and `Delete` removes the selected corner, or the shape. A
+drag a side's midpoint to add one. To remove a corner, click it, then **Delete corner** in the
+panel or `Delete`. The button is greyed out until a corner is selected and the shape has more
+than three. `Delete` with no corner selected, or **Delete shape**, removes the whole shape. A
 shape's headroom can be lower than the map's (a low passage) or higher (a tall hall), but never
 above the floor over it. Each change is one undo step.
 

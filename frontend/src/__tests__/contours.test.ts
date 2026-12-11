@@ -10,7 +10,7 @@ import { readLines } from '../utils/lines';
 import { useMapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
 import { heightTool } from '../tools/heightTool';
-import { contourKey } from '../tools/contourMode';
+import { contourKey, removeContourPoint } from '../tools/contourMode';
 import type { TmjMap, TmjObject } from '../types/tmj';
 import { isObjectLayer } from '../types/tmj';
 
@@ -199,6 +199,24 @@ describe('Height tool in Contour mode', () => {
     expect(readContours(s().mapData!)[0].points).toHaveLength(3);
     contourKey('Delete', s()); // no point selected: the whole contour
     expect(readContours(s().mapData!)).toHaveLength(0);
+  });
+
+  it('Delete point: only with a point selected and more than the fewest points (3 for a loop, 2 open)', () => {
+    const loop = s().addContour([{ x: 10, y: 10 }, { x: 100, y: 10 }, { x: 100, y: 100 }, { x: 10, y: 100 }], true, 5_000, 5)!;
+    v().selectContour(loop);
+    expect(removeContourPoint(s())).toBe(false);
+    v().selectContour(loop, 1);
+    expect(removeContourPoint(s())).toBe(true);
+    expect(readContours(s().mapData!)[0].points).toHaveLength(3);
+    expect(v().selectedPoint).toBeNull();
+    v().selectContour(loop, 0);
+    expect(removeContourPoint(s())).toBe(false); // a loop keeps three
+    s().updateContour(loop, { closed: false });
+    expect(removeContourPoint(s())).toBe(true); // an open contour keeps two
+    expect(readContours(s().mapData!)[0].points).toHaveLength(2);
+    v().selectContour(loop, 0);
+    expect(removeContourPoint(s())).toBe(false);
+    expect(readContours(s().mapData!)).toHaveLength(1);
   });
 
   it('right-click picks the height for new contours', () => {

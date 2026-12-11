@@ -24,6 +24,7 @@ import { WATER_LAYER, WATER_TYPE, isWaterBody, waterProperties, withSea } from '
 import { CONTOUR_LAYER, CONTOUR_TYPE, isContour, contourPoints, contourShape, minContourPoints } from '../utils/contours';
 import type { Pt } from '../utils/lines';
 import { CEILING_LAYER, CEILING_TYPE, isCeiling, ceilingProperties, ceilingShape, withLengthProperty } from '../utils/ceilings';
+import { REGION_LAYER, REGION_TYPE, isRegion, regionShape } from '../utils/regions';
 import { WORLD_ORIGIN_LAYER, WORLD_ORIGIN_NAME, WORLD_ORIGIN_TYPE, defaultOriginPixel, findWorldOrigin } from '../utils/worldCoords';
 import { useWorldSetStore } from './worldSetStore';
 import { blendSeam, joinSeam, onOwnTurn, withWrap, wrapProblem, wrapsX } from '../utils/worldWrap';
@@ -110,7 +111,7 @@ export interface LayerSnapshot {
  * The tools, by subject (#38): Inspect, Terrain (paint / fill / erase tiles), Height
  * (elevation), Water (lakes, the sea, rivers), Roads, Points.
  */
-export type ToolName = 'inspect' | 'terrain' | 'height' | 'water' | 'roads' | 'point';
+export type ToolName = 'inspect' | 'terrain' | 'height' | 'water' | 'roads' | 'point' | 'regions';
 
 export interface MapStore {
   // ---- Map data ----
@@ -197,6 +198,12 @@ export interface MapStore {
   deleteCeiling: (id: number) => void;
   /** Set the map's own headroom or floor thickness (cm), or remove it (null). Saved with the map. */
   setMapLength: (property: 'headroom' | 'slab', cm: number | null) => void;
+
+  // ---- Named regions (#10; each change is one undo step) ----
+  /** Add a region (a closed shape, map pixels) to the "Regions" layer (created if needed); returns its object ID. */
+  addRegion: (points: Pt[], name: string) => number | null;
+  updateRegion: (id: number, changes: { name?: string; points?: Pt[] }) => void;
+  deleteRegion: (id: number) => void;
 
   // ---- World origin (#9): a point object on a root map ----
   /** Move the world origin to (x, y) map pixels, adding it on the "World" layer if missing. One undo step. */
@@ -778,6 +785,53 @@ export const useMapStore = create<MapStore>((set, get) => ({
     let found = false;
     const layers = mapData.layers.map((layer) => {
       if (!isObjectLayer(layer) || !layer.objects.some((o) => o.id === id && isCeiling(o))) return layer;
+      found = true;
+      return { ...layer, objects: layer.objects.filter((o) => o.id !== id) };
+    });
+    if (found) _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid);
+  },
+
+  addRegion: (points, name) => {
+    const { mapData, activeLayerIndex } = get();
+    if (!mapData || points.length < 3 || !name.trim()) return null;
+    const id = mapData.nextobjectid;
+    const region: TmjObject = {
+      id, name: name.trim(), type: REGION_TYPE, width: 0, height: 0, visible: true, ...regionShape(onOwnTurn(mapData, points)),
+    };
+    const top = _topObjectLayer(mapData, REGION_LAYER, '#3fa07a');
+    const layers = updateObjectLayer(top.layers, top.index, (objects) => [...objects, region]);
+    _commitLayers(set, get, layers, activeLayerIndex, top.nextlayerid);
+    set((state) => ({ mapData: state.mapData && { ...state.mapData, nextobjectid: id + 1 } }));
+    return id;
+  },
+
+  updateRegion: (id, changes) => {
+    const { mapData, activeLayerIndex } = get();
+    if (!mapData) return;
+    if (changes.points && changes.points.length < 3) return;
+    if (changes.name !== undefined && !changes.name.trim()) return;
+    let found = false;
+    const layers = mapData.layers.map((layer) => {
+      if (!isObjectLayer(layer) || !layer.objects.some((o) => o.id === id && isRegion(o))) return layer;
+      found = true;
+      return {
+        ...layer,
+        objects: layer.objects.map((o) => {
+          if (o.id !== id) return o;
+          const next: TmjObject = { ...o, name: changes.name?.trim() ?? o.name };
+          return changes.points ? { ...next, ...regionShape(changes.points) } : next;
+        }),
+      };
+    });
+    if (found) _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid);
+  },
+
+  deleteRegion: (id) => {
+    const { mapData, activeLayerIndex } = get();
+    if (!mapData) return;
+    let found = false;
+    const layers = mapData.layers.map((layer) => {
+      if (!isObjectLayer(layer) || !layer.objects.some((o) => o.id === id && isRegion(o))) return layer;
       found = true;
       return { ...layer, objects: layer.objects.filter((o) => o.id !== id) };
     });

@@ -7,6 +7,7 @@ import { getMap } from '../api/client';
 import { resolveMetersPerUnit } from '../data/mapScales';
 import { mapFrame } from '../utils/worldCoords';
 import type { MapFrame, WorldMapSource } from '../utils/worldCoords';
+import type { TmjMap } from '../types/tmj';
 
 /** The open map's ancestors (any Z), for placing it in the world (#9). */
 interface AncestorStore {
@@ -76,4 +77,34 @@ export function useWorldFrame(): MapFrame | null {
     const lookup = (n: string) => (n === mapName ? { map: mapData, mpu } : ancestors.get(n));
     return mapFrame(mapName, activeWorldSet.nodes, lookup);
   }, [mapData, mapName, mapWorldSet, activeWorldSet, activeWorldSetName, key, ancestors]);
+}
+
+/** A map above the open one, placed in the world: its frame shares the open map's root. */
+export interface AncestorFrame {
+  name: string;
+  map: TmjMap;
+  frame: MapFrame;
+}
+
+/**
+ * The open map's ancestors that are placed in the world, nearest (the parent) first;
+ * empty while they load, or when the open map isn't placed.
+ */
+export function useAncestorFrames(): AncestorFrame[] {
+  const own = useWorldFrame();
+  const mapData = useMapStore((s) => s.mapData);
+  const mapName = useMapStore((s) => s.mapName);
+  const activeWorldSet = useWorldSetStore((s) => s.activeWorldSet);
+  const ancestors = useAncestorStore((s) => s.ancestors);
+  return useMemo(() => {
+    if (!own || !mapData || !activeWorldSet) return [];
+    const mpu = own.mpu;
+    const lookup = (n: string) => (n === mapName ? { map: mapData, mpu } : ancestors.get(n));
+    const out: AncestorFrame[] = [];
+    for (const [name, src] of ancestors) {
+      const frame = mapFrame(name, activeWorldSet.nodes, lookup);
+      if (frame && frame.root === own.root) out.push({ name, map: src.map, frame });
+    }
+    return out;
+  }, [own, mapData, mapName, activeWorldSet, ancestors]);
 }

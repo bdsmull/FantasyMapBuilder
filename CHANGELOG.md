@@ -41,6 +41,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - **File → Close World Set** closes the world set and its open map, like closing a project.
     Unsaved changes are asked about first (**Save & Close**, **Discard Changes**, **Keep
     Editing**). The panel's × used to close only the world set, leaving its map open.
+- **Points tool**:
+  - A new point goes exactly where you click, not at the centre of the cell. A click just beside
+    an existing point's marker now places a new point instead of selecting that one.
+  - **Drag a point to move it** (one undo step). A click without moving only selects it.
+  - **Rename** the selected point in the tool panel.
+  - The panel lists the map's points under **On this map**; click one to select it and centre
+    the map on it. Points on hidden layers are listed dimmed.
+  - Points on a child map's footprint can be selected and dragged; a click there used to open
+    the child map.
 
 ### Fixed
 - **Elevation lost when a map was opened again**: clicking the open map again (in the world set

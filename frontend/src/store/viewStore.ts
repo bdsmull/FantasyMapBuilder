@@ -84,6 +84,9 @@ export interface ViewStore {
   /** Points tool: the world origin (#9) where it is being dragged to, before it's committed. */
   originDrag: MapPoint | null;
   setOriginDrag: (pos: MapPoint | null) => void;
+  /** Points tool: the point being dragged and where it is now (map pixels), or null. */
+  pointDrag: { id: number; x: number; y: number } | null;
+  setPointDrag: (drag: { id: number; x: number; y: number } | null) => void;
   /**
    * Height tool, Contour mode: the selected contour (its point is `selectedPoint`). The
    * contour being drawn and a point being dragged use `draftLine` and `dragPoints`.
@@ -170,6 +173,8 @@ export const useViewStore = create<ViewStore>((set) => ({
   setSelectedObjectId: (id) => set({ selectedObjectId: id }),
   originDrag: null,
   setOriginDrag: (pos) => set({ originDrag: pos }),
+  pointDrag: null,
+  setPointDrag: (drag) => set({ pointDrag: drag }),
   selectedContourId: null,
   selectContour: (id, point = null) => set({ selectedContourId: id, selectedPoint: id === null ? null : point }),
   selectedCeilingId: null,

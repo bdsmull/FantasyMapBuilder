@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Hide the toolbar, left panel and status bar** (issue #4): **View → Toolbar**, **Left Panel** and
+  **Status Bar** turn each one on or off, like **Tool Panel**. The editor remembers each choice in
+  this browser. On narrow screens, where the left panel slides in from ☰, **View → Left Panel**
+  slides it in too.
 - **Named regions** (issue #10): draw named areas (a continent, a kingdom, "the Bowl") with the
   new **Regions** tool (`6`). Each is a closed shape with a name, on a **Regions** layer, drawn
   as a tinted area with its name. Regions can be drawn inside others.
@@ -27,12 +31,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   selected and the shape keeps enough: more than three corners for a region, a ceiling shape or a
   closed contour, more than two points for an open contour.
 
+### Changed
+- **Menus and left panel tidied** (issue #4):
+  - **World Sets…** moved from the Edit menu to the File menu, next to **Open…**.
+  - **Edit → Road & River Classes…** is greyed out until a world set is open, like **Manage Tilesets…**.
+  - **View → Roads & Rivers** is gone: the **Roads & rivers** row in **Show** does the same.
+  - The left panel's **World set** section collapses from its title, like **Layers** and **Show**,
+    and its × is gone. To switch world sets, use the list in its header or **File → World Sets…**.
+  - **File → Close World Set** closes the world set and its open map, like closing a project.
+    Unsaved changes are asked about first (**Save & Close**, **Discard Changes**, **Keep
+    Editing**). The panel's × used to close only the world set, leaving its map open.
+
 ### Fixed
 - **Polygon objects drawn as dots**: Tiled saves a polygon with zero width and height, so the
   editor took every polygon for a point and drew a small dot with a letter at one corner
   instead of the shape. Polygons (buildings, fields, land use…) now draw as a tinted shape with
   an outline, coloured by type. Hex maps also draw rectangles, ellipses and polygons now; they
   used to draw only points.
+- **Close Map discarded unsaved changes**: File → Close Map closed the map without asking. It
+  now asks first, as Close World Set does: **Save & Close**, **Discard Changes** or **Keep Editing**.
 - **Drawing a contour or ceiling across a child map**: a click on a child map's footprint
   opened the child map and dropped the shape you were drawing. Once a contour, ceiling or
   region is started, such a click adds a corner. Their corners and outlines can be dragged

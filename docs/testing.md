@@ -19,7 +19,7 @@ pytest
 pytest --cov=map_editor --cov=server --cov-report=term-missing
 ```
 
-**Frontend** (631 Vitest tests):
+**Frontend** (637 Vitest tests):
 
 ```bash
 cd frontend
@@ -131,5 +131,5 @@ Every fixed bug should get a test that would have caught it.
 ## Checking in a browser
 
 For changes you can see, also try them in the running editor. Use a throwaway copy of a world set
-(Edit → World Sets… → Export, then Import .mapset… under a new name) rather than real maps, and
+(File → World Sets… → Export, then Import .mapset… under a new name) rather than real maps, and
 delete it afterwards.

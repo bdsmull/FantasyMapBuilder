@@ -25,6 +25,9 @@ var rect = ws.world_rect("nauram-town")                    # {west, east, south,
 for m in ws.maps_at(ws.roots()[0], w.x, w.y):              # most detailed first
 	print(m.name, " (z ", m.z, ") pixel ", m.pixel)
 var h = ws.world_height(ws.roots()[0], w.x, w.y)          # ground height in meters, or null
+for r in ws.regions_at("nauram-town", w.x, w.y):           # {name, map, id}, innermost first
+	print(r.name)
+var inside := ws.in_region("nauram-town", w.x, w.y, "The Bowl")   # any case
 ```
 
 `world_height` reads the world's height raster (`world_heights/<root>.r32` and `.json`), which
@@ -33,6 +36,9 @@ off the raster.
 
 Positions are dictionaries of 64-bit floats, not `Vector2` (32-bit; about half a meter of error
 at world scale). Use `Vector2(w.x, w.y)` near your local origin if you need one.
+
+`regions_at` lists the named regions holding a world point, seen from a map: its own
+(innermost first), then those of the maps above it, each name once (compared in lower case).
 
 Methods return `null` for maps that aren't placed in the world set.
 

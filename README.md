@@ -119,7 +119,7 @@ The data folder is not committed to git.
 
 ```bash
 pip install -r requirements-dev.txt
-pytest                         # Python: models, TMJ I/O, API, Python client (379 tests)
+pytest                         # Python: models, TMJ I/O, API, Python client (381 tests)
 cd frontend && npm test        # Frontend: Vitest (628 tests)
 ```
 

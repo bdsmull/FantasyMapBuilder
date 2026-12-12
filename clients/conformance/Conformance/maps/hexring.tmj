@@ -9,8 +9,8 @@
   "tilewidth": 80,
   "tileheight": 70,
   "infinite": false,
-  "nextlayerid": 3,
-  "nextobjectid": 10,
+  "nextlayerid": 4,
+  "nextobjectid": 11,
   "tilesets": [],
   "layers": [
     {
@@ -64,6 +64,47 @@
         0,
         0,
         0
+      ]
+    },
+    {
+      "type": "objectgroup",
+      "id": 3,
+      "name": "Regions",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "draworder": "topdown",
+      "objects": [
+        {
+          "id": 10,
+          "name": "Polar Cap",
+          "x": 450,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "polygon": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 110,
+              "y": 0
+            },
+            {
+              "x": 110,
+              "y": 100
+            },
+            {
+              "x": 0,
+              "y": 100
+            }
+          ],
+          "type": "region"
+        }
       ]
     }
   ],

@@ -8,8 +8,9 @@ World coordinates for Fantasy Map Builder world sets (meters, x east, y north).
     ws.world_to_cell("nauram-town", x, y)       # (col, row) or None
     ws.maps_at(ws.roots[0], x, y)               # most detailed map first
     ws.world_height(ws.roots[0], x, y)          # ground height in meters, or None
+    ws.regions_at("nauram-town", x, y)          # named regions there, innermost first
 
-See docs/coordinates.md in the Fantasy Map Builder repository for the algorithm.
+See docs/world-coordinates.md in the Fantasy Map Builder repository for the algorithm.
 """
 
 from .core import (
@@ -19,9 +20,12 @@ from .core import (
     MapAtPoint,
     MapFrame,
     MapGeometry,
+    REGION_TYPE,
+    Region,
     WorldHeights,
     WorldSet,
     child_top_left,
+    region_key,
     wrap_delta,
 )
 
@@ -32,10 +36,13 @@ __all__ = [
     "MapAtPoint",
     "MapFrame",
     "MapGeometry",
+    "REGION_TYPE",
+    "Region",
     "WorldHeights",
     "WorldSet",
     "child_top_left",
+    "region_key",
     "wrap_delta",
 ]
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"

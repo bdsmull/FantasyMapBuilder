@@ -18,6 +18,7 @@ import { TilesetDialog } from './components/dialogs/TilesetDialog';
 import { WorldSetDialog } from './components/dialogs/WorldSetDialog';
 import { MapPropertiesDialog } from './components/dialogs/MapPropertiesDialog';
 import { WorldHierarchyPanel } from './components/WorldHierarchyPanel';
+import { usePanelCollapsed } from './components/PanelSection';
 import type { OpenWorldSetDialogArgs } from './components/WorldHierarchyPanel';
 import { useMapStore } from './store/mapStore';
 import { useWorldSetStore } from './store/worldSetStore';
@@ -38,6 +39,8 @@ export const App: React.FC = () => {
   const [leftPanelOpen, setLeftPanelOpen] = useState<boolean>(false);
   const { activeWorldSetName } = useWorldSetStore();
   const [hierarchyHeight, setHierarchyHeight] = useState<number>(240);
+  // The world set section collapses to its header, like Layers and Show (#4)
+  const [worldSetCollapsed, toggleWorldSetCollapsed] = usePanelCollapsed('left.worldSet');
   const leftPanelRef = useRef<HTMLElement>(null);
   const [worldSetDialogArgs, setWorldSetDialogArgs] = useState<OpenWorldSetDialogArgs>({});
   const [worldSetDialogKey, setWorldSetDialogKey] = useState<number>(0);
@@ -162,10 +165,14 @@ export const App: React.FC = () => {
         >
           {activeWorldSetName !== null && (
             <>
-              <div style={{ flex: `0 0 ${hierarchyHeight}px`, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-                <WorldHierarchyPanel onOpenWorldSetDialog={handleOpenWorldSetDialog} />
+              <div style={{ flex: worldSetCollapsed ? 'none' : `0 0 ${hierarchyHeight}px`, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                <WorldHierarchyPanel
+                  onOpenWorldSetDialog={handleOpenWorldSetDialog}
+                  collapsed={worldSetCollapsed}
+                  onToggleCollapsed={toggleWorldSetCollapsed}
+                />
               </div>
-              <div className="panel-resize-handle" onPointerDown={handleResizePointerDown} />
+              {!worldSetCollapsed && <div className="panel-resize-handle" onPointerDown={handleResizePointerDown} />}
             </>
           )}
           <div style={{ flex: '1 1 60px', minHeight: 60, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>

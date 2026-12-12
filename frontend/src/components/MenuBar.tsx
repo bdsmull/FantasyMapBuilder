@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useMapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
+import { useWorldSetStore } from '../store/worldSetStore';
 import { hexLayout, hexMapPixelSize } from '../canvas/hexGeometry';
 import { useNarrowViewport } from './useNarrowViewport';
 
@@ -33,10 +34,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onNew, onOpen, onManageTileset
   }, []);
 
   const {
-    showPalette, setShowPalette, showLines, setShowLines,
+    showPalette, setShowPalette,
     showToolbar, setShowToolbar, showLeftPanel, setShowLeftPanel, showStatusBar, setShowStatusBar,
   } = useViewStore();
   const narrow = useNarrowViewport();
+  const activeWorldSetName = useWorldSetStore((s) => s.activeWorldSetName);
   const toggle = (name: MenuName) => setOpenMenu((prev) => (prev === name ? null : name));
   const close = () => setOpenMenu(null);
 
@@ -119,6 +121,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onNew, onOpen, onManageTileset
           <ul className="menu-dropdown">
             <li onClick={() => { close(); onNew(); }}>New Map…</li>
             <li onClick={() => { close(); onOpen(); }}>Open…</li>
+            <li onClick={() => { close(); onWorldSets(); }}>World Sets…</li>
             <li className="menu-sep" />
             <li onClick={handleSave} className={!hasMap ? 'disabled' : ''}>
               Save {isDirty ? '*' : ''} <kbd>Ctrl+S</kbd>
@@ -149,8 +152,13 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onNew, onOpen, onManageTileset
             <li onClick={() => { close(); onManageTilesets(); }} className={!hasMap ? 'disabled' : ''}>
               Manage Tilesets…
             </li>
-            <li onClick={() => { close(); onWorldSets(); }}>World Sets…</li>
-            <li onClick={() => { close(); useViewStore.getState().setLineClassesOpen(true); }}>Road &amp; River Classes…</li>
+            <li
+              onClick={() => { close(); useViewStore.getState().setLineClassesOpen(true); }}
+              className={!activeWorldSetName ? 'disabled' : ''}
+              title={activeWorldSetName ? "The active world set's road and river classes" : 'Open a world set first (File → World Sets…)'}
+            >
+              Road &amp; River Classes…
+            </li>
           </ul>
         )}
       </div>
@@ -190,9 +198,6 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onNew, onOpen, onManageTileset
             </li>
             <li onClick={() => { close(); setShowStatusBar(!showStatusBar); }} title="Parent map link, map name, size, scale and zoom">
               {showStatusBar ? '✓ ' : '  '}Status Bar
-            </li>
-            <li onClick={() => { close(); setShowLines(!showLines); }} title="This map's roads and rivers, and faded ones from parent and child maps">
-              {showLines ? '✓ ' : '  '}Roads &amp; Rivers
             </li>
           </ul>
         )}

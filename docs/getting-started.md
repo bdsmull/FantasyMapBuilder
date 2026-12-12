@@ -96,7 +96,7 @@ See [World Sets & Scales](world-sets.md#on-disk) for what's inside a world set f
 |------|----------|
 | **Menu bar** | File, Edit and View menus |
 | **Toolbar** | Tools, undo/redo, zoom, grid |
-| **Left panel** | What the map is: the world set hierarchy, **Layers**, and **Show** (what's drawn over the map) |
+| **Left panel** | What the map is: the **World set** hierarchy, **Layers**, and **Show** (what's drawn over the map). Click a section's title to collapse it |
 | **Canvas** | The map |
 | **Tool panel** (right) | The active tool's settings, e.g. the tile palette for Terrain (hide it with × or `P`; show it again from View → Tool Panel, or by choosing the tool again) |
 | **Status bar** | Parent map link, map name (`*` = unsaved), size, scale, elevation under the cursor, zoom |
@@ -205,8 +205,8 @@ changes the map:
 | Save | File → Save, `Ctrl+S` | Saves the map, its elevation and any changed tilesets |
 | Download | File → Download .tmj | The raw Tiled file |
 | Export image | File → Export as PNG | The whole map as a picture |
-| Export a world set | Edit → World Sets… → Export | One `.mapset` file with every map, tileset and height file |
-| Import | Edit → World Sets… → Import .mapset… / Import map… | See [World Sets](world-sets.md#moving-world-sets-between-computers) |
+| Export a world set | File → World Sets… → Export | One `.mapset` file with every map, tileset and height file |
+| Import | File → World Sets… → Import .mapset… / Import map… | See [World Sets](world-sets.md#moving-world-sets-between-computers) |
 
 ---
 

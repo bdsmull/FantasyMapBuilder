@@ -13,7 +13,7 @@ import { useMapStore } from '../store/mapStore';
 import { renderTileMap } from '../canvas/tileRenderer';
 import { renderHexMap, clearHexTileCache } from '../canvas/hexRenderer';
 import { hexLayout, pixelToHex } from '../canvas/hexGeometry';
-import { centredPan, screenToTile } from '../canvas/canvasUtils';
+import { centredPan, isPointObject, screenToTile } from '../canvas/canvasUtils';
 import type { ViewState } from '../canvas/canvasUtils';
 import { mod, reachShifts, seamDelta, turnReach, unrolledHex, wrapPixelX, wrapsX, wrapView } from '../utils/worldWrap';
 import { mapPixelSize } from '../utils/worldCoords';
@@ -1083,7 +1083,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
         for (const layer of store.mapData.layers) {
           if (layer.type !== 'objectgroup') continue;
           for (const o of layer.objects) {
-            const isPoint = o.point || (o.width === 0 && o.height === 0 && !o.polyline && !o.polygon);
+            const isPoint = isPointObject(o);
             const d = Math.hypot(seamDelta(store.mapData, at.x, o.x), o.y - at.y);
             if (isPoint && d <= snapRadius && d < snapD) {
               snap = { x: o.x, y: o.y, name: o.name || 'the marker' };

@@ -2,7 +2,7 @@
  * Shared canvas utilities: coordinate conversion and image caching.
  */
 
-import type { TmjMap, TmjTileset, TmjTileEntry } from '../types/tmj';
+import type { TmjMap, TmjObject, TmjTileset, TmjTileEntry } from '../types/tmj';
 import { tilesetForGid, localId, tileColor } from '../types/tmj';
 import { tilesetImageUrl } from '../api/client';
 import { hexLayout, hexCenter } from './hexGeometry';
@@ -139,6 +139,16 @@ const OBJECT_TYPE_COLORS: Record<string, string> = {
   spawn: 'rgb(255,100,200)',
   exit: 'rgb(100,255,150)',
 };
+
+/**
+ * Whether an object is a point. Tiled marks points with `point: true`, but older files
+ * (and some tools) leave it out, so a zero-size object counts too. Polygons and polylines
+ * are also saved with zero width and height (their shape is in their corner list), so
+ * they never count as points.
+ */
+export function isPointObject(o: TmjObject): boolean {
+  return !!o.point || (o.width === 0 && o.height === 0 && !o.polygon && !o.polyline && !o.ellipse && o.gid === undefined);
+}
 
 export function objectColor(type: string): string {
   return OBJECT_TYPE_COLORS[type.toLowerCase()] ?? 'rgb(220,220,220)';

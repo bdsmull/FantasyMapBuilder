@@ -149,3 +149,22 @@ def test_world_heights_only_for_roots_with_a_raster(ws):
     for root in ws.roots:
         assert (ws.world_heights(root) is not None) == (root in EXPECTED_HEIGHTS["rasters"]), root
     assert ws.world_height("band", 0, 0) is None
+
+
+def test_regions_at(ws):
+    assert EXPECTED["regionsAt"]
+    for case in EXPECTED["regionsAt"]:
+        got = ws.regions_at(case["map"], *case["world"])
+        want = case["regions"]
+        if want is None:
+            assert got is None, case
+        else:
+            assert got is not None and [[r.name, r.map] for r in got] == want, (case, got)
+
+
+def test_in_region(ws):
+    case = next(c for c in EXPECTED["regionsAt"] if c["regions"] and len(c["regions"]) > 2)
+    name, mapped = case["regions"][1]
+    assert ws.in_region(case["map"], *case["world"], name.upper())
+    assert not ws.in_region(case["map"], *case["world"], "Nowhere in particular")
+    assert not ws.in_region("loose", 0, 0, name)

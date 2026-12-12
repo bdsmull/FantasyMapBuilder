@@ -5149,5 +5149,1143 @@
       "to": 3,
       "delta": 0
     }
+  ],
+  "regionsAt": [
+    {
+      "map": "world",
+      "world": [
+        575000,
+        -746428.571429
+      ],
+      "regions": []
+    },
+    {
+      "map": "kingdom",
+      "world": [
+        491666.666667,
+        -264285.714286
+      ],
+      "regions": [
+        [
+          "Kingdom of Andra",
+          "kingdom"
+        ],
+        [
+          "The Bowl",
+          "world"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "world",
+      "world": [
+        491666.666667,
+        -264285.714286
+      ],
+      "regions": [
+        [
+          "The Bowl",
+          "world"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "kingdom",
+      "world": [
+        416666.666667,
+        -271428.571429
+      ],
+      "regions": [
+        [
+          "the BOWL",
+          "kingdom"
+        ],
+        [
+          "Kingdom of Andra",
+          "kingdom"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "world",
+      "world": [
+        416666.666667,
+        -271428.571429
+      ],
+      "regions": [
+        [
+          "The Bowl",
+          "world"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "world",
+      "world": [
+        -2138641.18896,
+        1574355.474674
+      ],
+      "regions": [
+        [
+          "Far Isles",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "kingdom",
+      "world": [
+        475000,
+        -271428.571429
+      ],
+      "regions": [
+        [
+          "Kingdom of Andra",
+          "kingdom"
+        ],
+        [
+          "The Bowl",
+          "world"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "kingdom",
+      "world": [
+        475000,
+        -270647.321429
+      ],
+      "regions": [
+        [
+          "Kingdom of Andra",
+          "kingdom"
+        ],
+        [
+          "The Bowl",
+          "world"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "world",
+      "world": [
+        475000,
+        -270647.321429
+      ],
+      "regions": [
+        [
+          "The Bowl",
+          "world"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "province",
+      "world": [
+        408593.75,
+        -309709.821429
+      ],
+      "regions": [
+        [
+          "the BOWL",
+          "kingdom"
+        ],
+        [
+          "Kingdom of Andra",
+          "kingdom"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "kingdom",
+      "world": [
+        408593.75,
+        -309709.821429
+      ],
+      "regions": [
+        [
+          "the BOWL",
+          "kingdom"
+        ],
+        [
+          "Kingdom of Andra",
+          "kingdom"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "world",
+      "world": [
+        408593.75,
+        -309709.821429
+      ],
+      "regions": [
+        [
+          "The Bowl",
+          "world"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "province",
+      "world": [
+        411250,
+        -308928.571429
+      ],
+      "regions": [
+        [
+          "the BOWL",
+          "kingdom"
+        ],
+        [
+          "Kingdom of Andra",
+          "kingdom"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "city",
+      "world": [
+        391428.571429,
+        -293511.904762
+      ],
+      "regions": [
+        [
+          "Old Town",
+          "city"
+        ],
+        [
+          "Green Vale",
+          "province"
+        ],
+        [
+          "the BOWL",
+          "kingdom"
+        ],
+        [
+          "Kingdom of Andra",
+          "kingdom"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "province",
+      "world": [
+        391428.571429,
+        -293511.904762
+      ],
+      "regions": [
+        [
+          "Green Vale",
+          "province"
+        ],
+        [
+          "the BOWL",
+          "kingdom"
+        ],
+        [
+          "Kingdom of Andra",
+          "kingdom"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "kingdom",
+      "world": [
+        391428.571429,
+        -293511.904762
+      ],
+      "regions": [
+        [
+          "the BOWL",
+          "kingdom"
+        ],
+        [
+          "Kingdom of Andra",
+          "kingdom"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "world",
+      "world": [
+        391428.571429,
+        -293511.904762
+      ],
+      "regions": [
+        [
+          "The Bowl",
+          "world"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "province",
+      "world": [
+        426071.428571,
+        -307261.904762
+      ],
+      "regions": [
+        [
+          "Hill Country",
+          "province"
+        ],
+        [
+          "the BOWL",
+          "kingdom"
+        ],
+        [
+          "Kingdom of Andra",
+          "kingdom"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "kingdom",
+      "world": [
+        426071.428571,
+        -307261.904762
+      ],
+      "regions": [
+        [
+          "the BOWL",
+          "kingdom"
+        ],
+        [
+          "Kingdom of Andra",
+          "kingdom"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "world",
+      "world": [
+        426071.428571,
+        -307261.904762
+      ],
+      "regions": [
+        [
+          "The Bowl",
+          "world"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "city",
+      "world": [
+        391250,
+        -293428.571429
+      ],
+      "regions": [
+        [
+          "Old Town",
+          "city"
+        ],
+        [
+          "Green Vale",
+          "province"
+        ],
+        [
+          "the BOWL",
+          "kingdom"
+        ],
+        [
+          "Kingdom of Andra",
+          "kingdom"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "cellar",
+      "world": [
+        391350.584,
+        -293529.155429
+      ],
+      "regions": [
+        [
+          "Wine Cellar",
+          "cellar"
+        ],
+        [
+          "Old Town",
+          "city"
+        ],
+        [
+          "Green Vale",
+          "province"
+        ],
+        [
+          "the BOWL",
+          "kingdom"
+        ],
+        [
+          "Kingdom of Andra",
+          "kingdom"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "tower",
+      "world": [
+        391350.584,
+        -293529.155429
+      ],
+      "regions": [
+        [
+          "Great Hall",
+          "tower"
+        ],
+        [
+          "Old Town",
+          "city"
+        ],
+        [
+          "Green Vale",
+          "province"
+        ],
+        [
+          "the BOWL",
+          "kingdom"
+        ],
+        [
+          "Kingdom of Andra",
+          "kingdom"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "city",
+      "world": [
+        391350.584,
+        -293529.155429
+      ],
+      "regions": [
+        [
+          "Old Town",
+          "city"
+        ],
+        [
+          "Green Vale",
+          "province"
+        ],
+        [
+          "the BOWL",
+          "kingdom"
+        ],
+        [
+          "Kingdom of Andra",
+          "kingdom"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "province",
+      "world": [
+        391350.584,
+        -293529.155429
+      ],
+      "regions": [
+        [
+          "Green Vale",
+          "province"
+        ],
+        [
+          "the BOWL",
+          "kingdom"
+        ],
+        [
+          "Kingdom of Andra",
+          "kingdom"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "kingdom",
+      "world": [
+        391350.584,
+        -293529.155429
+      ],
+      "regions": [
+        [
+          "the BOWL",
+          "kingdom"
+        ],
+        [
+          "Kingdom of Andra",
+          "kingdom"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "world",
+      "world": [
+        391350.584,
+        -293529.155429
+      ],
+      "regions": [
+        [
+          "The Bowl",
+          "world"
+        ],
+        [
+          "Northern Reach",
+          "world"
+        ]
+      ]
+    },
+    {
+      "map": "island",
+      "world": [
+        0,
+        0
+      ],
+      "regions": [
+        [
+          "West March",
+          "island"
+        ],
+        [
+          "East March",
+          "island"
+        ]
+      ]
+    },
+    {
+      "map": "island",
+      "world": [
+        -1171.875,
+        46.875
+      ],
+      "regions": [
+        [
+          "West March",
+          "island"
+        ]
+      ]
+    },
+    {
+      "map": "island",
+      "world": [
+        703.125,
+        46.875
+      ],
+      "regions": [
+        [
+          "East March",
+          "island"
+        ]
+      ]
+    },
+    {
+      "map": "ring",
+      "world": [
+        -4500,
+        -875
+      ],
+      "regions": []
+    },
+    {
+      "map": "straits",
+      "world": [
+        3125,
+        312.5
+      ],
+      "regions": [
+        [
+          "Narrows",
+          "straits"
+        ],
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "ring",
+      "world": [
+        3125,
+        312.5
+      ],
+      "regions": [
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "straits",
+      "world": [
+        -12875,
+        312.5
+      ],
+      "regions": [
+        [
+          "Narrows",
+          "straits"
+        ],
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "ring",
+      "world": [
+        -12875,
+        312.5
+      ],
+      "regions": [
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "straits",
+      "world": [
+        35125,
+        312.5
+      ],
+      "regions": [
+        [
+          "Narrows",
+          "straits"
+        ],
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "ring",
+      "world": [
+        35125,
+        312.5
+      ],
+      "regions": [
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "ring",
+      "world": [
+        3437.5,
+        -3125
+      ],
+      "regions": [
+        [
+          "Sundown Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "ring",
+      "world": [
+        -12562.5,
+        -3125
+      ],
+      "regions": [
+        [
+          "Sundown Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "ring",
+      "world": [
+        35437.5,
+        -3125
+      ],
+      "regions": [
+        [
+          "Sundown Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "straits",
+      "world": [
+        3000,
+        125
+      ],
+      "regions": [
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "straits",
+      "world": [
+        3781.25,
+        187.5
+      ],
+      "regions": [
+        [
+          "Narrows",
+          "straits"
+        ],
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "ring",
+      "world": [
+        3781.25,
+        187.5
+      ],
+      "regions": [
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "straits",
+      "world": [
+        -12218.75,
+        187.5
+      ],
+      "regions": [
+        [
+          "Narrows",
+          "straits"
+        ],
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "ring",
+      "world": [
+        -12218.75,
+        187.5
+      ],
+      "regions": [
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "straits",
+      "world": [
+        35781.25,
+        187.5
+      ],
+      "regions": [
+        [
+          "Narrows",
+          "straits"
+        ],
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "ring",
+      "world": [
+        35781.25,
+        187.5
+      ],
+      "regions": [
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "isle",
+      "world": [
+        4350,
+        325
+      ],
+      "regions": [
+        [
+          "Narrows",
+          "straits"
+        ],
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "isle",
+      "world": [
+        4412.5,
+        262.5
+      ],
+      "regions": [
+        [
+          "Lighthouse Point",
+          "isle"
+        ],
+        [
+          "Narrows",
+          "straits"
+        ],
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "straits",
+      "world": [
+        4412.5,
+        262.5
+      ],
+      "regions": [
+        [
+          "Narrows",
+          "straits"
+        ],
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "ring",
+      "world": [
+        4412.5,
+        262.5
+      ],
+      "regions": [
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "isle",
+      "world": [
+        -11587.5,
+        262.5
+      ],
+      "regions": [
+        [
+          "Lighthouse Point",
+          "isle"
+        ],
+        [
+          "Narrows",
+          "straits"
+        ],
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "straits",
+      "world": [
+        -11587.5,
+        262.5
+      ],
+      "regions": [
+        [
+          "Narrows",
+          "straits"
+        ],
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "ring",
+      "world": [
+        -11587.5,
+        262.5
+      ],
+      "regions": [
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "isle",
+      "world": [
+        36412.5,
+        262.5
+      ],
+      "regions": [
+        [
+          "Lighthouse Point",
+          "isle"
+        ],
+        [
+          "Narrows",
+          "straits"
+        ],
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "straits",
+      "world": [
+        36412.5,
+        262.5
+      ],
+      "regions": [
+        [
+          "Narrows",
+          "straits"
+        ],
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "ring",
+      "world": [
+        36412.5,
+        262.5
+      ],
+      "regions": [
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "band",
+      "world": [
+        -8500,
+        -2875
+      ],
+      "regions": []
+    },
+    {
+      "map": "hexring",
+      "world": [
+        0,
+        -500
+      ],
+      "regions": []
+    },
+    {
+      "map": "hexring",
+      "world": [
+        8500,
+        3571.428571
+      ],
+      "regions": [
+        [
+          "Polar Cap",
+          "hexring"
+        ]
+      ]
+    },
+    {
+      "map": "hexring",
+      "world": [
+        -7500,
+        3571.428571
+      ],
+      "regions": [
+        [
+          "Polar Cap",
+          "hexring"
+        ]
+      ]
+    },
+    {
+      "map": "hexring",
+      "world": [
+        40500,
+        3571.428571
+      ],
+      "regions": [
+        [
+          "Polar Cap",
+          "hexring"
+        ]
+      ]
+    },
+    {
+      "map": "pointring",
+      "world": [
+        -500,
+        0
+      ],
+      "regions": []
+    },
+    {
+      "map": "oddring",
+      "world": [
+        0,
+        -500
+      ],
+      "regions": []
+    },
+    {
+      "map": "ring",
+      "world": [
+        -11562.5,
+        312.5
+      ],
+      "regions": [
+        [
+          "Strait Sea",
+          "ring"
+        ]
+      ]
+    },
+    {
+      "map": "hexring",
+      "world": [
+        -7000,
+        3571.428571
+      ],
+      "regions": [
+        [
+          "Polar Cap",
+          "hexring"
+        ]
+      ]
+    },
+    {
+      "map": "loose",
+      "world": [
+        0,
+        0
+      ],
+      "regions": null
+    }
   ]
 }

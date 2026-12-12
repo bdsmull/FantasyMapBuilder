@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Union
 
 WORLD_ORIGIN_TYPE = "world-origin"
+REGION_TYPE = "region"
 WORLD_SET_SUFFIX = ".worldset.json"
 WORLD_HEIGHTS_DIR = "world_heights"
 
@@ -261,6 +262,54 @@ class WorldHeights:
                 + (v[r1 * n + c0] * (1 - tx) + v[r1 * n + c1] * tx) * ty)
 
 
+@dataclass(frozen=True)
+class Region:
+    """A named region holding a spot: its name (as written) and the map it's drawn on."""
+    name: str
+    map: str
+    id: int
+
+
+def region_key(name: str) -> str:
+    """A region name as compared: trimmed, lower case."""
+    return name.strip().lower()
+
+
+def _inside(points: List[Point], x: float, y: float) -> bool:
+    """Even-odd rule: whether (x, y) is inside the closed shape."""
+    inside = False
+    j = len(points) - 1
+    for i in range(len(points)):
+        (ax, ay), (bx, by) = points[i], points[j]
+        if (ay > y) != (by > y) and x < ((bx - ax) * (y - ay)) / (by - ay) + ax:
+            inside = not inside
+        j = i
+    return inside
+
+
+def _shape_holds(points: List[Point], x: float, y: float, period: float) -> bool:
+    """Whether the shape holds (x, y); with a period, also a whole number of turns either way."""
+    if not period:
+        return _inside(points, x, y)
+    x0 = min(p[0] for p in points)
+    x1 = max(p[0] for p in points)
+    k = math.ceil((x0 - x) / period)
+    while x + k * period <= x1:
+        if _inside(points, x + k * period, y):
+            return True
+        k += 1
+    return False
+
+
+def _area(points: List[Point]) -> float:
+    a = 0.0
+    j = len(points) - 1
+    for i in range(len(points)):
+        a += (points[j][0] + points[i][0]) * (points[j][1] - points[i][1])
+        j = i
+    return abs(a) / 2
+
+
 def _prop(data: dict, name: str):
     for p in data.get("properties") or []:
         if isinstance(p, dict) and p.get("name") == name:
@@ -457,6 +506,69 @@ class WorldSet:
             found.append(MapAtPoint(name, int(node.get("z") or 0), f.meters_per_cell, pixel))
         found.sort(key=lambda m: (m.meters_per_cell, m.z != 0, m.name))
         return found
+
+    # Regions
+    def regions(self, name: str) -> List[Tuple[str, int, List[Point]]]:
+        """
+        A map's named regions as (name, object id, corners in map pixels), in drawing order:
+        polygon objects of type "region" (any case; Tiled 1.9's ``class`` too) with a name.
+        """
+        data = self.map_data(name)
+        out = []
+        for layer in (data or {}).get("layers") or []:
+            if not isinstance(layer, dict) or layer.get("type") != "objectgroup":
+                continue
+            for obj in layer.get("objects") or []:
+                if not isinstance(obj, dict):
+                    continue
+                kind = obj.get("type") or obj.get("class") or ""
+                poly = obj.get("polygon") or []
+                label = str(obj.get("name") or "").strip()
+                if str(kind).lower() != REGION_TYPE or len(poly) < 3 or not label:
+                    continue
+                ox, oy = float(obj.get("x", 0)), float(obj.get("y", 0))
+                out.append((label, int(obj.get("id", 0)), [(ox + float(p["x"]), oy + float(p["y"])) for p in poly]))
+        return out
+
+    def _regions_holding(self, name: str, x: float, y: float) -> List[Tuple[str, int]]:
+        """The map's regions holding its pixel (x, y): smallest area first, then drawing order."""
+        data, geo = self.map_data(name), self.geometry(name)
+        if data is None or geo is None:
+            return []
+        # A map that wraps east-west (as the editor draws it): shapes count a turn either way
+        period = geo.width * geo._px if self.world_width(name) else 0.0
+        hits = [(_area(pts), i, label, oid) for i, (label, oid, pts) in enumerate(self.regions(name))
+                if _shape_holds(pts, x, y, period)]
+        hits.sort(key=lambda h: (h[0], h[1]))
+        return [(label, oid) for _, _, label, oid in hits]
+
+    def regions_at(self, name: str, x: float, y: float) -> Optional[List[Region]]:
+        """
+        The named regions holding world point (x, y), seen from map ``name``: its own
+        (innermost first), then its parent's, and so on up to the root. Names are compared
+        without regard to case; each is listed once (the first found). None if the map
+        isn't placed. For a cell: ``regions_at(name, *cell_to_world(name, col, row))``.
+        """
+        if self.frame(name) is None:
+            return None
+        out: List[Region] = []
+        seen = set()
+        current: Optional[str] = name
+        while current is not None:
+            pixel = self.world_to_pixel(current, x, y)
+            assert pixel is not None
+            for label, oid in self._regions_holding(current, *pixel):
+                key = region_key(label)
+                if key not in seen:
+                    seen.add(key)
+                    out.append(Region(label, current, oid))
+            current = self._by_name[current].get("parentMapName")
+        return out
+
+    def in_region(self, name: str, x: float, y: float, region: str) -> bool:
+        """Whether world point (x, y), seen from map ``name``, is in the region (any case)."""
+        key = region_key(region)
+        return any(region_key(r.name) == key for r in self.regions_at(name, x, y) or [])
 
     # Heights
     def world_heights(self, root: str) -> Optional[WorldHeights]:

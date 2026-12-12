@@ -9,8 +9,8 @@
   "tilewidth": 32,
   "tileheight": 32,
   "infinite": false,
-  "nextlayerid": 3,
-  "nextobjectid": 10,
+  "nextlayerid": 4,
+  "nextobjectid": 12,
   "tilesets": [],
   "layers": [
     {
@@ -344,6 +344,76 @@
         0,
         0,
         0
+      ]
+    },
+    {
+      "type": "objectgroup",
+      "id": 3,
+      "name": "Regions",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "draworder": "topdown",
+      "objects": [
+        {
+          "id": 10,
+          "name": "Kingdom of Andra",
+          "x": 20,
+          "y": 20,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "polygon": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 600,
+              "y": 0
+            },
+            {
+              "x": 600,
+              "y": 470
+            },
+            {
+              "x": 0,
+              "y": 470
+            }
+          ],
+          "type": "Region"
+        },
+        {
+          "id": 11,
+          "name": "the BOWL",
+          "x": 150,
+          "y": 240,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "polygon": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 170,
+              "y": 0
+            },
+            {
+              "x": 170,
+              "y": 130
+            },
+            {
+              "x": 0,
+              "y": 130
+            }
+          ],
+          "type": "region"
+        }
       ]
     }
   ],

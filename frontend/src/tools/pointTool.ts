@@ -1,10 +1,11 @@
 /**
- * Points tool — places, selects and removes named point objects on object layers.
- * Left-click/tap on a point: select it (the panel's Delete button, or Delete / Backspace,
- * removes it). Left-click elsewhere: add a point at the cell's centre on the active object
- * layer, selected. Right-click removes the nearest point (on maps outside a world set;
- * inside one, right-click opens the map menu). On a world set's root map, dragging the
- * world origin marker (#9) moves it.
+ * Points tool — places, selects, moves and removes named point objects on object layers.
+ * Left-click/tap on a point: select it (the panel renames it; its Delete button, or
+ * Delete / Backspace, removes it). Drag a point to move it (one undo step). Left-click
+ * elsewhere: add a point where you clicked on the active object layer, selected.
+ * Right-click removes the nearest point (on maps outside a world set; inside one,
+ * right-click opens the map menu). On a world set's root map, dragging the world origin
+ * marker (#9) moves it.
  */
 
 import type { Tool } from './baseTool';
@@ -47,6 +48,28 @@ export function worldOriginMarker(store: Pick<MapStore, 'mapData' | 'mapName' | 
 /** Dragging the world origin with the Points tool. */
 let _draggingOrigin = false;
 
+/** Screen pixels a press must move before it drags the point (so a click to select doesn't nudge it). */
+const _DRAG_THRESHOLD_PX = 3;
+
+/** The point being dragged: its ID and where it was pressed (map pixels). */
+let _drag: { id: number; from: { x: number; y: number } } | null = null;
+
+/** A map position as stored for a point: whole map pixels, on the world's one turn. */
+function _snap(map: TmjMap, x: number, y: number): { x: number; y: number } {
+  return { x: Math.round(wrapPixelX(map, x)), y: Math.round(y) };
+}
+
+/** The map with one point object drawn elsewhere (a drag in progress); the same map when there's no such point. */
+export function withPointAt(map: TmjMap, id: number, x: number, y: number): TmjMap {
+  let found = false;
+  const layers = map.layers.map((layer) => {
+    if (!isObjectLayer(layer) || !layer.objects.some((o) => o.id === id)) return layer;
+    found = true;
+    return { ...layer, objects: layer.objects.map((o) => (o.id === id ? { ...o, x, y } : o)) };
+  });
+  return found ? { ...map, layers } : map;
+}
+
 /** The nearest plain point within `radius` map pixels of (x, y) on a shown object layer, or null. */
 export function pointNear(map: TmjMap, x: number, y: number, radius: number): { layerIndex: number; object: TmjObject } | null {
   let best: { layerIndex: number; object: TmjObject } | null = null;
@@ -72,9 +95,11 @@ export function deletePoint(store: MapStore, id: number): boolean {
 
 const _view = () => useViewStore.getState();
 
-/** Pick radius in map pixels: the marker's size on screen, but at least half a cell. */
-const _radius = (store: MapStore, map: TmjMap) =>
-  Math.max(POINT_PICK_RADIUS_PX / store.zoom, Math.min(map.tilewidth, map.tileheight) / 2);
+/**
+ * Pick radius in map pixels: the marker's size on screen. Points go where you click, so
+ * a click beside a point (outside its marker) places a new one.
+ */
+const _radius = (store: MapStore, _map: TmjMap) => POINT_PICK_RADIUS_PX / store.zoom;
 
 export const pointTool: Tool = {
   name: 'point',
@@ -90,6 +115,7 @@ export const pointTool: Tool = {
     const { mapData, activeLayerIndex } = store;
     if (!mapData) return;
     const at = pos ?? cellCenter(mapData, col, row);
+    _drag = null;
     const origin = worldOriginMarker(store);
     if (origin && Math.hypot(origin.x - at.x, origin.y - at.y) <= _radius(store, mapData)) {
       _draggingOrigin = true;
@@ -100,12 +126,13 @@ export const pointTool: Tool = {
     const hit = pointNear(mapData, at.x, at.y, _radius(store, mapData));
     if (hit) {
       _view().setSelectedObjectId(hit.object.id);
+      _drag = { id: hit.object.id, from: { x: at.x, y: at.y } };
       return;
     }
 
     const layer = mapData.layers[activeLayerIndex];
     if (!layer || !isObjectLayer(layer)) { _view().setSelectedObjectId(null); return; }
-    const { x, y } = cellCenter(mapData, col, row);
+    const { x, y } = _snap(mapData, at.x, at.y);
     const id = mapData.nextobjectid;
     store.addObject(activeLayerIndex, {
       id, name: `Point ${id}`, type: '', x, y, width: 0, height: 0, visible: true, point: true,
@@ -113,10 +140,21 @@ export const pointTool: Tool = {
     _view().setSelectedObjectId(id);
   },
 
-  onDrag(_col, _row, _store, pos) {
+  onDrag(_col, _row, store, pos) {
     if (_draggingOrigin && pos) _view().setOriginDrag({ x: Math.round(pos.x), y: Math.round(pos.y) });
+    if (_drag && pos) {
+      const moving = _view().pointDrag !== null
+        || Math.hypot(pos.x - _drag.from.x, pos.y - _drag.from.y) * store.zoom > _DRAG_THRESHOLD_PX;
+      if (moving) _view().setPointDrag({ id: _drag.id, x: Math.round(pos.x), y: Math.round(pos.y) });
+    }
   },
   onRelease(store) {
+    if (_drag) {
+      const drag = _view().pointDrag;
+      _drag = null;
+      _view().setPointDrag(null);
+      if (drag && store.mapData) store.updatePoint(drag.id, _snap(store.mapData, drag.x, drag.y));
+    }
     if (!_draggingOrigin) return;
     _draggingOrigin = false;
     const drag = _view().originDrag;
@@ -128,6 +166,8 @@ export const pointTool: Tool = {
   onCancel() {
     _draggingOrigin = false;
     _view().setOriginDrag(null);
+    _drag = null;
+    _view().setPointDrag(null);
   },
 
   onRightPress(col, row, store, pos) {

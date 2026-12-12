@@ -3,21 +3,19 @@ import { useMapStore } from '../store/mapStore';
 import type { ToolName } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
 import type { TerrainMode } from '../store/viewStore';
-import { isObjectLayer, isTileLayer } from '../types/tmj';
+import { isTileLayer } from '../types/tmj';
 import { TilePalette } from './TilePalette';
 import { HeightPanel } from './HeightPanel';
 import { WaterPanel } from './WaterPanel';
 import { LineControls } from './LineControls';
+import { PointControls } from './PointControls';
 import { RegionControls } from './RegionControls';
-import { deletePoint, worldOriginMarker } from '../tools/pointTool';
-import { useWorldSetStore } from '../store/worldSetStore';
 import { useTerrainCheckStore } from '../store/terrainCheckStore';
 import { useCrossScaleStore } from '../store/crossScaleStore';
 import { invert } from '../utils/crossScaleLines';
 import { fillFromParent } from '../utils/terrainFill';
 import { groundAt } from '../utils/terrainMismatch';
 import { surfaceKey } from '../store/worldSurfaceStore';
-import { defaultOriginPixel } from '../utils/worldCoords';
 
 export const TOOL_TITLES: Record<ToolName, string> = {
   inspect: 'Inspect',
@@ -167,66 +165,6 @@ const TerrainPanel: React.FC = () => {
   );
 };
 
-/** Points: the selected point (with Delete), where new ones go and how to remove them. */
-const PointPanel: React.FC = () => {
-  const { mapData, mapName, mapWorldSet, activeLayerIndex } = useMapStore();
-  useWorldSetStore((s) => s.activeWorldSet); // re-render when the world set (which maps are roots) changes
-  const origin = worldOriginMarker({ mapData, mapName, mapWorldSet });
-  const selectedId = useViewStore((s) => s.selectedObjectId);
-  const setSelectedId = useViewStore((s) => s.setSelectedObjectId);
-  const layer = mapData?.layers[activeLayerIndex];
-  let selected: { name: string; layer: string } | null = null;
-  if (mapData && selectedId !== null) {
-    for (const l of mapData.layers) {
-      const o = isObjectLayer(l) ? l.objects.find((x) => x.id === selectedId) : undefined;
-      if (o) { selected = { name: o.name || `Point ${o.id}`, layer: l.name }; break; }
-    }
-  }
-  return (
-    <>
-      {selected && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 8px', fontSize: 12 }}>
-          <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`On the "${selected.layer}" layer`}>
-            <strong>{selected.name}</strong> <span style={{ color: '#888' }}>· {selected.layer}</span>
-          </span>
-          <button
-            className="btn-danger"
-            title="Delete this point (Delete)"
-            onClick={() => { deletePoint(useMapStore.getState(), selectedId!); setSelectedId(null); }}
-          >
-            Delete
-          </button>
-        </div>
-      )}
-      {origin && mapData && (
-        <div style={{ padding: '6px 8px', fontSize: 12, borderBottom: '1px solid #333' }}>
-          <div style={{ color: '#e8c547', marginBottom: 4 }}>World origin</div>
-          <div style={{ color: '#888', marginBottom: 4 }}>
-            World coordinates are meters east (x) and north (y) of the 0, 0 marker. Drag it to move it.
-            {!origin.stored && ' It is stored in this map when you save.'}
-          </div>
-          <button
-            className="btn-secondary"
-            style={{ fontSize: 11 }}
-            title="Put the world origin back at the map's centre (one undo step)"
-            onClick={() => { const c = defaultOriginPixel(mapData); useMapStore.getState().setWorldOrigin(c.x, c.y); }}
-          >
-            Centre it
-          </button>
-        </div>
-      )}
-      <div style={_note}>
-        Click a point to select it; Delete removes it. Click elsewhere to place a point on the active object layer.
-        {layer && !isObjectLayer(layer) && (
-          <div style={{ color: '#fbbf24', marginTop: 4 }}>
-            The active layer "{layer.name}" is a tile layer; pick an object layer (left panel), or add one with + Objects, to place new points.
-          </div>
-        )}
-      </div>
-    </>
-  );
-};
-
 /**
  * The right panel (#38): the active tool's settings, switching with the tool. P (or
  * View → Tool Panel, or ×) hides it.
@@ -253,7 +191,7 @@ export const ToolPanel: React.FC = () => {
           : selectedTool === 'height' ? <HeightPanel />
           : selectedTool === 'water' ? <WaterPanel />
           : selectedTool === 'roads' ? <LineControls kind="road" />
-          : selectedTool === 'point' ? <PointPanel />
+          : selectedTool === 'point' ? <PointControls />
           : selectedTool === 'regions' ? <RegionControls />
           : <div style={_note}>Click the map to see what's there: terrain, height, water, objects and roads.</div>}
       </div>

@@ -267,6 +267,11 @@ export interface MapStore {
   // ---- Object editing ----
   addObject: (layerIndex: number, obj: TmjObject) => void;
   removeObject: (layerIndex: number, objectId: number) => void;
+  /**
+   * Rename or move a point object (one undo step). An empty name is ignored: a point
+   * keeps a name. Positions are map pixels.
+   */
+  updatePoint: (id: number, changes: { name?: string; x?: number; y?: number }) => void;
 
   // ---- Undo/redo ----
   undo: () => void;
@@ -1168,6 +1173,25 @@ export const useMapStore = create<MapStore>((set, get) => ({
       past: [...past, { type: 'object-add', layerIndex, object: obj }],
       future: [],
     });
+  },
+
+  updatePoint: (id, changes) => {
+    const { mapData, activeLayerIndex } = get();
+    if (!mapData) return;
+    const name = changes.name?.trim();
+    if (changes.name !== undefined && !name) return;
+    let found = false;
+    const layers = mapData.layers.map((layer) => {
+      if (!isObjectLayer(layer) || !layer.objects.some((o) => o.id === id && !o.polyline && !o.polygon)) return layer;
+      found = true;
+      return {
+        ...layer,
+        objects: layer.objects.map((o) => (o.id !== id ? o : {
+          ...o, name: name ?? o.name, x: changes.x ?? o.x, y: changes.y ?? o.y,
+        })),
+      };
+    });
+    if (found) _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid);
   },
 
   removeObject: (layerIndex, objectId) => {

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { useMapStore } from '../store/mapStore';
-import { navigateToMap, activateWorldSet, openWorldSet } from '../utils/navigation';
+import { navigateToMap, openWorldSet } from '../utils/navigation';
 import {
   getWarnings,
   withOpenMap,
@@ -29,13 +29,16 @@ export interface OpenWorldSetDialogArgs {
 interface Props {
   /** Called when context menu items need to open the management dialog (D-07). */
   onOpenWorldSetDialog: (args: OpenWorldSetDialogArgs) => void;
+  /** The section is collapsed to its header (remembered by the left panel, like Layers and Show). */
+  collapsed: boolean;
+  onToggleCollapsed: () => void;
 }
 
 type ContextMenuState = { mapName: string; x: number; y: number } | null;
 type DirtyGuardState = { targetMap: string } | null;
 type TooltipState = { warnings: string[]; x: number; y: number } | null;
 
-export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog }) => {
+export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, collapsed: sectionCollapsed, onToggleCollapsed }) => {
   const {
     activeWorldSetName,
     activeWorldSet,
@@ -280,7 +283,15 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog }) =
   return (
     <div className="hierarchy-panel">
       <div className="hierarchy-header">
-        <span>WORLD SET</span>
+        <button
+          type="button"
+          className="panel-section-toggle hierarchy-section-toggle"
+          aria-expanded={!sectionCollapsed}
+          title={sectionCollapsed ? 'Show the world set' : 'Hide the world set'}
+          onClick={onToggleCollapsed}
+        >
+          <span className="panel-section-caret">{sectionCollapsed ? '▸' : '▾'}</span> World set
+        </button>
         {worldSetNames.length > 1 ? (
           <select
             className="hierarchy-switcher"
@@ -294,17 +305,8 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog }) =
         ) : (
           <span className="hierarchy-switcher">{activeWorldSetName}</span>
         )}
-        <button
-          type="button"
-          className="hierarchy-deactivate"
-          title="Deactivate world set"
-          onClick={() => activateWorldSet(null).catch(console.error)}
-          aria-label="Deactivate world set"
-        >
-          ×
-        </button>
       </div>
-      {roots.length === 0 ? (
+      {sectionCollapsed ? null : roots.length === 0 ? (
         <div className="panel-empty">No maps in this world set.</div>
       ) : (
         <ul className="hierarchy-tree">

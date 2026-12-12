@@ -20,6 +20,17 @@ const _SYMBOLS_KEY = 'showTerrainSymbols';
 
 const _TERRAIN_CHECKS_KEY = 'showTerrainMismatches';
 
+const _TOOLBAR_KEY = 'showToolbar';
+
+const _LEFT_PANEL_KEY = 'showLeftPanel';
+
+const _STATUS_BAR_KEY = 'showStatusBar';
+
+/** Remember an on/off setting in this browser. */
+function _store(key: string, show: boolean): void {
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(key, String(show)); } catch { /* not stored */ }
+}
+
 const _REGIONS_KEY = 'showRegions';
 
 /** A remembered on/off setting (on unless stored as off). */
@@ -39,6 +50,15 @@ export interface ViewStore {
   /** The tool panel (right) visible (remembered in this browser). */
   showPalette: boolean;
   setShowPalette: (show: boolean) => void;
+  /** The toolbar (top) visible (remembered in this browser). */
+  showToolbar: boolean;
+  setShowToolbar: (show: boolean) => void;
+  /** The left panel visible on a wide screen (remembered in this browser); narrow screens open it from ☰. */
+  showLeftPanel: boolean;
+  setShowLeftPanel: (show: boolean) => void;
+  /** The status bar (bottom) visible (remembered in this browser). */
+  showStatusBar: boolean;
+  setShowStatusBar: (show: boolean) => void;
   terrainMode: TerrainMode;
   setTerrainMode: (mode: TerrainMode) => void;
   waterMode: WaterToolMode;
@@ -129,6 +149,12 @@ export const useViewStore = create<ViewStore>((set) => ({
     try { if (typeof localStorage !== 'undefined') localStorage.setItem(_PALETTE_KEY, String(show)); } catch { /* not stored */ }
     set({ showPalette: show });
   },
+  showToolbar: _stored(_TOOLBAR_KEY),
+  setShowToolbar: (show) => { _store(_TOOLBAR_KEY, show); set({ showToolbar: show }); },
+  showLeftPanel: _stored(_LEFT_PANEL_KEY),
+  setShowLeftPanel: (show) => { _store(_LEFT_PANEL_KEY, show); set({ showLeftPanel: show }); },
+  showStatusBar: _stored(_STATUS_BAR_KEY),
+  setShowStatusBar: (show) => { _store(_STATUS_BAR_KEY, show); set({ showStatusBar: show }); },
   terrainMode: 'paint',
   setTerrainMode: (mode) => set({ terrainMode: mode }),
   waterMode: 'lakes',

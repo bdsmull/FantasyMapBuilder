@@ -372,7 +372,7 @@ over a spot, and so the **headroom** (ceiling less floor), is the lower of:
 
 With neither there is no ceiling: open sky.
 
-**Floor thickness** is set for the whole world set in **Edit → World Sets…** (0.3 m unless set).
+**Floor thickness** is set for the whole world set in **File → World Sets…** (0.3 m unless set).
 A map's own, in its Ceiling mode panel, overrides it: it's the thickness under that map's floor.
 
 ### Ceiling mode

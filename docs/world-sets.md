@@ -41,6 +41,9 @@ footprint shows as a placeholder) and can't use generation.
 - **Open a world set** with the selector at the top of the left panel, or by clicking it in
   **File → World Sets…**. Its top map (its first map without a parent) opens; if one of its maps
   is already open, that one stays.
+- **Close a world set** with **File → Close World Set**. Like closing a project, it closes the
+  open map too. If the map has unsaved changes, the editor asks first: **Save & Close**,
+  **Discard Changes**, or **Keep Editing**.
 - **File → World Sets…** also creates, manages, exports and deletes world sets:
   - **Create** makes an empty world set and goes straight on to **New Map**. Its first map
     becomes the top of its hierarchy.

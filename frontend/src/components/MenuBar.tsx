@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useMapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
 import { useWorldSetStore } from '../store/worldSetStore';
+import { closeWorldSet } from '../utils/navigation';
 import { hexLayout, hexMapPixelSize } from '../canvas/hexGeometry';
 import { useNarrowViewport } from './useNarrowViewport';
 
@@ -41,6 +42,31 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onNew, onOpen, onManageTileset
   const activeWorldSetName = useWorldSetStore((s) => s.activeWorldSetName);
   const toggle = (name: MenuName) => setOpenMenu((prev) => (prev === name ? null : name));
   const close = () => setOpenMenu(null);
+
+  // File → Close World Set: the world set and its open map close together. Unsaved
+  // changes are asked about first (closeGuard), not discarded.
+  const [closeGuard, setCloseGuard] = useState(false);
+  const closeWorldSetNow = () => closeWorldSet().catch((e: unknown) => alert(e instanceof Error ? e.message : String(e)));
+  const handleCloseWorldSet = () => {
+    close();
+    if (mapData && isDirty) setCloseGuard(true);
+    else closeWorldSetNow();
+  };
+  const handleCloseGuardDiscard = () => {
+    setCloseGuard(false);
+    closeMap();
+    closeWorldSetNow();
+  };
+  const handleCloseGuardSave = async () => {
+    setCloseGuard(false);
+    try {
+      await saveMapToServer();
+    } catch (e) {
+      alert(`Save failed: ${e}`);
+      return;
+    }
+    closeWorldSetNow();
+  };
 
   const handleSave = async () => {
     close();
@@ -133,6 +159,13 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onNew, onOpen, onManageTileset
             <li onClick={() => { close(); onMapProperties(); }} className={!hasMap ? 'disabled' : ''}>Map Properties…</li>
             <li className="menu-sep" />
             <li onClick={() => { close(); closeMap(); }} className={!hasMap ? 'disabled' : ''}>Close Map</li>
+            <li
+              onClick={handleCloseWorldSet}
+              className={!activeWorldSetName ? 'disabled' : ''}
+              title="Close the world set and its open map"
+            >
+              Close World Set
+            </li>
           </ul>
         )}
       </div>
@@ -202,6 +235,19 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onNew, onOpen, onManageTileset
           </ul>
         )}
       </div>
+      {closeGuard && (
+        <div className="dialog-backdrop" onClick={() => setCloseGuard(false)}>
+          <div className="dialog" onClick={(e) => e.stopPropagation()}>
+            <div className="dialog-title">Unsaved Changes</div>
+            <p>"{mapName}" has unsaved changes. Save them before closing the world set?</p>
+            <div className="dialog-buttons">
+              <button className="btn-secondary" onClick={() => setCloseGuard(false)}>Keep Editing</button>
+              <button className="btn-danger" onClick={handleCloseGuardDiscard}>Discard Changes</button>
+              <button className="btn-primary" onClick={handleCloseGuardSave}>Save &amp; Close</button>
+            </div>
+          </div>
+        </div>
+      )}
     </nav>
   );
 };

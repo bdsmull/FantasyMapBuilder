@@ -103,3 +103,19 @@ export async function activateWorldSet(name: string | null): Promise<void> {
   await useWorldSetStore.getState().setActiveWorldSet(name);
   if (leavesOpenMap) closeMap();
 }
+
+/**
+ * Close the active world set and, with it, the open map: like closing a project.
+ * A map with unsaved changes blocks it instead of being discarded silently: the
+ * caller asks first, then saves the map or discards its changes and calls again.
+ *
+ * @throws if the open map has unsaved changes (nothing changes in that case).
+ */
+export async function closeWorldSet(): Promise<void> {
+  const { mapData, mapName, isDirty, closeMap } = useMapStore.getState();
+  if (mapData !== null && isDirty) {
+    throw new Error(`"${mapName}" has unsaved changes. Save or discard them before closing the world set.`);
+  }
+  if (mapData !== null) closeMap();
+  await useWorldSetStore.getState().setActiveWorldSet(null);
+}

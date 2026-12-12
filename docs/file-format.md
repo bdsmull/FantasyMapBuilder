@@ -220,7 +220,7 @@ Maps reference tilesets and heights by relative path, so Tiled can open any map 
 directly.
 
 A **`.mapset`** file is the same folder packaged as one plain zip, for moving a world set between
-computers (Edit → World Sets… → Export / Import .mapset…):
+computers (File → World Sets… → Export / Import .mapset…):
 
 ```
 mapset.json                          manifest
@@ -252,7 +252,7 @@ Notes for readers (e.g. a game-engine importer):
 
 ### Importing a single map
 
-Edit → World Sets… → *Import map…* copies one map, with the tilesets it uses, from another world
+File → World Sets… → *Import map…* copies one map, with the tilesets it uses, from another world
 set or from a `.mapset` into the active world set. The map arrives unplaced. For each tileset the
 target already has under the same name:
 

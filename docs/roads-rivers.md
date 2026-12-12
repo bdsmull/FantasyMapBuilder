@@ -66,8 +66,7 @@ them, so roads can run into towns.
 
 ## Showing lines
 
-The **Roads & rivers** row in the left panel's **Show** section (also **View → Roads & Rivers**)
-shows or hides all lines:
+The **Roads & rivers** row in the left panel's **Show** section shows or hides all lines:
 
 - **On** — the lines on this map's shown layers, plus faded lines from parent and child maps
 - **Off** — no lines

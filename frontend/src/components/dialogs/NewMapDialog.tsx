@@ -153,7 +153,7 @@ export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated }) => {
 
   const handleCreate = () => {
     if (!name.trim()) { setError('Map name is required'); return; }
-    if (!targetWorldSet) { setError('Create a world set first (Edit → World Sets…)'); return; }
+    if (!targetWorldSet) { setError('Create a world set first (File → World Sets…)'); return; }
     // The new map opens in place of the current one (from the World Sets dialog too, once placed)
     if (isDirty && currentName) { setDirtyWarn(true); return; }
     doCreate();

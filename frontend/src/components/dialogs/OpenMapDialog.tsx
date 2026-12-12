@@ -180,7 +180,7 @@ export const OpenMapDialog: React.FC<Props> = ({ onClose }) => {
             <input type="file" accept=".tmj,.json" onChange={handleUpload} disabled={loading} />
           </>
         ) : (
-          <p style={{ color: '#888', margin: '4px 0', fontSize: 12 }}>Choose a world set (Edit → World Sets…) to upload into.</p>
+          <p style={{ color: '#888', margin: '4px 0', fontSize: 12 }}>Choose a world set (File → World Sets…) to upload into.</p>
         )}
 
         {dirtyWarn && (

@@ -1,7 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useMapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
+import { useWorldSetStore } from '../store/worldSetStore';
+import { closeWorldSet } from '../utils/navigation';
 import { hexLayout, hexMapPixelSize } from '../canvas/hexGeometry';
+import { useNarrowViewport } from './useNarrowViewport';
 
 interface MenuBarProps {
   onNew: () => void;
@@ -9,11 +12,13 @@ interface MenuBarProps {
   onManageTilesets: () => void;
   onWorldSets: () => void;
   onMapProperties: () => void;
+  /** Slide the left panel in (narrow screens, where View → Left Panel opens it instead of toggling it). */
+  onOpenLeftPanel: () => void;
 }
 
 type MenuName = 'file' | 'edit' | 'view' | null;
 
-export const MenuBar: React.FC<MenuBarProps> = ({ onNew, onOpen, onManageTilesets, onWorldSets, onMapProperties }) => {
+export const MenuBar: React.FC<MenuBarProps> = ({ onNew, onOpen, onManageTilesets, onWorldSets, onMapProperties, onOpenLeftPanel }) => {
   const [openMenu, setOpenMenu] = useState<MenuName>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const { mapData, mapName, isDirty, saveMapToServer, closeMap, undo, redo, past, future, showGrid, setShowGrid, zoom, setZoom, setPan } = useMapStore();
@@ -29,9 +34,45 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onNew, onOpen, onManageTileset
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  const { showPalette, setShowPalette, showLines, setShowLines } = useViewStore();
+  const {
+    showPalette, setShowPalette,
+    showToolbar, setShowToolbar, showLeftPanel, setShowLeftPanel, showStatusBar, setShowStatusBar,
+  } = useViewStore();
+  const narrow = useNarrowViewport();
+  const activeWorldSetName = useWorldSetStore((s) => s.activeWorldSetName);
   const toggle = (name: MenuName) => setOpenMenu((prev) => (prev === name ? null : name));
   const close = () => setOpenMenu(null);
+
+  // File → Close Map and Close World Set (which closes its open map too). A map's
+  // unsaved changes are asked about first (closeGuard: what is being closed), not discarded.
+  const [closeGuard, setCloseGuard] = useState<'map' | 'worldSet' | null>(null);
+  const finishClose = (what: 'map' | 'worldSet') => {
+    if (what === 'map') closeMap();
+    else closeWorldSet().catch((e: unknown) => alert(e instanceof Error ? e.message : String(e)));
+  };
+  const handleClose = (what: 'map' | 'worldSet') => {
+    close();
+    if (mapData && isDirty) setCloseGuard(what);
+    else finishClose(what);
+  };
+  const handleCloseGuardDiscard = () => {
+    const what = closeGuard;
+    setCloseGuard(null);
+    closeMap();
+    if (what === 'worldSet') finishClose(what);
+  };
+  const handleCloseGuardSave = async () => {
+    const what = closeGuard;
+    setCloseGuard(null);
+    if (!what) return;
+    try {
+      await saveMapToServer();
+    } catch (e) {
+      alert(`Save failed: ${e}`);
+      return;
+    }
+    finishClose(what);
+  };
 
   const handleSave = async () => {
     close();
@@ -112,6 +153,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onNew, onOpen, onManageTileset
           <ul className="menu-dropdown">
             <li onClick={() => { close(); onNew(); }}>New Map…</li>
             <li onClick={() => { close(); onOpen(); }}>Open…</li>
+            <li onClick={() => { close(); onWorldSets(); }}>World Sets…</li>
             <li className="menu-sep" />
             <li onClick={handleSave} className={!hasMap ? 'disabled' : ''}>
               Save {isDirty ? '*' : ''} <kbd>Ctrl+S</kbd>
@@ -122,7 +164,14 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onNew, onOpen, onManageTileset
             <li className="menu-sep" />
             <li onClick={() => { close(); onMapProperties(); }} className={!hasMap ? 'disabled' : ''}>Map Properties…</li>
             <li className="menu-sep" />
-            <li onClick={() => { close(); closeMap(); }} className={!hasMap ? 'disabled' : ''}>Close Map</li>
+            <li onClick={() => handleClose('map')} className={!hasMap ? 'disabled' : ''}>Close Map</li>
+            <li
+              onClick={() => handleClose('worldSet')}
+              className={!activeWorldSetName ? 'disabled' : ''}
+              title="Close the world set and its open map"
+            >
+              Close World Set
+            </li>
           </ul>
         )}
       </div>
@@ -142,8 +191,13 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onNew, onOpen, onManageTileset
             <li onClick={() => { close(); onManageTilesets(); }} className={!hasMap ? 'disabled' : ''}>
               Manage Tilesets…
             </li>
-            <li onClick={() => { close(); onWorldSets(); }}>World Sets…</li>
-            <li onClick={() => { close(); useViewStore.getState().setLineClassesOpen(true); }}>Road &amp; River Classes…</li>
+            <li
+              onClick={() => { close(); useViewStore.getState().setLineClassesOpen(true); }}
+              className={!activeWorldSetName ? 'disabled' : ''}
+              title={activeWorldSetName ? "The active world set's road and river classes" : 'Open a world set first (File → World Sets…)'}
+            >
+              Road &amp; River Classes…
+            </li>
           </ul>
         )}
       </div>
@@ -166,15 +220,40 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onNew, onOpen, onManageTileset
             <li onClick={() => { close(); setShowGrid(!showGrid); }} className={!hasMap ? 'disabled' : ''}>
               {showGrid ? '✓ ' : '  '}Show Grid <kbd>G</kbd>
             </li>
+            <li onClick={() => { close(); setShowToolbar(!showToolbar); }} title="Tools, undo/redo, zoom and grid (the tool keys work without it)">
+              {showToolbar ? '✓ ' : '  '}Toolbar
+            </li>
+            {narrow ? (
+              <li onClick={() => { close(); onOpenLeftPanel(); }} title="The world set hierarchy, Layers and Show">
+                {'  '}Left Panel
+              </li>
+            ) : (
+              <li onClick={() => { close(); setShowLeftPanel(!showLeftPanel); }} title="The world set hierarchy, Layers and Show">
+                {showLeftPanel ? '✓ ' : '  '}Left Panel
+              </li>
+            )}
             <li onClick={() => { close(); setShowPalette(!showPalette); }}>
               {showPalette ? '✓ ' : '  '}Tool Panel <kbd>P</kbd>
             </li>
-            <li onClick={() => { close(); setShowLines(!showLines); }} title="This map's roads and rivers, and faded ones from parent and child maps">
-              {showLines ? '✓ ' : '  '}Roads &amp; Rivers
+            <li onClick={() => { close(); setShowStatusBar(!showStatusBar); }} title="Parent map link, map name, size, scale and zoom">
+              {showStatusBar ? '✓ ' : '  '}Status Bar
             </li>
           </ul>
         )}
       </div>
+      {closeGuard && (
+        <div className="dialog-backdrop" onClick={() => setCloseGuard(null)}>
+          <div className="dialog" onClick={(e) => e.stopPropagation()}>
+            <div className="dialog-title">Unsaved Changes</div>
+            <p>"{mapName}" has unsaved changes. Save them before closing {closeGuard === 'map' ? 'it' : 'the world set'}?</p>
+            <div className="dialog-buttons">
+              <button className="btn-secondary" onClick={() => setCloseGuard(null)}>Keep Editing</button>
+              <button className="btn-danger" onClick={handleCloseGuardDiscard}>Discard Changes</button>
+              <button className="btn-primary" onClick={handleCloseGuardSave}>Save &amp; Close</button>
+            </div>
+          </div>
+        </div>
+      )}
     </nav>
   );
 };

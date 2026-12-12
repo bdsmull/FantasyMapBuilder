@@ -39,9 +39,12 @@ footprint shows as a placeholder) and can't use generation.
 ## Working with world sets
 
 - **Open a world set** with the selector at the top of the left panel, or by clicking it in
-  **Edit → World Sets…**. Its top map (its first map without a parent) opens; if one of its maps
+  **File → World Sets…**. Its top map (its first map without a parent) opens; if one of its maps
   is already open, that one stays.
-- **Edit → World Sets…** also creates, manages, exports and deletes world sets:
+- **Close a world set** with **File → Close World Set**. Like closing a project, it closes the
+  open map too. If the map has unsaved changes, the editor asks first: **Save & Close**,
+  **Discard Changes**, or **Keep Editing**.
+- **File → World Sets…** also creates, manages, exports and deletes world sets:
   - **Create** makes an empty world set and goes straight on to **New Map**. Its first map
     becomes the top of its hierarchy.
   - **Manage…** shows its default units, floor thickness and maps, with **Add map node**,
@@ -57,7 +60,7 @@ footprint shows as a placeholder) and can't use generation.
 Any of these:
 
 - On the parent map, right-click where the child should go → **Add child map here**.
-- In **Edit → World Sets… → Manage… → Add map node**, choose the map, its **Parent**,
+- In **File → World Sets… → Manage… → Add map node**, choose the map, its **Parent**,
   **Anchor col/row** (the parent cell it sits on) and **Z level**.
 - In the hierarchy panel, right-click the parent → **Add child here**.
 
@@ -250,7 +253,7 @@ Python libraries.
 
 ## Moving world sets between computers
 
-- **Export:** Edit → World Sets… → **Export** saves the whole world set (maps, tilesets, height
+- **Export:** File → World Sets… → **Export** saves the whole world set (maps, tilesets, height
   files) as one `.mapset` file.
 - **Import:** **Import .mapset…** adds it under its own name, or a new name if that one is taken.
 - **Import map…** copies a single map with the tilesets it uses from another world set or a

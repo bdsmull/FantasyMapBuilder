@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { navigateToMap, activateWorldSet, openWorldSet } from '../utils/navigation';
+import { navigateToMap, activateWorldSet, openWorldSet, closeWorldSet } from '../utils/navigation';
 import { getMap } from '../api/client';
 import { useMapStore } from '../store/mapStore';
 import { useWorldSetStore } from '../store/worldSetStore';
@@ -39,6 +39,9 @@ function makeTmj(): TmjMap {
     layers: [],
   };
 }
+
+const realCloseMap = useMapStore.getState().closeMap;
+const realSetActiveWorldSet = useWorldSetStore.getState().setActiveWorldSet;
 
 let saveSpy: ReturnType<typeof vi.fn>;
 let loadSpy: ReturnType<typeof vi.fn>;
@@ -251,5 +254,33 @@ describe('openWorldSet', () => {
     useMapStore.setState({ isDirty: true });
     await expect(openWorldSet('other')).rejects.toThrow(/unsaved changes/);
     expect(loadSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('closeWorldSet', () => {
+  // Earlier tests replace these store actions with spies: use the real ones
+  beforeEach(() => {
+    useMapStore.setState({ closeMap: realCloseMap });
+    useWorldSetStore.setState({ setActiveWorldSet: realSetActiveWorldSet });
+  });
+
+  it('closes the world set and its open map', async () => {
+    useMapStore.setState({ mapData: makeTmj(), mapName: 'world', mapWorldSet: 'ws' });
+    await closeWorldSet();
+    expect(useMapStore.getState().mapData).toBeNull();
+    expect(useWorldSetStore.getState().activeWorldSetName).toBeNull();
+    expect(useWorldSetStore.getState().activeWorldSet).toBeNull();
+  });
+
+  it('closes a world set with no map open', async () => {
+    await closeWorldSet();
+    expect(useWorldSetStore.getState().activeWorldSetName).toBeNull();
+  });
+
+  it('refuses while the open map has unsaved changes, and changes nothing', async () => {
+    useMapStore.setState({ mapData: makeTmj(), mapName: 'world', mapWorldSet: 'ws', isDirty: true });
+    await expect(closeWorldSet()).rejects.toThrow(/"world" has unsaved changes/);
+    expect(useMapStore.getState().mapData).not.toBeNull();
+    expect(useWorldSetStore.getState().activeWorldSetName).toBe('ws');
   });
 });

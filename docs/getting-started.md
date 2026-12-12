@@ -96,13 +96,19 @@ See [World Sets & Scales](world-sets.md#on-disk) for what's inside a world set f
 |------|----------|
 | **Menu bar** | File, Edit and View menus |
 | **Toolbar** | Tools, undo/redo, zoom, grid |
-| **Left panel** | What the map is: the world set hierarchy, **Layers**, and **Show** (what's drawn over the map) |
+| **Left panel** | What the map is: the **World set** hierarchy, **Layers**, and **Show** (what's drawn over the map). Click a section's title to collapse it |
 | **Canvas** | The map |
 | **Tool panel** (right) | The active tool's settings, e.g. the tile palette for Terrain (hide it with × or `P`; show it again from View → Tool Panel, or by choosing the tool again) |
 | **Status bar** | Parent map link, map name (`*` = unsaved), size, scale, elevation under the cursor, zoom |
 
+For more room for the map, the **View** menu hides the **Toolbar**, **Left Panel**, **Tool Panel**
+and **Status Bar** (a check mark means shown). The editor remembers your choice in this browser.
+With the toolbar hidden, switch tools with their keys (`I`, `1`–`6`) and use the Edit and View
+menus for undo, zoom and the grid.
+
 On narrow screens (an iPad in portrait) the left panel slides in from the **☰** button and the
-tool panel sits under the map.
+tool panel sits under the map. There, **View → Left Panel** slides the panel in too, which is
+handy when the toolbar (and its ☰ button) is hidden.
 
 Each section of the panels (Layers, Show, the Height tool's Brush and Elevation …) collapses
 from its header; the editor remembers which ones you closed.
@@ -198,9 +204,10 @@ changes the map:
 |--------|-------|-------|
 | Save | File → Save, `Ctrl+S` | Saves the map, its elevation and any changed tilesets |
 | Download | File → Download .tmj | The raw Tiled file |
+| Close | File → Close Map, File → Close World Set | Close World Set closes its open map too. With unsaved changes, the editor asks first: **Save & Close**, **Discard Changes** or **Keep Editing** |
 | Export image | File → Export as PNG | The whole map as a picture |
-| Export a world set | Edit → World Sets… → Export | One `.mapset` file with every map, tileset and height file |
-| Import | Edit → World Sets… → Import .mapset… / Import map… | See [World Sets](world-sets.md#moving-world-sets-between-computers) |
+| Export a world set | File → World Sets… → Export | One `.mapset` file with every map, tileset and height file |
+| Import | File → World Sets… → Import .mapset… / Import map… | See [World Sets](world-sets.md#moving-world-sets-between-computers) |
 
 ---
 

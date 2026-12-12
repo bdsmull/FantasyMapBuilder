@@ -140,6 +140,11 @@ export interface MapStore {
   heights: HeightPatch | null;
   /** Heights were added, changed or removed since the last save. */
   heightsDirty: boolean;
+  /**
+   * Counts map openings, the same map opened again included: opening a map clears its
+   * heights, and the heights loader loads them again when this changes.
+   */
+  mapLoads: number;
   elevationView: ElevationView;
   heightBrush: HeightBrush;
   /** Bumped whenever height samples change (painting edits the patch in place). */
@@ -407,6 +412,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
   pendingTiles: [],
   heights: null,
   heightsDirty: false,
+  mapLoads: 0,
   elevationView: { visible: true, opacity: 0.6, hillshade: true, showChildren: true, water: true, flow: false, streamSamples: null, headroom: false },
   heightBrush: DEFAULT_HEIGHT_BRUSH,
   heightsRev: 0,
@@ -415,7 +421,8 @@ export const useMapStore = create<MapStore>((set, get) => ({
   // ---- Map lifecycle ----
 
   loadMap: (data, name, worldSet) => {
-    set({
+    set((state) => ({
+      mapLoads: state.mapLoads + 1,
       mapData: data,
       mapName: name,
       mapWorldSet: worldSet,
@@ -430,7 +437,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
       heights: null, // loaded separately (see useHeightsLoader)
       heightsDirty: false,
       pendingHeights: new Map(),
-    });
+    }));
   },
 
   closeMap: () => {

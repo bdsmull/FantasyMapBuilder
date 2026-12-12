@@ -21,7 +21,7 @@ import { isObjectLayer } from '../types/tmj';
 import type { TmjMap } from '../types/tmj';
 import type { MapPoint, Tool } from '../tools/baseTool';
 import { terrainTool } from '../tools/terrainTool';
-import { pointTool, worldOriginMarker, POINT_PICK_RADIUS_PX } from '../tools/pointTool';
+import { pointTool, worldOriginMarker, withPointAt } from '../tools/pointTool';
 import { heightTool } from '../tools/heightTool';
 import { inspectTool } from '../tools/inspectTool';
 import { roadsTool } from '../tools/lineTool';
@@ -151,7 +151,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
   const selectedObjectId = useViewStore((s) => s.selectedObjectId);
   // Lakes, the sea, and (when shown) streams and hollows
   const waterView = useWaterView();
-  const { selectedLineId, selectedContourId, selectedCeilingId, selectedRegionId, showRegions, selectedPoint, draftLine, dragPoints, selectedGhost, showLines, showSymbols, openMapRequest, originDrag } = useViewStore();
+  const { selectedLineId, selectedContourId, selectedCeilingId, selectedRegionId, showRegions, selectedPoint, draftLine, dragPoints, selectedGhost, showLines, showSymbols, openMapRequest, originDrag, pointDrag } = useViewStore();
   // Roads and rivers from ancestor and descendant maps (when they belong to this map)
   const cross = useCrossScaleStore();
   const refinementChecks = useRefinementChecks();
@@ -314,7 +314,8 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     const ctx = canvas.getContext('2d');
     if (!ctx || !store.mapData) return;
 
-    const map = store.mapData;
+    // A point being dragged (Points tool) is drawn where it's going
+    const map = pointDrag ? withPointAt(store.mapData, pointDrag.id, pointDrag.x, pointDrag.y) : store.mapData;
     const { zoom, pan } = store;
     const { heights, elevationView } = store;
     const shown = heights && elevationView.showChildren ? displayPatch(heights, surfaceOverrides) : heights;
@@ -787,7 +788,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     }
     for (const k of wrap.marks) drawMarks(turn(k));
     ctx.restore();
-  }, [originDrag, refinementChecks, terrainMismatches, showLines, showSymbols, ghosts, related, refIndex, selectedGhost, inspected, selectedSpotId, selectedWaterId, selectedObjectId, waterMode, waterView, hoverRiver, selectedLineId, selectedContourId, contourMode, selectedCeilingId, ceilingMode, selectedRegionId, regionsMode, showRegions, headroom, selectedPoint, draftLine, dragPoints, cursorPos, activeWorldSetName, store.mapData, store.selectedTool, store.zoom, store.pan, store.showGrid, store.heights, store.heightsRev, store.elevationView, surfaceOverrides, defaultUnits, hoveredFootprint, worldSetStore, mapName, footprintMap]);
+  }, [originDrag, pointDrag, refinementChecks, terrainMismatches, showLines, showSymbols, ghosts, related, refIndex, selectedGhost, inspected, selectedSpotId, selectedWaterId, selectedObjectId, waterMode, waterView, hoverRiver, selectedLineId, selectedContourId, contourMode, selectedCeilingId, ceilingMode, selectedRegionId, regionsMode, showRegions, headroom, selectedPoint, draftLine, dragPoints, cursorPos, activeWorldSetName, store.mapData, store.selectedTool, store.zoom, store.pan, store.showGrid, store.heights, store.heightsRev, store.elevationView, surfaceOverrides, defaultUnits, hoveredFootprint, worldSetStore, mapName, footprintMap]);
 
   // Fetch child map data and pre-compute footprints whenever the children or
   // parent's cell size changes. Results are cached so navigation doesn't re-fetch.
@@ -998,11 +999,10 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     // drawing goes across them (roads and rivers run into child maps).
     const drawingLines = store.selectedTool === 'roads'
       || (store.selectedTool === 'water' && useViewStore.getState().waterMode === 'rivers');
-    // The Points tool drags the world origin (#9) even where it sits on a child's footprint
-    const origin = store.selectedTool === 'point' ? worldOriginMarker(store) : null;
-    const at = origin && pointerToMap(e.nativeEvent);
-    const onOrigin = !!origin && !!at && !!store.mapData
-      && Math.hypot(seamDelta(store.mapData, at.x, origin.x), origin.y - at.y) * store.zoom <= POINT_PICK_RADIUS_PX;
+    // The Points tool selects and drags points, and the world origin (#9), even where they
+    // sit on a child's footprint
+    const onPoint = store.selectedTool === 'point' && !!store.mapData
+      && !!pointTool.picks?.(store, pressPos(e.nativeEvent, pointTool));
     // Closed shapes (regions, contours, ceilings) are drawn across footprints too, once
     // started, and their corners and outlines can be taken hold of there. A shape can't be
     // started on a footprint: that click still opens the child map.
@@ -1010,7 +1010,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
       || (store.selectedTool === 'height' && (store.heightBrush.mode === 'contour' || store.heightBrush.mode === 'ceiling'));
     const onShape = shapeTool && (!!useViewStore.getState().draftLine
       || !!TOOLS[store.selectedTool].picks?.(store, pressPos(e.nativeEvent, TOOLS[store.selectedTool])));
-    if (store.mapData && store.selectedTool !== 'inspect' && !drawingLines && !onOrigin && !onShape
+    if (store.mapData && store.selectedTool !== 'inspect' && !drawingLines && !onPoint && !onShape
       && (e.pointerType === 'mouse' || e.pointerType === 'touch')) {
       const canvasPt = getCanvasPoint(e.nativeEvent);
       const hits = footprintAtPoint(canvasPt.x, canvasPt.y, renderedFootprintsRef.current);

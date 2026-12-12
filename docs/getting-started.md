@@ -204,6 +204,7 @@ changes the map:
 |--------|-------|-------|
 | Save | File → Save, `Ctrl+S` | Saves the map, its elevation and any changed tilesets |
 | Download | File → Download .tmj | The raw Tiled file |
+| Close | File → Close Map, File → Close World Set | Close World Set closes its open map too. With unsaved changes, the editor asks first: **Save & Close**, **Discard Changes** or **Keep Editing** |
 | Export image | File → Export as PNG | The whole map as a picture |
 | Export a world set | File → World Sets… → Export | One `.mapset` file with every map, tileset and height file |
 | Import | File → World Sets… → Import .mapset… / Import map… | See [World Sets](world-sets.md#moving-world-sets-between-computers) |

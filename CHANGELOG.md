@@ -43,6 +43,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   closed contour, more than two points for an open contour.
 
 ### Fixed
+- **Close Map discarded unsaved changes**: File → Close Map closed the map without asking. It
+  now asks first, as Close World Set does: **Save & Close**, **Discard Changes** or **Keep Editing**.
 - **Drawing a contour or ceiling across a child map**: a click on a child map's footprint
   opened the child map and dropped the shape you were drawing. Once a contour, ceiling or
   region is started, such a click adds a corner. Their corners and outlines can be dragged

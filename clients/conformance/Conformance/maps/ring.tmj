@@ -9,8 +9,8 @@
   "tilewidth": 32,
   "tileheight": 32,
   "infinite": false,
-  "nextlayerid": 3,
-  "nextobjectid": 10,
+  "nextlayerid": 4,
+  "nextobjectid": 12,
   "tilesets": [],
   "layers": [
     {
@@ -175,6 +175,76 @@
           "rotation": 0,
           "visible": true,
           "point": true
+        }
+      ]
+    },
+    {
+      "type": "objectgroup",
+      "id": 3,
+      "name": "Regions",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "draworder": "topdown",
+      "objects": [
+        {
+          "id": 10,
+          "name": "Strait Sea",
+          "x": 440,
+          "y": 40,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "polygon": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 120,
+              "y": 0
+            },
+            {
+              "x": 120,
+              "y": 100
+            },
+            {
+              "x": 0,
+              "y": 100
+            }
+          ],
+          "type": "region"
+        },
+        {
+          "id": 11,
+          "name": "Sundown Sea",
+          "x": 480,
+          "y": 150,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "polygon": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 60,
+              "y": 0
+            },
+            {
+              "x": 60,
+              "y": 100
+            },
+            {
+              "x": 0,
+              "y": 100
+            }
+          ],
+          "type": "region"
         }
       ]
     }

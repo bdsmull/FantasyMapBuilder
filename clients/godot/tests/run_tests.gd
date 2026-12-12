@@ -126,6 +126,20 @@ func _run(ws: WorldSetCoords, expected: Dictionary) -> void:
 	for c in expected["wrapDelta"]:
 		_check(absf(ws.wrap_delta(c["root"], c["from"], c["to"]) - float(c["delta"])) <= TOL, "wrap_delta %s" % str(c))
 
+	_check(expected["regionsAt"].size() > 0, "region cases")
+	for c in expected["regionsAt"]:
+		var got = ws.regions_at(c["map"], c["world"][0], c["world"][1])
+		var want = c["regions"]
+		if want == null:
+			_check(got == null, "regions_at %s %s: got %s, want null" % [c["map"], c["world"], str(got)])
+			continue
+		var pairs := []
+		if got != null:
+			for r in got:
+				pairs.append([r.name, r.map])
+		_check(got != null and pairs == want, "regions_at %s %s: got %s, want %s" % [c["map"], c["world"], str(pairs), str(want)])
+	_check(ws.in_region("city", 391250.0, -293428.571429, "THE BOWL"), "in_region ignores case")
+	_check(not ws.in_region("city", 391250.0, -293428.571429, "Far Isles"), "in_region: not there")
 	_check(ws.pixel_to_world("loose", 0, 0) == null, "unplaced map has no world position")
 	_check(ws.frame("no-such-map") == null, "unknown map has no frame")
 

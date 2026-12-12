@@ -9,8 +9,8 @@
   "tilewidth": 80,
   "tileheight": 70,
   "infinite": false,
-  "nextlayerid": 3,
-  "nextobjectid": 10,
+  "nextlayerid": 4,
+  "nextobjectid": 14,
   "tilesets": [],
   "layers": [
     {
@@ -167,6 +167,134 @@
           "rotation": 0,
           "visible": true,
           "point": true
+        }
+      ]
+    },
+    {
+      "type": "objectgroup",
+      "id": 3,
+      "name": "Regions",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "draworder": "topdown",
+      "objects": [
+        {
+          "id": 10,
+          "name": "Northern Reach",
+          "x": 300,
+          "y": 240,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "polygon": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 120,
+              "y": 0
+            },
+            {
+              "x": 120,
+              "y": 120
+            },
+            {
+              "x": 0,
+              "y": 120
+            }
+          ],
+          "type": "region"
+        },
+        {
+          "id": 11,
+          "name": "The Bowl",
+          "x": 340,
+          "y": 290,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "polygon": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 22,
+              "y": 0
+            },
+            {
+              "x": 22,
+              "y": 22
+            },
+            {
+              "x": 0,
+              "y": 22
+            }
+          ],
+          "type": "region"
+        },
+        {
+          "id": 12,
+          "name": "Far Isles",
+          "x": 10,
+          "y": 10,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "polygon": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 70,
+              "y": 5
+            },
+            {
+              "x": 60,
+              "y": 70
+            },
+            {
+              "x": 5,
+              "y": 60
+            }
+          ],
+          "type": "region"
+        },
+        {
+          "id": 13,
+          "name": "",
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "polygon": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 740,
+              "y": 0
+            },
+            {
+              "x": 740,
+              "y": 735
+            },
+            {
+              "x": 0,
+              "y": 735
+            }
+          ],
+          "type": "region"
         }
       ]
     }

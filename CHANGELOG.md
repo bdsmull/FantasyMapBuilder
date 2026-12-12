@@ -52,6 +52,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     the child map.
 
 ### Fixed
+- **Elevation lost when a map was opened again**: clicking the open map again (in the world set
+  hierarchy, say) cleared its elevation, and the Height tool stayed on "Loading elevation…" until
+  another map was opened. Opening a map now always loads its elevation, the open one included.
 - **Close Map discarded unsaved changes**: File → Close Map closed the map without asking. It
   now asks first, as Close World Set does: **Save & Close**, **Discard Changes** or **Keep Editing**.
 - **Drawing a contour or ceiling across a child map**: a click on a child map's footprint

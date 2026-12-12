@@ -13,6 +13,7 @@
 ## var cell = ws.world_to_cell("nauram-town", w.x, w.y)
 ## for m in ws.maps_at(ws.roots()[0], w.x, w.y): print(m.name)
 ## var h = ws.world_height(ws.roots()[0], w.x, w.y)   # ground height in meters, or null
+## for r in ws.regions_at("nauram-town", w.x, w.y): print(r.name)   # innermost first
 ## [/codeblock]
 ##
 ## The algorithm is specified in docs/coordinates.md of the Fantasy Map Builder
@@ -23,8 +24,9 @@ extends RefCounted
 
 ## The addon's version: the same as the Python package's (clients/python), as both
 ## implement the same features and pass the same shared tests.
-const VERSION := "0.2.0"
+const VERSION := "0.3.0"
 const WORLD_ORIGIN_TYPE := "world-origin"
+const REGION_TYPE := "region"
 const WORLD_SET_SUFFIX := ".worldset.json"
 const WORLD_HEIGHTS_DIR := "world_heights"
 
@@ -487,6 +489,138 @@ static func _more_detailed(a: Dictionary, b: Dictionary) -> bool:
 	if (a.z != 0) != (b.z != 0):
 		return a.z == 0
 	return a.name < b.name
+
+
+# ---------------------------------------------------------------------------
+# Regions
+# ---------------------------------------------------------------------------
+
+## A region name as compared: trimmed, lower case.
+static func region_key(region_name: String) -> String:
+	return region_name.strip_edges().to_lower()
+
+
+## A map's named regions as {name, id, points}, in drawing order: polygon objects of type
+## "region" (any case; Tiled 1.9's "class" too) with a name. Points are map pixels, each a
+## PackedFloat64Array [x, y] (Vector2 is 32-bit).
+func regions(map_name: String) -> Array:
+	var out := []
+	var d = map_data(map_name)
+	if d == null:
+		return out
+	for layer in d.get("layers", []):
+		if typeof(layer) != TYPE_DICTIONARY or layer.get("type") != "objectgroup":
+			continue
+		for obj in layer.get("objects", []):
+			if typeof(obj) != TYPE_DICTIONARY:
+				continue
+			var kind = obj.get("type", "")
+			if kind == null or str(kind) == "":
+				kind = obj.get("class", "")
+			var poly = obj.get("polygon", [])
+			var label := str(obj.get("name", "")).strip_edges()
+			if str(kind).to_lower() != REGION_TYPE or typeof(poly) != TYPE_ARRAY or poly.size() < 3 or label == "":
+				continue
+			var ox := float(obj.get("x", 0.0))
+			var oy := float(obj.get("y", 0.0))
+			var pts := []
+			for p in poly:
+				pts.append(PackedFloat64Array([ox + float(p["x"]), oy + float(p["y"])]))
+			out.append({"name": label, "id": int(obj.get("id", 0)), "points": pts})
+	return out
+
+
+static func _inside(points: Array, x: float, y: float) -> bool:
+	var inside := false
+	var j := points.size() - 1
+	for i in points.size():
+		var a: PackedFloat64Array = points[i]
+		var b: PackedFloat64Array = points[j]
+		if (a[1] > y) != (b[1] > y) and x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]:
+			inside = not inside
+		j = i
+	return inside
+
+
+static func _shape_holds(points: Array, x: float, y: float, period: float) -> bool:
+	if period <= 0.0:
+		return _inside(points, x, y)
+	var x0 := INF
+	var x1 := -INF
+	for p in points:
+		x0 = minf(x0, p[0])
+		x1 = maxf(x1, p[0])
+	var k := ceilf((x0 - x) / period)
+	while x + k * period <= x1:
+		if _inside(points, x + k * period, y):
+			return true
+		k += 1.0
+	return false
+
+
+static func _area(points: Array) -> float:
+	var a := 0.0
+	var j := points.size() - 1
+	for i in points.size():
+		a += (points[j][0] + points[i][0]) * (points[j][1] - points[i][1])
+		j = i
+	return absf(a) / 2.0
+
+
+static func _smaller_region(a: Dictionary, b: Dictionary) -> bool:
+	if a.area != b.area:
+		return a.area < b.area
+	return a.index < b.index
+
+
+## The map's regions holding its pixel (x, y): smallest area first, then drawing order.
+func _regions_holding(map_name: String, x: float, y: float) -> Array:
+	var geo := geometry(map_name)
+	if geo == null:
+		return []
+	# A map that wraps east-west (as the editor draws it): shapes count a turn either way
+	var period := geo.width * geo._px if world_width(map_name) > 0.0 else 0.0
+	var hits := []
+	var all := regions(map_name)
+	for i in all.size():
+		var r: Dictionary = all[i]
+		if _shape_holds(r.points, x, y, period):
+			hits.append({"name": r.name, "id": r.id, "area": _area(r.points), "index": i})
+	hits.sort_custom(_smaller_region)
+	return hits
+
+
+## The named regions holding world point (x, y), seen from map map_name, as {name, map, id}:
+## its own (innermost first), then its parent's, and so on up to the root. Names are
+## compared without regard to case; each is listed once (the first found). null if the map
+## isn't placed. For a cell: var w = cell_to_world(map_name, col, row), then regions_at(map_name, w.x, w.y).
+func regions_at(map_name: String, x: float, y: float) -> Variant:
+	if frame(map_name) == null:
+		return null
+	var out := []
+	var seen := {}
+	var current = map_name
+	while current != null:
+		var p = world_to_pixel(current, x, y)
+		for h in _regions_holding(current, p.x, p.y):
+			var key := region_key(h.name)
+			if not seen.has(key):
+				seen[key] = true
+				out.append({"name": h.name, "map": current, "id": h.id})
+		current = _by_name[current].get("parentMapName")
+	return out
+
+
+## Whether world point (x, y), seen from map map_name, is in the region (any case).
+func in_region(map_name: String, x: float, y: float, region_name: String) -> bool:
+	var found = regions_at(map_name, x, y)
+	if found == null:
+		return false
+	var key := region_key(region_name)
+	for r in found:
+		if region_key(r.name) == key:
+			return true
+	return false
 
 
 # ---------------------------------------------------------------------------

@@ -4,6 +4,7 @@ import {
   mapsAt, originPixel, pixelToCellIndex, pixelToWorld, worldRect, worldToCell, worldToPixel, worldWidth, wrapDelta, WORLD_ORIGIN_TYPE,
 } from '../utils/worldCoords';
 import type { WorldMapSource } from '../utils/worldCoords';
+import { labelPoint, readRegions, regionsAtWorld } from '../utils/regions';
 import { mapFromFile } from '../api/tmjFile';
 import type { TmjMap } from '../types/tmj';
 import type { WorldSet, WorldSetNode } from '../types/worldSet';
@@ -134,6 +135,34 @@ function computeExpected() {
       (out.wrapDelta as unknown[]).push({ root, from, to, delta: _r(wrapDelta(from, to, width)) });
     }
   }
+  // Named regions (#10): from each region's centre, seen from every map there, and on
+  // worlds that wrap, some turns away; also map centres and an unplaced map
+  const regionCases: [string, number, number][] = [];
+  for (const name of placed) {
+    const map = maps.get(name)!, frame = mapFrame(name, nodes, lookup)!;
+    const size = mapPixelSize(map);
+    const centre = pixelToWorld(frame, map, size.width / 2, size.height / 2);
+    regionCases.push([name, _r(centre.x), _r(centre.y)]);
+    for (const r of readRegions(map)) {
+      const at = pixelToWorld(frame, map, labelPoint(r.points).x, labelPoint(r.points).y);
+      const turns = frame.circumference ? [0, -1, 2] : [0];
+      for (const t of turns) {
+        const wx = _r(at.x + t * (frame.circumference ?? 0)), wy = _r(at.y);
+        for (const m of mapsAt(frame.root, wx, wy, nodes, lookup)) regionCases.push([m.name, wx, wy]);
+      }
+    }
+  }
+  // Just past the seam: a region drawn across it holds spots by the other edge too
+  for (const [name, x, y] of [['ring', 30, 90], ['hexring', 40, 50]] as const) {
+    const at = pixelToWorld(mapFrame(name, nodes, lookup)!, maps.get(name)!, x, y);
+    regionCases.push([name, _r(at.x), _r(at.y)]);
+  }
+  regionCases.push(['loose', 0, 0]);
+  const seenCases = new Set<string>();
+  out.regionsAt = regionCases.filter((c) => !seenCases.has(c.join()) && !!seenCases.add(c.join())).map(([name, x, y]) => ({
+    map: name, world: [x, y],
+    regions: regionsAtWorld(name, x, y, nodes, lookup)?.map((h) => [h.name, h.mapName]) ?? null,
+  }));
   for (const [root, x, y] of points) {
     (out.mapsAt as unknown[]).push({
       root, world: [x, y],

@@ -9,8 +9,8 @@
   "tilewidth": 32,
   "tileheight": 32,
   "infinite": false,
-  "nextlayerid": 3,
-  "nextobjectid": 10,
+  "nextlayerid": 4,
+  "nextobjectid": 11,
   "tilesets": [],
   "layers": [
     {
@@ -124,6 +124,47 @@
         0,
         0,
         0
+      ]
+    },
+    {
+      "type": "objectgroup",
+      "id": 3,
+      "name": "Regions",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "draworder": "topdown",
+      "objects": [
+        {
+          "id": 10,
+          "name": "Lighthouse Point",
+          "x": 200,
+          "y": 200,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "polygon": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 120,
+              "y": 0
+            },
+            {
+              "x": 120,
+              "y": 120
+            },
+            {
+              "x": 0,
+              "y": 120
+            }
+          ],
+          "type": "region"
+        }
       ]
     }
   ],

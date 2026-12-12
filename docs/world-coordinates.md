@@ -9,7 +9,7 @@ alone. Three implementations follow it and are checked against each other:
 |---|---|---|
 | **Godot 4 addon** (GDScript) | `clients/godot/addons/worldset_coords/` | Any Godot 4 project, every export platform |
 | **Python package** | `clients/python/worldset_coords/` | Scripts, servers (no dependencies) |
-| **Editor** (TypeScript, the reference) | `frontend/src/utils/worldCoords.ts` | The status bar and Inspect card |
+| **Editor** (TypeScript, the reference) | `frontend/src/utils/worldCoords.ts`, `regions.ts` | The status bar and Inspect card |
 
 Another language only needs to follow the steps below and pass the shared test suite
 ([Conformance](#conformance)).
@@ -25,7 +25,8 @@ A world set is a folder (see [File Format](file-format.md)):
   `{col, row}`, the optional `parentOffset` `{x, y}`, and `z`.
 - `maps/<map>.tmj`: Tiled JSON. You need `orientation`, `width`, `height`, `tilewidth`,
   `tileheight`, for hex maps `hexsidelength`, `staggeraxis`, `staggerindex`, the custom
-  properties `metersPerUnit`, `scale` and `units`, and from the root map `wrapX` and the origin object.
+  properties `metersPerUnit`, `scale` and `units`, from the root map `wrapX` and the origin object,
+  and for [regions](#7-named-regions) the polygon objects of type `region`.
 
 A map without a node is not placed, and has no world position. Nor does a map whose chain of
 parents is broken (a missing map or anchor, a loop) or one that has no cell size.
@@ -219,6 +220,28 @@ Heights (z) are already absolute: meters above sea level, in each map's height f
 
 ---
 
+## 7. Named regions
+
+A [region](regions.md) is a polygon object of type `region` (any case; Tiled 1.9 writes it as
+`class`) with three corners or more and a name. Its corners are the object's `x`, `y` plus each
+`polygon` point, in map pixels. A region with an empty name (after trimming) doesn't count.
+
+**Regions at a world point, seen from map M.** Start with the list empty, then for M, its
+parent, its grandparent and so on up to the root:
+
+1. Convert the point to a pixel of that map (world to pixel, as above).
+2. Find the map's regions that hold the pixel, by the even-odd rule. On a map with `wrapX` that
+   can wrap, also try the pixel a whole number of turns (`width` × the cell-space pitch in x, in
+   pixels) east or west, so a region drawn across the seam holds spots by the other edge too.
+3. Sort them by area (shoelace formula, in pixels), smallest first; equal areas keep drawing
+   order (layers bottom to top, objects in file order).
+4. Append each one whose name isn't in the list yet. Names compare trimmed and in lower case.
+
+The result is innermost first, the map's own regions before those of the maps above. A map
+that isn't placed has no answer (null / `None`).
+
+---
+
 ## Using the libraries
 
 === "Godot 4"
@@ -234,6 +257,8 @@ Heights (z) are already absolute: meters above sea level, in each map's height f
     for m in ws.maps_at(ws.roots()[0], w.x, w.y):         # most detailed first
         print(m.name, " z ", m.z, " at pixel ", m.pixel)
     var h = ws.world_height(ws.roots()[0], w.x, w.y)     # ground height in meters, or null
+    for r in ws.regions_at("nauram-town", w.x, w.y):    # [{name, map, id}], innermost first
+        print(r.name, " (drawn on ", r.map, ")")
     ```
 
 === "Python"
@@ -250,6 +275,8 @@ Heights (z) are already absolute: meters above sea level, in each map's height f
     ws.world_to_cell("nauram-town", x, y)      # (col, row) or None
     [m.name for m in ws.maps_at(ws.roots[0], x, y)]
     ws.world_height(ws.roots[0], x, y)         # ground height in meters, or None
+    [r.name for r in ws.regions_at("nauram-town", x, y)]   # innermost first
+    ws.in_region("nauram-town", x, y, "the bowl")          # any case
     ```
 
 Both offer: `cell_size`, `roots`, `frame`, `pixel_to_world`, `cell_to_world`, `world_to_pixel`,
@@ -261,6 +288,12 @@ Both offer: `cell_size`, `roots`, `frame`, `pixel_to_world`, `cell_to_world`, `w
 folder ([format](file-format.md#world-heights)); `world_heights(root)` gives the raster itself. Both
 give `null` / `None` when the root has no heights, or off the raster.
 
+`regions_at(map, x, y)` lists the [named regions](#7-named-regions) holding world point (x, y),
+seen from `map`: its own, innermost first, then those of the maps above it. Each comes with the
+map it's drawn on and its object ID. For a cell, pass `cell_to_world(map, col, row)`; for "where
+in the world", pass the first of `maps_at`. `in_region(map, x, y, name)` asks about one region,
+ignoring case, and `regions(map)` gives a map's own regions with their corners.
+
 ---
 
 ## Conformance
@@ -268,7 +301,8 @@ give `null` / `None` when the root has no heights, or off the raster.
 `clients/conformance/` holds a small world set, `Conformance/`, and `expected.json`, the
 reference implementation's answers for it. The world set covers square and both kinds of hex
 map, offsets, Z levels, imperial units, a file without `metersPerUnit`, a second root without an
-origin object, an unplaced map, and worlds that wrap. Answers are in meters and should match within 1e-6.
+origin object, an unplaced map, worlds that wrap, and named regions (nested, inherited, the same
+name in another case, equal areas, a region across the seam). Answers are in meters and should match within 1e-6.
 
 CI runs all three implementations against it: pytest for Python, a headless Godot for the addon,
 and Vitest for the reference. The scale table has one source, `frontend/src/data/mapScales.json`, which the editor and its server

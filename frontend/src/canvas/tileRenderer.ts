@@ -7,12 +7,12 @@ import { drawLine } from './lineRenderer';
 import type { LineStyleFn } from './lineRenderer';
 import { CONTOUR_TYPE } from '../utils/lines';
 import { CEILING_TYPE } from '../utils/ceilings';
-import { isRegion } from '../utils/regions';
+import { isRegion, labelPoint } from '../utils/regions';
 import { WORLD_ORIGIN_TYPE } from '../utils/worldCoords';
 import type { TmjMap, TmjTileLayer, TmjObjectLayer } from '../types/tmj';
 import { isTileLayer, isObjectLayer } from '../types/tmj';
 import type { ViewState } from './canvasUtils';
-import { getTileInfo, objectColor } from './canvasUtils';
+import { getTileInfo, isPointObject, objectColor } from './canvasUtils';
 import { MIN_SYMBOL_CELL_PX, symbolInk, symbolStamp, tileSymbol } from './terrainSymbols';
 
 const BACKGROUND = '#141414';
@@ -156,29 +156,109 @@ function drawObjectLayer(
   lineStyle?: LineStyleFn,
 ): void {
   for (const obj of layer.objects) {
-    if (!obj.visible || obj.type === CONTOUR_TYPE || obj.type === CEILING_TYPE || isRegion(obj) || obj.type === WORLD_ORIGIN_TYPE) continue; // drawn by the editor
+    if (!obj.visible || isEditorDrawn(obj)) continue;
     if (obj.polyline) {
       const style = lineStyle?.(obj);
       if (style) drawLine(ctx, obj, zoom, style.cls, style.pixelsPerMeter, { exclude: style.exclude });
       continue;
     }
-    drawObjectMarker(ctx, obj, tileW, zoom);
+    drawObjectShape(ctx, obj, Math.max(4, tileW / 4), zoom);
+  }
+  drawObjectNames(ctx, layer.objects, zoom);
+}
+
+/** Objects the editor draws itself (contours, ceilings, regions, the world origin), not the map renderers. */
+export function isEditorDrawn(obj: TmjObjectLayer['objects'][0]): boolean {
+  return obj.type === CONTOUR_TYPE || obj.type === CEILING_TYPE || isRegion(obj) || obj.type === WORLD_ORIGIN_TYPE;
+}
+
+/** Name font for area objects: a little smaller than region names, so regions stand out. */
+const _NAME_FONT = "500 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+/** Room left around a name inside its shape, in screen pixels. */
+const _NAME_MARGIN_PX = 4;
+/** The least on-screen height a shape needs for its name. */
+const _NAME_MIN_HEIGHT_PX = 14;
+
+/**
+ * Draw the names of a layer's area objects (polygons, rectangles, ellipses) at their
+ * centres, in the style of region names. After the shapes, so a neighbour's fill doesn't
+ * cover a name. A name is drawn only when it fits inside its shape's bounds at this zoom:
+ * maps with hundreds of named buildings or fields stay readable, and names appear as
+ * you zoom in.
+ */
+export function drawObjectNames(
+  ctx: CanvasRenderingContext2D,
+  objects: TmjObjectLayer['objects'],
+  zoom: number,
+): void {
+  let fontSet = false;
+  for (const obj of objects) {
+    const name = obj.name?.trim();
+    if (!name || !obj.visible || isEditorDrawn(obj) || obj.polyline || obj.gid !== undefined || isPointObject(obj)) continue;
+    let at: { x: number; y: number };
+    let w: number;
+    let h: number;
+    if (obj.polygon && obj.polygon.length > 0) {
+      const pts = obj.polygon.map((p) => ({ x: obj.x + p.x, y: obj.y + p.y }));
+      const xs = pts.map((p) => p.x);
+      const ys = pts.map((p) => p.y);
+      w = Math.max(...xs) - Math.min(...xs);
+      h = Math.max(...ys) - Math.min(...ys);
+      at = labelPoint(pts);
+    } else {
+      w = obj.width;
+      h = obj.height;
+      at = { x: obj.x + w / 2, y: obj.y + h / 2 };
+    }
+    if (h * zoom < _NAME_MIN_HEIGHT_PX) continue;
+    if (!fontSet) {
+      ctx.font = _NAME_FONT;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      fontSet = true;
+    }
+    if (ctx.measureText(name).width > w * zoom - 2 * _NAME_MARGIN_PX) continue;
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round'; // no spikes on letters like "w"
+    ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+    ctx.strokeText(name, at.x * zoom, at.y * zoom);
+    ctx.fillStyle = _lighten(objectColor(obj.type));
+    ctx.fillText(name, at.x * zoom, at.y * zoom);
+  }
+  if (fontSet) {
+    ctx.textAlign = 'start';
+    ctx.textBaseline = 'alphabetic';
+    ctx.lineJoin = 'miter';
   }
 }
 
-function drawObjectMarker(
+/** A type colour mixed halfway to white, for text over a dark outline. */
+function _lighten(color: string): string {
+  const m = color.match(/rgb\((\d+),(\d+),(\d+)\)/);
+  if (!m) return color;
+  const mix = (c: string) => Math.round((Number(c) + 255) / 2);
+  return `rgb(${mix(m[1])},${mix(m[2])},${mix(m[3])})`;
+}
+
+/**
+ * Draw one object that isn't a line: a point as a filled circle of `pointRadius` map
+ * pixels with its initial; an ellipse, polygon or rectangle as a translucent fill with an
+ * outline, coloured by type; a tile object as a small square. Shared by the square and
+ * hex renderers.
+ */
+export function drawObjectShape(
   ctx: CanvasRenderingContext2D,
   obj: TmjObjectLayer['objects'][0],
-  tileW: number,
+  pointRadius: number,
   zoom: number,
 ): void {
   const color = objectColor(obj.type);
   ctx.strokeStyle = color;
   ctx.lineWidth = 2;
 
-  if (obj.point || (obj.width === 0 && obj.height === 0)) {
+  if (isPointObject(obj)) {
     // Filled circle
-    const r = Math.max(4, tileW / 4) * zoom;
+    const r = pointRadius * zoom;
     const cx = obj.x * zoom;
     const cy = obj.y * zoom;
     ctx.fillStyle = color;
@@ -208,10 +288,10 @@ function drawObjectMarker(
     ctx.stroke();
   } else if (obj.gid !== undefined) {
     // Tile object — small filled square
-    const s = Math.max(6, tileW / 3) * zoom;
+    const s = Math.max(6, pointRadius * 4 / 3) * zoom;
     ctx.fillStyle = color;
     ctx.fillRect(obj.x * zoom, obj.y * zoom, s, s);
-    drawLabel(ctx, obj.name.charAt(0), (obj.x + s / 2) * zoom, (obj.y + s / 2) * zoom);
+    drawLabel(ctx, obj.name.charAt(0), obj.x * zoom + s / 2, obj.y * zoom + s / 2);
   } else {
     // Rectangle
     const x = obj.x * zoom;
@@ -221,7 +301,6 @@ function drawObjectMarker(
     ctx.fillStyle = hexToRgba(color, 0.24);
     ctx.fillRect(x, y, w, h);
     ctx.strokeRect(x, y, w, h);
-    drawLabel(ctx, obj.name.charAt(0), x + w / 2, y + h / 2);
   }
 }
 

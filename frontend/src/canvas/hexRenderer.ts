@@ -8,15 +8,11 @@
 
 import { drawLine } from './lineRenderer';
 import type { LineStyleFn } from './lineRenderer';
-import { CONTOUR_TYPE } from '../utils/lines';
-import { CEILING_TYPE } from '../utils/ceilings';
-import { isRegion } from '../utils/regions';
-import { WORLD_ORIGIN_TYPE } from '../utils/worldCoords';
 import type { TmjMap, TmjTileLayer, TmjObjectLayer } from '../types/tmj';
 import { isTileLayer, isObjectLayer } from '../types/tmj';
 import type { ViewState } from './canvasUtils';
-import { getTileInfo, objectColor } from './canvasUtils';
-import { drawLabel } from './tileRenderer';
+import { getTileInfo } from './canvasUtils';
+import { drawLabel, drawObjectNames, drawObjectShape, isEditorDrawn } from './tileRenderer';
 import type { HexLayout } from './hexGeometry';
 import { hexLayout, hexTopLeft, hexPolygon } from './hexGeometry';
 import { MIN_SYMBOL_CELL_PX, symbolInk, symbolStamp, tileSymbol } from './terrainSymbols';
@@ -252,22 +248,15 @@ function drawHexObjectLayer(
   lineStyle?: LineStyleFn,
 ): void {
   for (const obj of layer.objects) {
-    if (!obj.visible || obj.type === CONTOUR_TYPE || obj.type === CEILING_TYPE || isRegion(obj) || obj.type === WORLD_ORIGIN_TYPE) continue; // drawn by the editor
+    if (!obj.visible || isEditorDrawn(obj)) continue;
     if (obj.polyline) {
       const style = lineStyle?.(obj);
       if (style) drawLine(ctx, obj, zoom, style.cls, style.pixelsPerMeter, { exclude: style.exclude });
       continue;
     }
-    if (obj.point || (obj.width === 0 && obj.height === 0)) {
-      const color = objectColor(obj.type);
-      const r = 6 * zoom;
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(obj.x * zoom, obj.y * zoom, r, 0, Math.PI * 2);
-      ctx.fill();
-      drawLabel(ctx, obj.name.charAt(0), obj.x * zoom, obj.y * zoom);
-    }
+    drawObjectShape(ctx, obj, 6, zoom);
   }
+  drawObjectNames(ctx, layer.objects, zoom);
 }
 
 // ---------------------------------------------------------------------------

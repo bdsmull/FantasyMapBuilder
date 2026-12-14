@@ -29,6 +29,9 @@ export function cornerRemovable(points: readonly unknown[], selectedPoint: numbe
   return selectedPoint !== null && selectedPoint >= 0 && selectedPoint < points.length && points.length > min;
 }
 
+/** The layer new roads and rivers go on when the active layer isn't an object layer. */
+export const LINE_LAYER = 'Roads and rivers';
+
 export function isLine(o: TmjObject): boolean {
   return Array.isArray(o.polyline) && o.polyline.length >= 2 && o.type !== CONTOUR_TYPE;
 }

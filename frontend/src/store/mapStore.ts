@@ -33,7 +33,8 @@ import { useWorldSetStore } from './worldSetStore';
 import { blendSeam, joinSeam, onOwnTurn, withWrap, wrapPixelX, wrapProblem, wrapsX } from '../utils/worldWrap';
 
 /** Object layer new lines go into when the active layer isn't an object layer. */
-export const LINE_LAYER = 'Roads and rivers';
+export { LINE_LAYER } from '../utils/lines';
+import { LINE_LAYER } from '../utils/lines';
 
 /** One changed height sample, for undo/redo. */
 export interface HeightChange {
@@ -396,7 +397,11 @@ type StoreSet = (partial: Partial<MapStore> | ((state: MapStore) => Partial<MapS
 /** Apply a layer structure change as one undo step. */
 /** The map's layers with a named object layer on top (added if missing), and that layer's index. */
 /** The layer new shapes go into when the active layer isn't an object layer. */
-const SHAPE_LAYER = 'Shapes';
+import { SHAPE_LAYER } from '../utils/shapes';
+import { layerForTool, layerSuitsTool } from '../utils/toolLayers';
+
+/** The layer (by ID) each tool was last used on, per map: `<map>\0<tool>` → layer ID. For this session only. */
+const _toolLayers = new Map<string, number>();
 
 function _topObjectLayer(mapData: TmjMap, name: string, color: string): { layers: TmjLayer[]; index: number; nextlayerid: number } {
   const index = mapData.layers.findIndex((l) => isObjectLayer(l) && l.name === name);
@@ -1170,7 +1175,15 @@ export const useMapStore = create<MapStore>((set, get) => ({
 
   setActiveLayer: (index) => set({ activeLayerIndex: index }),
   setActiveGid: (gid) => set({ activeGid: gid }),
-  setTool: (tool) => set({ selectedTool: tool }),
+  setTool: (tool) => {
+    const { mapData, mapName, selectedTool, activeLayerIndex } = get();
+    if (!mapData || tool === selectedTool) { set({ selectedTool: tool }); return; }
+    // Remember the layer the old tool was on, and move to one that suits the new tool
+    const leaving = mapData.layers[activeLayerIndex];
+    if (leaving?.id !== undefined && layerSuitsTool(selectedTool, leaving)) _toolLayers.set(`${mapName}\u0000${selectedTool}`, leaving.id);
+    const index = layerForTool(mapData, tool, activeLayerIndex, _toolLayers.get(`${mapName}\u0000${tool}`));
+    set(index === null ? { selectedTool: tool } : { selectedTool: tool, activeLayerIndex: index });
+  },
   setZoom: (zoom) => set({ zoom: Math.max(0.1, Math.min(16, zoom)) }),
   setPan: (pan) => set({ pan }),
   setShowGrid: (show) => set({ showGrid: show }),

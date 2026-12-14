@@ -33,9 +33,9 @@ Hidden layers can still be edited: tools act on the selected layer whether it's 
 
 ### Roads and rivers
 
-Lines (roads and rivers) follow the fixed **Roads & rivers** row instead of their layer's
-checkbox: when it's on, every line shows, whatever layer it's on, along with faded lines from
-parent and child maps. See [Roads & Rivers](roads-rivers.md#showing-lines).
+A layer's lines (roads and rivers) also follow **Show → This map → Roads & rivers**: hiding
+either the layer or the row hides them. Faded lines from parent and child maps have rows of their
+own under **Maps above** and **Maps below**. See [Roads & Rivers](roads-rivers.md#showing-lines).
 
 The **Terrain symbols** row above it shows or hides the symbols on terrain tiles (see
 [Tilesets](tilesets.md#terrain-symbols)).

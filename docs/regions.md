@@ -20,7 +20,7 @@ Choose the **Regions** tool (`6`).
 | Delete the region | **Delete region**, or `Delete` with no corner selected |
 
 Each change is one undo step. New regions go on a **Regions** object layer, which is created
-when it's needed. Hide the layer, or untick **Show → Regions**, to hide them. The Regions tool
+when it's needed. Hide the layer, or untick **Show → This map → Regions**, to hide them. The Regions tool
 always shows them.
 
 Each region is drawn as a tinted area with a colored outline and its name. The color comes from

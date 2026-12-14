@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useMapStore } from '../store/mapStore';
 import { useWorldSetStore } from '../store/worldSetStore';
+import { shownOverlays, useViewStore } from '../store/viewStore';
 import { scaleLabel, resolveUnits } from '../data/mapScales';
 import { navigateToMap } from '../utils/navigation';
 import { useCursorStore } from '../store/cursorStore';
@@ -14,11 +15,12 @@ import { formatWorld, pixelToWorld } from '../utils/worldCoords';
 import { wrapPixelX } from '../utils/worldWrap';
 
 export const StatusBar: React.FC = () => {
-  const { mapData, mapName, mapWorldSet, isDirty, zoom, heights, elevationView } = useMapStore();
+  const { mapData, mapName, mapWorldSet, isDirty, zoom, heights } = useMapStore();
   const ceilingCtx = useCeilingContext();
   const frame = useWorldFrame();
   const surface = useWorldSurfaceStore();
-  const children = elevationView.showChildren && surface.key === surfaceKey(mapWorldSet, mapName) ? surface.children : [];
+  const childHeights = useViewStore((s) => shownOverlays(s).childHeights);
+  const children = childHeights && surface.key === surfaceKey(mapWorldSet, mapName) ? surface.children : [];
   const pointer = useCursorStore((s) => s.mapPos);
   // A drag may run past the edge of a wrapped map: read out the place itself
   const cursor = pointer && mapData ? { x: wrapPixelX(mapData, pointer.x), y: pointer.y } : null;

@@ -96,6 +96,10 @@ On a parent map, each child shows as its **footprint**: its real area, with its 
   A region, contour or ceiling you have started goes across them too, and their corners and
   outlines can be dragged there.
 - The **status bar** shows a link to the parent map; click it to go back up.
+- **Hide them** with **Show → Maps below → Footprints** (or the whole **Maps below** group) to
+  work on the parent's own cells under a child map. Footprints are then neither drawn nor
+  clicked, so painting, filling and the other tools work there as anywhere else. Open a child
+  from the hierarchy panel, or with **Inspect**, whose card has an **Open** button per child.
 
 ### Exact placement
 
@@ -164,8 +168,8 @@ map can [start from its parent's terrain](#starting-from-the-parents-terrain).
 With the parent open:
 
 - **On the map**, cells that disagree get a dashed amber outline; ones that can only be
-  compared for water vs. land get a red one. The **Show** section's **Terrain vs. child maps**
-  turns the outlines off and on, and says how many cells differ.
+  compared for water vs. land get a red one. **Show → Maps below → Terrain vs. child
+  maps** turns the outlines off and on, and says how many cells differ.
 - **Inspect** a cell to see why, e.g. *'andra' is mostly Dense Forest (70%) here*.
 - **The Terrain tool's panel** lists the differences by child map, with **Update from child
   maps**: it paints each amber cell with the child's main terrain there, on the layer that

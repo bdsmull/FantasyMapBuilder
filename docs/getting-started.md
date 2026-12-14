@@ -187,14 +187,28 @@ The **Layers** section lists the map's layers, top first.
   and the **Opacity** slider.
 
 The **Show** section sets what's drawn over the map, whatever tool you're using; nothing in it
-changes the map:
+changes the map. It's grouped by where things come from:
 
-- **Roads & rivers** — every road and river on the map, plus those from parent and child maps
-  (see [Roads & Rivers](roads-rivers.md#showing-lines))
-- **Terrain vs. child maps** — outlines on cells whose terrain disagrees with the child map over
-  them (see [World Sets](world-sets.md#terrain)); shown when the map has child maps
-- **Elevation** with its opacity, hillshade and child maps; **Water**; **Flow** with its stream
-  detail (see [Elevation](elevation.md#viewing-heights))
+- **This map**
+  - **Terrain symbols**, **Roads & rivers** and **Regions**, from this map's shown layers (see
+    [Roads & Rivers](roads-rivers.md#showing-lines) and [Regions](regions.md))
+  - **Elevation** with its opacity and hillshade; **Water**; **Flow** with its stream detail;
+    **Headroom** (see [Elevation](elevation.md#viewing-heights))
+- **Maps above** (when the map has a parent)
+  - **Roads & rivers** — the parent's and grandparents' lines, faded
+- **Maps below** (when the map has child maps)
+  - **Footprints** — child maps' outlines and names. Turn them off to paint, fill or edit this
+    map's cells under a child map: footprints are then neither drawn nor clicked (see
+    [World Sets](world-sets.md#footprints)).
+  - **Elevation** — child maps' heights inside their footprints
+  - **Roads & rivers** — child maps' lines, faded
+  - **Terrain vs. child maps** — outlines on cells whose terrain disagrees with the child map
+    over them (see [World Sets](world-sets.md#terrain))
+
+**Maps above** and **Maps below** each have a checkbox of their own that hides the whole group
+without changing its rows, like a layer group in Tiled. It shows partly checked when only some
+rows are on. A group with no maps in it isn't shown. Every row and group is remembered in this
+browser.
 
 ---
 

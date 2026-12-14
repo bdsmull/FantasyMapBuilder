@@ -66,16 +66,21 @@ them, so roads can run into towns.
 
 ## Showing lines
 
-The **Roads & rivers** row in the left panel's **Show** section shows or hides all lines:
+The left panel's **Show** section has a **Roads & rivers** row in each of its groups:
 
-- **On** — the lines on this map's shown layers, plus faded lines from parent and child maps
-- **Off** — no lines
+- **This map** — the lines on this map's shown layers
+- **Maps above** — the parent's and grandparents' lines, faded, inside this map's area
+- **Maps below** — child maps' lines, faded, inside their footprints
+
+A line is hidden where a more detailed map refines it, so its refined copy shows there instead.
+If that map's lines are hidden, the original shows there itself, so a road never has a gap: with
+**Maps below → Roads & rivers** off, this map's roads run through the child maps' footprints.
 
 A layer's own checkbox wins: hiding a layer hides its roads and rivers too, whatever the row
 says, and they can't be picked until it's shown again. A single line hidden in Tiled
-(`visible: false` on the object) stays hidden. Choosing Roads, or Water → Rivers, turns the
-row on.
-The count beside it shows lines on this map and from other maps.
+(`visible: false` on the object) stays hidden. Choosing Roads, or Water → Rivers, turns
+**This map → Roads & rivers** on; the other maps' rows stay as you left them.
+Each row's count shows how many lines it has.
 
 ---
 

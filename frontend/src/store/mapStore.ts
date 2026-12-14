@@ -182,13 +182,13 @@ export interface MapStore {
   // ---- Spot heights (each change is one undo step) ----
   /** Add a spot height at map pixel (x, y) to the "Spot heights" layer (created if needed); returns its object ID. */
   addSpotHeight: (x: number, y: number, cm: number, reachCells: number) => number | null;
-  updateSpotHeight: (id: number, changes: { name?: string; cm?: number; reachCells?: number }) => void;
+  updateSpotHeight: (id: number, changes: { name?: string; cm?: number; reachCells?: number }, merge?: string) => void;
   deleteSpotHeight: (id: number) => void;
 
   // ---- Water bodies (each change is one undo step) ----
   /** Add a water body (lake, sea) at map pixel (x, y) to the "Water" layer (created if needed); returns its object ID. */
   addWaterBody: (x: number, y: number, cm: number) => number | null;
-  updateWaterBody: (id: number, changes: { name?: string; cm?: number; x?: number; y?: number }) => void;
+  updateWaterBody: (id: number, changes: { name?: string; cm?: number; x?: number; y?: number }, merge?: string) => void;
   deleteWaterBody: (id: number) => void;
   /** Turn the automatic sea (ground below 0 m connected to the map's edge) on or off for this map. */
   setSea: (on: boolean) => void;
@@ -196,13 +196,13 @@ export interface MapStore {
   // ---- Contour lines (each change is one undo step) ----
   /** Add a contour (map-pixel points) to the "Contours" layer (created if needed); returns its object ID. */
   addContour: (points: Pt[], closed: boolean, cm: number, reachCells: number) => number | null;
-  updateContour: (id: number, changes: { name?: string; cm?: number; reachCells?: number; points?: Pt[]; closed?: boolean }) => void;
+  updateContour: (id: number, changes: { name?: string; cm?: number; reachCells?: number; points?: Pt[]; closed?: boolean }, merge?: string) => void;
   deleteContour: (id: number) => void;
 
   // ---- Ceilings (#45; object changes are one undo step each) ----
   /** Add a ceiling object (a closed shape, map pixels) to the "Ceilings" layer (created if needed); returns its object ID. */
   addCeiling: (points: Pt[], headroomCm: number) => number | null;
-  updateCeiling: (id: number, changes: { name?: string; headroomCm?: number; points?: Pt[] }) => void;
+  updateCeiling: (id: number, changes: { name?: string; headroomCm?: number; points?: Pt[] }, merge?: string) => void;
   deleteCeiling: (id: number) => void;
   /** Set the map's own headroom or floor thickness (cm), or remove it (null). Saved with the map. */
   setMapLength: (property: 'headroom' | 'slab', cm: number | null) => void;
@@ -210,7 +210,7 @@ export interface MapStore {
   // ---- Named regions (#10; each change is one undo step) ----
   /** Add a region (a closed shape, map pixels) to the "Regions" layer (created if needed); returns its object ID. */
   addRegion: (points: Pt[], name: string) => number | null;
-  updateRegion: (id: number, changes: { name?: string; points?: Pt[] }) => void;
+  updateRegion: (id: number, changes: { name?: string; points?: Pt[] }, merge?: string) => void;
   deleteRegion: (id: number) => void;
 
   // ---- World origin (#9): a point object on a root map ----
@@ -289,7 +289,7 @@ export interface MapStore {
    * Rename or move a point object (one undo step). An empty name is ignored: a point
    * keeps a name. Positions are map pixels.
    */
-  updatePoint: (id: number, changes: { name?: string; x?: number; y?: number }) => void;
+  updatePoint: (id: number, changes: { name?: string; x?: number; y?: number }, merge?: string) => void;
 
   // ---- Undo/redo ----
   undo: () => void;
@@ -655,7 +655,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
     return id;
   },
 
-  updateSpotHeight: (id, changes) => {
+  updateSpotHeight: (id, changes, merge) => {
     const { mapData, activeLayerIndex } = get();
     if (!mapData) return;
     let found = false;
@@ -680,7 +680,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
         }),
       };
     });
-    if (found) _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid);
+    if (found) _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid, merge);
   },
 
   deleteSpotHeight: (id) => {
@@ -709,7 +709,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
     return id;
   },
 
-  updateWaterBody: (id, changes) => {
+  updateWaterBody: (id, changes, merge) => {
     const { mapData, activeLayerIndex } = get();
     if (!mapData) return;
     let found = false;
@@ -728,7 +728,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
         }),
       };
     });
-    if (found) _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid);
+    if (found) _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid, merge);
   },
 
   deleteWaterBody: (id) => {
@@ -765,7 +765,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
     return id;
   },
 
-  updateContour: (id, changes) => {
+  updateContour: (id, changes, merge) => {
     const { mapData, activeLayerIndex } = get();
     if (!mapData) return;
     let found = false;
@@ -792,7 +792,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
         }),
       };
     });
-    if (found) _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid);
+    if (found) _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid, merge);
   },
 
   deleteContour: (id) => {
@@ -822,7 +822,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
     return id;
   },
 
-  updateCeiling: (id, changes) => {
+  updateCeiling: (id, changes, merge) => {
     const { mapData, activeLayerIndex } = get();
     if (!mapData) return;
     if (changes.points && changes.points.length < 3) return;
@@ -841,7 +841,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
         }),
       };
     });
-    if (found) _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid);
+    if (found) _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid, merge);
   },
 
   deleteCeiling: (id) => {
@@ -870,7 +870,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
     return id;
   },
 
-  updateRegion: (id, changes) => {
+  updateRegion: (id, changes, merge) => {
     const { mapData, activeLayerIndex } = get();
     if (!mapData) return;
     if (changes.points && changes.points.length < 3) return;
@@ -888,7 +888,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
         }),
       };
     });
-    if (found) _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid);
+    if (found) _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid, merge);
   },
 
   deleteRegion: (id) => {
@@ -1297,7 +1297,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
     });
   },
 
-  updatePoint: (id, changes) => {
+  updatePoint: (id, changes, merge) => {
     const { mapData, activeLayerIndex } = get();
     if (!mapData) return;
     const name = changes.name?.trim();
@@ -1313,7 +1313,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
         })),
       };
     });
-    if (found) _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid);
+    if (found) _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid, merge);
   },
 
   removeObject: (layerIndex, objectId) => {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useWorldSetStore } from '../../store/worldSetStore';
 import { useMapStore } from '../../store/mapStore';
 import { activateWorldSet, navigateToMap, openWorldSet } from '../../utils/navigation';
@@ -285,17 +285,13 @@ export const WorldSetDialog: React.FC<Props> = ({
     }
   };
 
-  const handleFloorSlabChange = async (meters: number | null) => {
-    setLoading(true);
+  // The floor thickness applies as you type: each change is saved after the one before, so
+  // the last value typed is the one saved
+  const slabSaves = useRef<Promise<void>>(Promise.resolve());
+  const handleFloorSlabChange = (meters: number | null) => {
     setError('');
-    try {
-      setFloorSlab(meters);
-      await saveWorldSet();
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setLoading(false);
-    }
+    setFloorSlab(meters);
+    slabSaves.current = slabSaves.current.then(() => saveWorldSet()).catch((e) => setError(String(e)));
   };
 
   const handleRemoveNode = async (mapName: string) => {
@@ -684,7 +680,7 @@ export const WorldSetDialog: React.FC<Props> = ({
                   const v = parseHeightToCm(t, worldSetUnits);
                   return v !== null && v >= 0 ? v : null;
                 }}
-                commit="blur"
+                commit="change"
                 width={60}
                 title={`Between Z levels: a level's ceiling is the floor above less this. Maps can set their own (Height tool, Ceiling mode). Blank: ${formatHeight(DEFAULT_SLAB_CM, worldSetUnits)}.`}
                 onChange={(v) => handleFloorSlabChange(v === 'unset' ? null : v / 100)}

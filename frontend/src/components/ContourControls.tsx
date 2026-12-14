@@ -66,18 +66,18 @@ export const ContourControls: React.FC<{ units: UnitSystem }> = ({ units }) => {
           </div>
           <label style={{ display: 'block', marginBottom: 4 }}>
             Name{' '}
-            <ValueField value={selected.name} format={(s) => s} parse={(t) => t.trim()} commit="blur" width={110}
-              title="Optional name" onChange={(n) => updateContour(selected.id, { name: n })} />
+            <ValueField key={selected.id} value={selected.name} format={(s) => s} parse={(t) => t.trim()} commit="live" width={110}
+              title="Optional name" onChange={(n, merge) => updateContour(selected.id, { name: n }, merge)} />
           </label>
           <label style={{ display: 'block', marginBottom: 4 }}>
             Height ({unit}){' '}
-            <ValueField value={selected.cm} format={heightText} parse={parseHeight} commit="blur"
-              title="This contour's height (Enter to apply)" onChange={(v) => updateContour(selected.id, { cm: v })} />
+            <ValueField key={selected.id} value={selected.cm} format={heightText} parse={parseHeight} commit="live"
+              title="This contour's height" onChange={(v, merge) => updateContour(selected.id, { cm: v }, merge)} />
           </label>
           <label style={{ display: 'block', marginBottom: 4 }}>
             Reach (cells){' '}
-            <ValueField value={selected.reachCells} format={String} parse={parseReach} commit="blur" width={50}
-              title="How far this contour pulls the surface (Enter to apply)" onChange={(c) => updateContour(selected.id, { reachCells: c })} />
+            <ValueField key={selected.id} value={selected.reachCells} format={String} parse={parseReach} commit="live" width={50}
+              title="How far this contour pulls the surface" onChange={(c, merge) => updateContour(selected.id, { reachCells: c }, merge)} />
           </label>
           <label
             style={{ display: 'block', marginBottom: 4 }}

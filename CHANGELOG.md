@@ -55,8 +55,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Polygon objects drawn as dots**: Tiled saves a polygon with zero width and height, so the
   editor took every polygon for a point and drew a small dot with a letter at one corner
   instead of the shape. Polygons (buildings, fields, land use…) now draw as a tinted shape with
-  an outline, coloured by type. Hex maps also draw rectangles, ellipses and polygons now; they
-  used to draw only points.
+  an outline, coloured by type, with its name in the middle when the name fits inside the
+  shape at the current zoom. Hex maps also draw rectangles, ellipses and polygons now; they
+  used to draw only points. A tile object's initial no longer drifts off its square when zoomed.
 - **Elevation lost when a map was opened again**: clicking the open map again (in the world set
   hierarchy, say) cleared its elevation, and the Height tool stayed on "Loading elevation…" until
   another map was opened. Opening a map now always loads its elevation, the open one included.

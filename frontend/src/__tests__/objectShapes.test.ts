@@ -12,12 +12,12 @@ const obj = (o: Partial<TmjObject>): TmjObject => ({ id: 1, name: 'Near west fie
 const polygon = obj({ polygon: [{ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 30, y: 20 }, { x: 0, y: 20 }] });
 
 /** A canvas context that records the calls made to it, with their arguments. */
-function recorder() {
+function recorder(textWidth = 5) {
   const calls: Array<[string, unknown[]]> = [];
   const ctx = new Proxy({ canvas: { width: 400, height: 300 } } as Record<string, unknown>, {
     get: (t, k: string) => {
       if (k in t) return t[k];
-      if (k === 'measureText') return () => ({ width: 5 });
+      if (k === 'measureText') return () => ({ width: textWidth });
       return (...a: unknown[]) => { calls.push([k, a]); };
     },
     set: (t, k: string, v) => { t[k] = v; return true; },
@@ -45,7 +45,7 @@ describe('objects drawn by their shape', () => {
     const r = recorder();
     render(r.ctx, withObjects(map, [polygon]), { view: { zoom: 1, pan: { x: 0, y: 0 } }, showGrid: false, onImageLoad: () => undefined });
     expect(r.calls.filter(([k]) => k === 'arc')).toEqual([]);
-    expect(r.calls.filter(([k]) => k === 'fillText')).toEqual([]); // no initial
+    expect(r.calls.filter(([k]) => k === 'fillText').map(([, a]) => a)).toEqual([['Near west field', 55, 50]]); // its name, not an initial
     const path = r.calls.filter(([k]) => k === 'moveTo' || k === 'lineTo').map(([, a]) => a);
     expect(path).toEqual([[40, 40], [70, 40], [70, 60], [40, 60]]);
     expect(r.calls.some(([k]) => k === 'closePath')).toBe(true);
@@ -62,5 +62,42 @@ describe('objects drawn by their shape', () => {
     const r = recorder();
     renderHexMap(r.ctx, withObjects(hex, [obj({ width: 30, height: 20 })]), { view: { zoom: 1, pan: { x: 0, y: 0 } }, showGrid: false, onImageLoad: () => undefined });
     expect(r.calls.filter(([k]) => k === 'strokeRect').map(([, a]) => a)).toEqual([[40, 40, 30, 20]]);
+  });
+
+  const names = (r: ReturnType<typeof recorder>) => r.calls.filter(([k]) => k === 'fillText').map(([, a]) => a[0]);
+  const draw = (r: ReturnType<typeof recorder>, objects: TmjObject[], zoom = 1) =>
+    renderTileMap(r.ctx, withObjects(square, objects), { view: { zoom, pan: { x: 0, y: 0 } }, showGrid: false, onImageLoad: () => undefined });
+
+  it("draws an area's name only when it fits inside the shape at this zoom", () => {
+    // The polygon is 30 × 20 map pixels; a name 40 px wide needs 48 with the margins
+    let r = recorder(40);
+    draw(r, [polygon], 1);
+    expect(names(r)).toEqual([]);
+    r = recorder(40);
+    draw(r, [polygon], 2);
+    expect(names(r)).toEqual(['Near west field']);
+  });
+
+  it('leaves out names of shapes too short on screen, unnamed shapes, and hidden ones', () => {
+    const flat = obj({ polygon: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 10 }, { x: 0, y: 10 }] }); // 10 px tall
+    const r = recorder();
+    draw(r, [flat, obj({ ...polygon, name: '  ' }), obj({ ...polygon, visible: false })]);
+    expect(names(r)).toEqual([]);
+  });
+
+  it('names rectangles and ellipses at their centres, in place of the old initial', () => {
+    const r = recorder();
+    draw(r, [obj({ name: 'Market', width: 40, height: 30 }), obj({ name: 'Round tower', ellipse: true, width: 40, height: 40, x: 100 })]);
+    expect(r.calls.filter(([k]) => k === 'fillText').map(([, a]) => a)).toEqual([['Market', 60, 55], ['Round tower', 120, 60]]);
+  });
+
+  it("a tile object's initial sits on its square at any zoom", () => {
+    const r = recorder();
+    draw(r, [obj({ name: 'Statue', gid: 1, x: 10, y: 10 })], 4);
+    const square = r.calls.filter(([k]) => k === 'fillRect').slice(-1)[0]?.[1] as number[]; // after the background
+    const initial = r.calls.filter(([k]) => k === 'fillText').map(([, a]) => a as [string, number, number])[1];
+    expect(initial[0]).toBe('S');
+    expect(initial[1]).toBeGreaterThanOrEqual(square[0]);
+    expect(initial[1]).toBeLessThanOrEqual(square[0] + square[2]);
   });
 });

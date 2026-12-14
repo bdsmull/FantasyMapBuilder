@@ -1,9 +1,8 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useMapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
 import type { ShapeMode } from '../store/viewStore';
 import { isObjectLayer } from '../types/tmj';
-import type { TmjProperty } from '../types/tmj';
 import { readShapes } from '../utils/shapes';
 import type { FreeShape } from '../utils/shapes';
 import { labelPoint } from '../utils/regions';
@@ -12,6 +11,7 @@ import { removeShapeCorner } from '../tools/shapeTool';
 import { MIN_SHAPE_CORNERS } from '../tools/shapeEditor';
 import { DeleteCornerButton } from './DeleteCornerButton';
 import { ValueField } from './SpotHeightControls';
+import { PropertiesEditor } from './PropertiesEditor';
 
 const _note: React.CSSProperties = { color: '#888', marginBottom: 4 };
 const _section: React.CSSProperties = { borderTop: '1px solid #333', paddingTop: 4, marginBottom: 6 };
@@ -45,58 +45,6 @@ const Swatch: React.FC<{ type: string }> = ({ type }) => (
   <span style={{ display: 'inline-block', width: 10, height: 10, flex: '0 0 10px', background: objectColor(type), opacity: 0.8 }} />
 );
 
-/** A property's value as text, and back (null when the text doesn't fit its type). */
-const _format = (p: TmjProperty) => String(p.value);
-function _parse(p: TmjProperty, text: string): TmjProperty['value'] | null {
-  if (p.type === 'int') return /^\s*-?\d+\s*$/.test(text) ? parseInt(text, 10) : null;
-  if (p.type === 'float') return text.trim() !== '' && Number.isFinite(Number(text)) ? Number(text) : null;
-  if (p.type === 'bool') return text === 'true' ? true : text === 'false' ? false : null;
-  return text;
-}
-
-/** The selected shape's custom properties: edit a value, remove one, add one (text). */
-const ShapeProperties: React.FC<{ shape: FreeShape }> = ({ shape }) => {
-  const updateShape = useMapStore((s) => s.updateShape);
-  const [newName, setNewName] = useState('');
-  const props = shape.object.properties ?? [];
-  const set = (next: TmjProperty[], merge?: string) => updateShape(shape.id, { properties: next }, merge);
-  const taken = props.some((p) => p.name === newName.trim());
-  const add = () => {
-    const name = newName.trim();
-    if (!name || taken) return;
-    set([...props, { name, type: 'string', value: '' }]);
-    setNewName('');
-  };
-  return (
-    <div style={{ marginBottom: 6 }}>
-      <div style={{ color: '#aaa', marginBottom: 2 }}>Properties</div>
-      {props.length === 0 && <div style={_note}>None yet.</div>}
-      {props.map((p, i) => (
-        <div key={p.name} className="shape-prop">
-          <span title={`${p.name} (${p.type})`}>{p.name}</span>
-          {p.type === 'bool' ? (
-            <input type="checkbox" checked={p.value === true} aria-label={p.name}
-              onChange={(e) => set(props.map((q, k) => (k === i ? { ...q, value: e.target.checked } : q)))} />
-          ) : (
-            <ValueField value={p} format={_format} commit="live" width={110} label={p.name}
-              parse={(t) => { const v = _parse(p, t); return v === null ? null : { ...p, value: v }; }}
-              title={`${p.name}: a ${p.type === 'int' ? 'whole number' : p.type === 'float' ? 'number' : 'text'}`}
-              onChange={(q: TmjProperty, merge?: string) => set(props.map((r, k) => (k === i ? q : r)), merge)} />
-          )}
-          <button className="btn-secondary btn-small" title={`Remove ${p.name}`} aria-label={`Remove ${p.name}`}
-            onClick={() => set(props.filter((_, k) => k !== i))}>×</button>
-        </div>
-      ))}
-      <div className="shape-prop" style={{ marginTop: 4 }}>
-        <input type="text" value={newName} placeholder="New property" style={{ width: 144 }} aria-label="New property name"
-          title="A property's name, e.g. stories, material, use or note (Enter to add)"
-          onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} />
-        <button className="btn-secondary btn-small" disabled={!newName.trim() || taken}
-          title={taken ? 'The shape already has this property' : 'Add a text property'} onClick={add}>Add</button>
-      </div>
-    </div>
-  );
-};
 
 /**
  * The Shapes tool's panel (#63): what a click does, the type for new shapes, the selected
@@ -162,7 +110,8 @@ export const ShapeControls: React.FC = () => {
               title="The shape's type: house, field, square… It sets the colour"
               onChange={(t, merge) => updateShape(selected.id, { type: t }, merge)} />
           </label>
-          <ShapeProperties shape={selected} />
+          <PropertiesEditor properties={selected.object.properties ?? []}
+            onChange={(properties, merge) => updateShape(selected.id, { properties }, merge)} />
           {mode === 'select' && <div style={_note}>Click a corner to select it.</div>}
           <DeleteCornerButton points={selected.points} min={MIN_SHAPE_CORNERS} noun="corner" shape="shape" remove={removeShapeCorner} />
           <button className="btn-danger" style={{ fontSize: 11 }} title="Delete this shape (Delete)"

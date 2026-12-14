@@ -53,6 +53,7 @@ nav:
     - Roads & Rivers: roads-rivers.md
     - Regions: regions.md
     - Shapes: shapes.md
+    - Prop locations: props.md
   - Core Concepts:
     - Overview: concepts.md
     - Map Types: map-types.md

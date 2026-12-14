@@ -1,4 +1,5 @@
 import type { LineClass } from '../data/lineClasses';
+import type { LocationKind } from '../data/locationKinds';
 
 /** A single map's placement within a world set. */
 export interface WorldSetNode {
@@ -28,6 +29,8 @@ export interface WorldSet {
   generation?: { seed: number; featureSizeM: number; roughness?: number };
   /** Road and river classes for this world set's maps (#6). Absent = the built-in set. */
   lineClasses?: LineClass[];
+  /** Prop location kinds for this world set's maps (#85). Absent = the built-in set. */
+  locationKinds?: LocationKind[];
   /**
    * Floor thickness between Z levels, in meters (#45): a level's ceiling is the floor
    * of the level above less this. A map's own `slab` property overrides it. Absent = 0.3 m.

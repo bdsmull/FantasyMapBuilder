@@ -230,14 +230,15 @@ label.show-group-header:hover { color: #ccc; }
 .tool-panel { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .tool-panel-body { flex: 1; overflow-y: auto; }
 
-/* Shapes tool panel (#63) */
-.shape-controls { padding: 6px 8px; font-size: 12px; }
-.shape-controls input[type="text"] { padding: 2px 4px; font-size: 12px; }
+/* Shapes (#63) and Points (#85) tool panels */
+.shape-controls, .point-controls { padding: 6px 8px; font-size: 12px; }
+.shape-controls input[type="text"], .point-controls input[type="text"], .point-controls select { padding: 2px 4px; font-size: 12px; }
 .shape-field { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
 .shape-field > span:first-child { width: 36px; color: #bbb; }
-.shape-prop { display: flex; align-items: center; gap: 4px; margin-bottom: 2px; }
-.shape-prop > span { width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #bbb; }
-.shape-controls .btn-small { padding: 1px 7px; font-size: 11px; line-height: 16px; min-height: 22px; }
+.point-controls .shape-field > span:first-child { width: 58px; }
+.prop-row { display: flex; align-items: center; gap: 4px; margin-bottom: 2px; }
+.prop-row > span { width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #bbb; }
+.btn-secondary.btn-small, .btn-danger.btn-small { padding: 1px 7px; font-size: 11px; line-height: 16px; min-height: 22px; }
 
 /* Inspector (Inspect tool) */
 .inspector-card {

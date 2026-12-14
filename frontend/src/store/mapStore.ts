@@ -26,9 +26,11 @@ import type { Pt } from '../utils/lines';
 import { CEILING_LAYER, CEILING_TYPE, isCeiling, ceilingProperties, ceilingShape, withLengthProperty } from '../utils/ceilings';
 import { REGION_LAYER, REGION_TYPE, isRegion, regionShape } from '../utils/regions';
 import { isFreeShape, layerForShapeType, shapeFields } from '../utils/shapes';
+import { applyLocation, isLocation, readGroupRules, readLocation, withGroupRule, withLocation } from '../utils/locations';
+import type { GroupRule, LocationChanges } from '../utils/locations';
 import { WORLD_ORIGIN_LAYER, WORLD_ORIGIN_NAME, WORLD_ORIGIN_TYPE, defaultOriginPixel, findWorldOrigin } from '../utils/worldCoords';
 import { useWorldSetStore } from './worldSetStore';
-import { blendSeam, joinSeam, onOwnTurn, withWrap, wrapProblem, wrapsX } from '../utils/worldWrap';
+import { blendSeam, joinSeam, onOwnTurn, withWrap, wrapPixelX, wrapProblem, wrapsX } from '../utils/worldWrap';
 
 /** Object layer new lines go into when the active layer isn't an object layer. */
 export const LINE_LAYER = 'Roads and rivers';
@@ -104,6 +106,8 @@ export interface LayerSnapshot {
   layers: TmjLayer[];
   activeLayerIndex: number;
   nextlayerid: number;
+  /** The map's custom properties, when the step changed them too (null: it had none). */
+  properties?: TmjProperty[] | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -249,6 +253,19 @@ export interface MapStore {
    */
   updateShape: (id: number, changes: { points?: Pt[]; name?: string; type?: string; properties?: TmjProperty[] }, merge?: string) => void;
   deleteShape: (id: number) => void;
+
+  // ---- Prop locations (#85): doors, chests, spawn points… (each change is one undo step) ----
+  /**
+   * Add a location on an object layer: a point, or a rectangle when it has a footprint.
+   * Returns its ID, or null when the layer isn't an object layer.
+   */
+  addLocation: (layerIndex: number, fields: { x: number; y: number; type: string; name: string; facing?: number; footprint?: { w: number; l: number } | null; properties?: TmjProperty[] }) => number | null;
+  /** Change a location (see utils/locations.ts). `merge`: as for updateShape. */
+  updateLocation: (id: number, changes: LocationChanges, merge?: string) => void;
+  /** Set how many of a group's locations are used (null: the default, exactly one). `merge`: as for updateShape. */
+  setGroupRule: (group: string, rule: GroupRule | null, merge?: string) => void;
+  /** Rename a group on every location in it, and its rule. One undo step; `merge`: as for updateShape. */
+  renameGroup: (from: string, to: string, merge?: string) => void;
 
   // ---- Editor state actions ----
   setActiveLayer: (index: number) => void;
@@ -399,16 +416,24 @@ function _originObject(id: number, x: number, y: number): TmjObject {
   return { id, name: WORLD_ORIGIN_NAME, type: WORLD_ORIGIN_TYPE, x, y, width: 0, height: 0, visible: true, point: true };
 }
 
-function _commitLayers(set: StoreSet, get: () => MapStore, layers: TmjLayer[], active: number, nextlayerid: number, merge?: string): void {
+function _commitLayers(
+  set: StoreSet, get: () => MapStore, layers: TmjLayer[], active: number, nextlayerid: number, merge?: string,
+  properties?: TmjProperty[],
+): void {
   const { mapData, activeLayerIndex, past } = get();
   if (!mapData) return;
-  const after: LayerSnapshot = { layers, activeLayerIndex: active, nextlayerid };
+  const withProps = properties !== undefined;
+  const after: LayerSnapshot = { layers, activeLayerIndex: active, nextlayerid, ...(withProps ? { properties: properties.length ? properties : null } : {}) };
   // A live edit continuing the last step (same key) extends it: one undo step per edit
   const last = past[past.length - 1];
   const extend = merge !== undefined && last?.type === 'layers' && last.merge === merge;
-  const before: LayerSnapshot = extend ? last.before : { layers: mapData.layers, activeLayerIndex, nextlayerid: mapData.nextlayerid };
+  const before: LayerSnapshot = extend ? last.before : {
+    layers: mapData.layers, activeLayerIndex, nextlayerid: mapData.nextlayerid,
+    ...(withProps ? { properties: mapData.properties?.length ? mapData.properties : null } : {}),
+  };
+  const props = withProps ? (properties.length ? { properties } : { properties: undefined }) : {};
   set({
-    mapData: { ...mapData, layers, nextlayerid },
+    mapData: { ...mapData, layers, nextlayerid, ...props },
     activeLayerIndex: active,
     isDirty: true,
     past: [...(extend ? past.slice(0, -1) : past), { type: 'layers', before, after, merge }],
@@ -418,7 +443,8 @@ function _commitLayers(set: StoreSet, get: () => MapStore, layers: TmjLayer[], a
 
 /** Fields besides the layer list that a layer undo/redo restores. */
 function _layerExtras(mapData: TmjMap, snap: LayerSnapshot): Partial<MapStore> {
-  return { activeLayerIndex: snap.activeLayerIndex, mapData: { ...mapData, layers: snap.layers, nextlayerid: snap.nextlayerid } };
+  const props = snap.properties !== undefined ? { properties: snap.properties ?? undefined } : {};
+  return { activeLayerIndex: snap.activeLayerIndex, mapData: { ...mapData, layers: snap.layers, nextlayerid: snap.nextlayerid, ...props } };
 }
 
 // ---------------------------------------------------------------------------
@@ -961,6 +987,51 @@ export const useMapStore = create<MapStore>((set, get) => ({
     if (!mapData) return;
     const properties = withLengthProperty(mapData.properties, property, cm);
     set({ mapData: { ...mapData, ...(properties.length ? { properties } : { properties: undefined }) }, isDirty: true });
+  },
+
+  addLocation: (layerIndex, fields) => {
+    const { mapData, activeLayerIndex } = get();
+    const layer = mapData?.layers[layerIndex];
+    if (!mapData || !layer || !isObjectLayer(layer)) return null;
+    const id = mapData.nextobjectid;
+    const base: TmjObject = { id, name: '', type: '', x: 0, y: 0, width: 0, height: 0, visible: true, point: true };
+    const at = wrapPixelX(mapData, fields.x);
+    const object = applyLocation(base, { ...fields, x: at, footprint: fields.footprint ?? null });
+    const layers = updateObjectLayer(mapData.layers, layerIndex, (objects) => [...objects, object]);
+    _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid);
+    set((state) => ({ mapData: state.mapData && { ...state.mapData, nextobjectid: id + 1 } }));
+    return id;
+  },
+
+  updateLocation: (id, changes, merge) => {
+    const { mapData, activeLayerIndex } = get();
+    if (!mapData) return;
+    const next = withLocation(mapData, id, changes.x !== undefined ? { ...changes, x: wrapPixelX(mapData, changes.x) } : changes);
+    if (next !== mapData) _commitLayers(set, get, next.layers, activeLayerIndex, mapData.nextlayerid, merge);
+  },
+
+  setGroupRule: (group, rule, merge) => {
+    const { mapData, activeLayerIndex } = get();
+    if (!mapData || !group.trim()) return;
+    const properties = withGroupRule(mapData.properties, readGroupRules(mapData), group.trim(), rule);
+    _commitLayers(set, get, mapData.layers, activeLayerIndex, mapData.nextlayerid, merge, properties);
+  },
+
+  renameGroup: (from, to, merge) => {
+    const { mapData, activeLayerIndex } = get();
+    const name = to.trim();
+    if (!mapData || !name || name === from) return;
+    const layers = mapData.layers.map((layer) => (!isObjectLayer(layer) ? layer : {
+      ...layer,
+      objects: layer.objects.map((o) => (isLocation(o) && readLocation(o, 0).group === from ? applyLocation(o, { group: name }) : o)),
+    }));
+    const rules = readGroupRules(mapData);
+    let properties = mapData.properties ?? [];
+    if (rules[from]) {
+      properties = withGroupRule(properties, rules, from, null);
+      properties = withGroupRule(properties, readGroupRules({ ...mapData, properties }), name, rules[from]);
+    }
+    _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid, merge, properties);
   },
 
   addShape: (points, fields) => {

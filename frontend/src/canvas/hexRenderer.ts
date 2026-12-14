@@ -12,7 +12,9 @@ import type { TmjMap, TmjTileLayer, TmjObjectLayer } from '../types/tmj';
 import { isTileLayer, isObjectLayer } from '../types/tmj';
 import type { ViewState } from './canvasUtils';
 import { getTileInfo } from './canvasUtils';
-import { drawLabel, drawObjectNames, drawObjectShape, isEditorDrawn } from './tileRenderer';
+import { drawIfLocation, drawLabel, drawObjectNames, drawObjectShape, isEditorDrawn } from './tileRenderer';
+import { BUILTIN_LOCATION_KINDS } from '../data/locationKinds';
+import type { LocationKind } from '../data/locationKinds';
 import type { HexLayout } from './hexGeometry';
 import { hexLayout, hexTopLeft, hexPolygon } from './hexGeometry';
 import { MIN_SYMBOL_CELL_PX, symbolInk, symbolStamp, tileSymbol } from './terrainSymbols';
@@ -45,6 +47,8 @@ export interface HexRenderOptions {
   afterTileLayers?: (ctx: CanvasRenderingContext2D) => void;
   /** How to draw line objects (roads, rivers); without it they are skipped. */
   lineStyle?: LineStyleFn;
+  /** The prop location kinds in force (#85); the built-in ones when not given. */
+  locationKinds?: LocationKind[];
   /** Draw only part of the map, without clearing the canvas (see RenderOptions in tileRenderer.ts). */
   part?: 'ground' | 'objects';
 }
@@ -105,6 +109,7 @@ export function renderHexMap(
   options: HexRenderOptions,
 ): void {
   const { view, showGrid, showSymbols, onImageLoad, afterTileLayers, lineStyle, part } = options;
+  const kinds = options.locationKinds ?? BUILTIN_LOCATION_KINDS;
   const { zoom, pan } = view;
   const layout = hexLayout(map);
 
@@ -129,7 +134,7 @@ export function renderHexMap(
       if (isTileLayer(layer)) {
         drawHexTileLayer(ctx, map, layer, layout, zoom, onImageLoad, vis, !!showSymbols);
       } else if (isObjectLayer(layer)) {
-        drawHexObjectLayer(ctx, layer, zoom, lineStyle);
+        drawHexObjectLayer(ctx, layer, zoom, kinds, lineStyle);
       }
       ctx.globalAlpha = 1;
     }
@@ -245,6 +250,7 @@ function drawHexObjectLayer(
   ctx: CanvasRenderingContext2D,
   layer: TmjObjectLayer,
   zoom: number,
+  kinds: LocationKind[],
   lineStyle?: LineStyleFn,
 ): void {
   for (const obj of layer.objects) {
@@ -254,9 +260,10 @@ function drawHexObjectLayer(
       if (style) drawLine(ctx, obj, zoom, style.cls, style.pixelsPerMeter, { exclude: style.exclude });
       continue;
     }
+    if (drawIfLocation(ctx, obj, kinds, zoom)) continue;
     drawObjectShape(ctx, obj, 6, zoom);
   }
-  drawObjectNames(ctx, layer.objects, zoom);
+  drawObjectNames(ctx, layer.objects, zoom, kinds);
 }
 
 // ---------------------------------------------------------------------------

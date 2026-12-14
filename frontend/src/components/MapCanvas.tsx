@@ -17,11 +17,13 @@ import { centredPan, isPointObject, screenToTile } from '../canvas/canvasUtils';
 import type { ViewState } from '../canvas/canvasUtils';
 import { mod, reachShifts, seamDelta, turnReach, unrolledHex, wrapPixelX, wrapsX, wrapView } from '../utils/worldWrap';
 import { mapPixelSize } from '../utils/worldCoords';
-import { isObjectLayer } from '../types/tmj';
 import type { TmjMap } from '../types/tmj';
 import type { MapPoint, Tool } from '../tools/baseTool';
 import { terrainTool } from '../tools/terrainTool';
-import { pointTool, worldOriginMarker, withPointAt } from '../tools/pointTool';
+import { FACING_HANDLE_PX, pointTool, worldOriginMarker, withPointAt } from '../tools/pointTool';
+import { facingPoint, footprintCorners, readLocations } from '../utils/locations';
+import { resolveLocationKinds } from '../data/locationKinds';
+import { LOCATION_MARKER_PX } from '../canvas/locationRenderer';
 import { heightTool } from '../tools/heightTool';
 import { inspectTool } from '../tools/inspectTool';
 import { roadsTool } from '../tools/lineTool';
@@ -342,7 +344,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
 
     // A point being dragged (Points tool) is drawn where it's going
     // …and a shape being moved, turned or reshaped (Shapes tool)
-    const pointed = pointDrag ? withPointAt(store.mapData, pointDrag.id, pointDrag.x, pointDrag.y) : store.mapData;
+    const pointed = pointDrag ? withPointAt(store.mapData, pointDrag.id, pointDrag.x, pointDrag.y, pointDrag.facing) : store.mapData;
     const map = shapeDrag && shapeDrag.id >= 0 ? withShapePoints(pointed, shapeDrag.id, shapeDrag.points) : pointed;
     const { zoom, pan } = store;
     const { heights, elevationView } = store;
@@ -350,6 +352,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     // Roads and rivers: the world set's classes when this map belongs to the active one
     const lineClasses = resolveLineClasses(store.mapWorldSet === activeWorldSetName ? worldSetStore.activeWorldSet?.lineClasses : undefined);
     const ppm = pixelsPerMeter(map, resolveMetersPerUnit(map, defaultUnits));
+    const locationKinds = resolveLocationKinds(store.mapWorldSet === activeWorldSetName ? worldSetStore.activeWorldSet?.locationKinds : undefined);
     const openRect = mapExtent(map);
     const worldTurnPx = worldTurn(map, related);
     // Roads and rivers: the shown maps' above and below (faded), then this map's on shown
@@ -379,6 +382,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
       const opts = {
         view,
         part,
+        locationKinds,
         showGrid: store.showGrid,
         showSymbols,
         onImageLoad: () => { clearHexTileCache(); requestAnimationFrame(render); },
@@ -566,23 +570,49 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
         ctx.restore();
       }
 
-      // Points tool: a ring around the selected point
+      // Points tool: a ring around the selected point, its footprint outlined, and the
+      // handle that turns it (#85)
       if (store.selectedTool === 'point' && selectedObjectId !== null) {
-        for (const layer of map.layers) {
-          const o = isObjectLayer(layer) && layer.visible ? layer.objects.find((x) => x.id === selectedObjectId) : undefined;
-          if (!o) continue;
-          const x = o.x * view.zoom + view.pan.x, y = o.y * view.zoom + view.pan.y;
+        const loc = readLocations(map).find((l) => l.id === selectedObjectId);
+        if (loc) {
+          const sx = (p: { x: number; y: number }) => ({ x: p.x * view.zoom + view.pan.x, y: p.y * view.zoom + view.pan.y });
+          const c = sx(loc);
           ctx.save();
+          const corners = footprintCorners(loc);
+          if (corners) {
+            ctx.beginPath();
+            corners.map(sx).forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+            ctx.closePath();
+            ctx.setLineDash([4, 3]);
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = '#ffd400';
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
           ctx.beginPath();
-          ctx.arc(x, y, 9, 0, Math.PI * 2);
+          ctx.arc(c.x, c.y, LOCATION_MARKER_PX + 1, 0, Math.PI * 2);
           ctx.lineWidth = 4;
           ctx.strokeStyle = 'rgba(0, 0, 0, 0.6)';
           ctx.stroke();
           ctx.lineWidth = 2;
           ctx.strokeStyle = '#ffd400';
           ctx.stroke();
+          const h = sx(facingPoint(loc, FACING_HANDLE_PX / view.zoom));
+          const stalk = sx(facingPoint(loc, (LOCATION_MARKER_PX + 1) / view.zoom));
+          ctx.beginPath();
+          ctx.moveTo(stalk.x, stalk.y);
+          ctx.lineTo(h.x, h.y);
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = 'rgba(255, 212, 0, 0.9)';
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(h.x, h.y, 5, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffd400';
+          ctx.fill();
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = '#000';
+          ctx.stroke();
           ctx.restore();
-          break;
         }
       }
 

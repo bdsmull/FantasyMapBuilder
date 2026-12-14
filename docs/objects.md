@@ -30,7 +30,7 @@ doesn't know share one color).
 
 | Task | How |
 |---|---|
-| Place a point | **Points** tool (`5`): click the map where the point goes (not on another point's marker). It goes on the active object layer, named "Point N", and is selected |
+| Place a point | **Points** tool (`5`): click the map where the point goes (not on another point's marker). It goes on the active object layer and is selected. With **New** set to **Plain point** it's named "Point N"; with a kind (door, chest …) it's a [prop location](props.md) |
 | Select a point | **Points** tool: click its marker (a yellow ring shows it's selected), or its name in the tool panel's **On this map** list, which also centres the map on it. `Esc` deselects |
 | Rename a point | Select it and type the new name in the tool panel. It changes as you type |
 | Move a point | **Points** tool: drag it. A click without moving only selects it. Points on a child map's footprint can be selected and dragged too |
@@ -58,6 +58,7 @@ shows them.
 | Water | point, type `water`; `height` (m) | A lake or sea: water fills the basin around it up to this surface |
 | Road or river | polyline, type = class ID (e.g. `major-road`); optional `widths`, `refines` | A line with real-world width |
 | Region | polygon, type `region`; the name is the object's name | A named area; spots inside it, and on maps placed inside it, are in it ([Regions](regions.md)) |
+| Prop location | point or rectangle; type = kind ID (e.g. `chest`); `rotation` = facing; optional `chance`, `group` | A spot a game may fill ([Prop locations](props.md)) |
 
 All other objects are kept exactly as they are. See
 [File Format](file-format.md#editor-custom-properties).

@@ -18,8 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - **Select** a shape by clicking inside it (the smallest where they overlap), or from the
     panel's list. Drag it to move it, the handle above it to turn it, a corner to reshape it,
     a side's midpoint to add a corner.
-  - **Edit** its name, type and properties in the panel; delete corners or the whole shape.
-    Every change is one undo step.
+  - **Edit** its name, type and properties in the panel. They apply as you type, with one undo
+    step per visit to a field. Delete corners or the whole shape. Every change can be undone.
   - Stored as plain Tiled polygons. Regions, contours and ceilings keep their own tools.
 - **Colours for common shape types**, by kind: dwellings, work buildings, trade and civic,
   worship, stone and military, farmland, green spaces and paved places. They used to share one

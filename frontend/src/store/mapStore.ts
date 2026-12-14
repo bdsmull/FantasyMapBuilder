@@ -88,8 +88,12 @@ type UndoStep =
    * the map's east-west wrap changed with it (turning it on joins the heights at the seam).
    */
   | { type: 'heights'; changes: HeightChange[]; whole?: WholeHeights; wrap?: { before: boolean; after: boolean } }
-  /** Layer structure change (add, delete, rename, move): the layer list before and after. */
-  | { type: 'layers'; before: LayerSnapshot; after: LayerSnapshot };
+  /**
+   * Layer structure change (add, delete, rename, move): the layer list before and after.
+   * `merge`: a key for live edits (typing in a field); the next change with the same key
+   * extends this step instead of adding one.
+   */
+  | { type: 'layers'; before: LayerSnapshot; after: LayerSnapshot; merge?: string };
 
 /**
  * Layer list for undo. Layers are replaced (never mutated) on edit, so keeping the
@@ -240,9 +244,10 @@ export interface MapStore {
   addShape: (points: Pt[], fields: { name: string; type: string }) => number | null;
   /**
    * Change a free shape: its corners (the rotation is then part of them), name, type, or
-   * custom properties (replacing them all).
+   * custom properties (replacing them all). `merge`: changes with the same key in a row are
+   * one undo step (the panel's live fields: one step per visit to a field).
    */
-  updateShape: (id: number, changes: { points?: Pt[]; name?: string; type?: string; properties?: TmjProperty[] }) => void;
+  updateShape: (id: number, changes: { points?: Pt[]; name?: string; type?: string; properties?: TmjProperty[] }, merge?: string) => void;
   deleteShape: (id: number) => void;
 
   // ---- Editor state actions ----
@@ -394,16 +399,19 @@ function _originObject(id: number, x: number, y: number): TmjObject {
   return { id, name: WORLD_ORIGIN_NAME, type: WORLD_ORIGIN_TYPE, x, y, width: 0, height: 0, visible: true, point: true };
 }
 
-function _commitLayers(set: StoreSet, get: () => MapStore, layers: TmjLayer[], active: number, nextlayerid: number): void {
+function _commitLayers(set: StoreSet, get: () => MapStore, layers: TmjLayer[], active: number, nextlayerid: number, merge?: string): void {
   const { mapData, activeLayerIndex, past } = get();
   if (!mapData) return;
-  const before: LayerSnapshot = { layers: mapData.layers, activeLayerIndex, nextlayerid: mapData.nextlayerid };
   const after: LayerSnapshot = { layers, activeLayerIndex: active, nextlayerid };
+  // A live edit continuing the last step (same key) extends it: one undo step per edit
+  const last = past[past.length - 1];
+  const extend = merge !== undefined && last?.type === 'layers' && last.merge === merge;
+  const before: LayerSnapshot = extend ? last.before : { layers: mapData.layers, activeLayerIndex, nextlayerid: mapData.nextlayerid };
   set({
     mapData: { ...mapData, layers, nextlayerid },
     activeLayerIndex: active,
     isDirty: true,
-    past: [...past, { type: 'layers', before, after }],
+    past: [...(extend ? past.slice(0, -1) : past), { type: 'layers', before, after, merge }],
     future: [],
   });
 }
@@ -982,7 +990,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
     return id;
   },
 
-  updateShape: (id, changes) => {
+  updateShape: (id, changes, merge) => {
     const { mapData, activeLayerIndex } = get();
     if (!mapData) return;
     if (changes.points && changes.points.length < 3) return;
@@ -1009,7 +1017,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
         }),
       };
     });
-    if (found) _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid);
+    if (found) _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid, merge);
   },
 
   deleteShape: (id) => {

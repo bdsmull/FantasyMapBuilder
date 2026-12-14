@@ -43,9 +43,11 @@ In **Select** mode:
 | Delete the shape | **Delete shape**, or `Delete` with no corner selected |
 | Deselect | `Esc`, or click outside every shape |
 
-The panel shows the selected shape's **Name**, **Type** and **Properties**. Edit a property's
-value and press `Enter`; **×** removes it; type a name under them and press **Add** for a new
-text property (e.g. `stories`, `material`, `use`, `note`). Each change is one undo step.
+The panel shows the selected shape's **Name**, **Type** and **Properties**. They change the shape
+as you type or pick from the list: there's nothing to apply, and selecting another shape keeps
+what you entered. A number that's only half typed (shown in red) isn't applied. **×** removes
+a property; type a name under them and press **Add** for a new text property (e.g. `stories`,
+`material`, `use`, `note`). Each visit to a field is one undo step, however much you type.
 
 Shapes on hidden layers, or hidden in Tiled, can't be selected. They're greyed out in the list.
 

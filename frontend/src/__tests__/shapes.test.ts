@@ -150,6 +150,21 @@ describe('shapes in the store', () => {
     expect(readShapes(s().mapData!)).toHaveLength(1);
   });
 
+  it('live edits with the same key are one undo step; a new key starts another', () => {
+    const o = rect('house', 0, 0, 10, 10);
+    s().loadMap(square([objects('Town', 1, [o])]), 'm', 'ws');
+    for (const t of ['w', 'wa', 'warehouse']) s().updateShape(o.id, { type: t }, 'visit-1');
+    expect(s().past).toHaveLength(1);
+    s().updateShape(o.id, { name: 'Old store' }, 'visit-2');
+    s().updateShape(o.id, { points: [{ x: 0, y: 0 }, { x: 5, y: 0 }, { x: 5, y: 5 }] }); // no key: its own step
+    s().updateShape(o.id, { name: 'Old stores' }, 'visit-2'); // after another step: not merged into the earlier one
+    expect(s().past).toHaveLength(4);
+    s().undo(); s().undo(); s().undo();
+    expect(readShapes(s().mapData!)[0]).toMatchObject({ type: 'warehouse', name: '' });
+    s().undo();
+    expect(readShapes(s().mapData!)[0]).toMatchObject({ type: 'house' });
+  });
+
   it("doesn't change regions, contours or points through the shape actions", () => {
     const region = rect(REGION_TYPE, 0, 0, 10, 10);
     s().loadMap(square([objects('Regions', 1, [region])]), 'm', 'ws');

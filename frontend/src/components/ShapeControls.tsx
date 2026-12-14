@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useMapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
 import type { ShapeMode } from '../store/viewStore';
@@ -10,7 +10,6 @@ import { labelPoint } from '../utils/regions';
 import { objectColor } from '../canvas/canvasUtils';
 import { removeShapeCorner } from '../tools/shapeTool';
 import { MIN_SHAPE_CORNERS } from '../tools/shapeEditor';
-import { ValueField } from './SpotHeightControls';
 import { DeleteCornerButton } from './DeleteCornerButton';
 
 const _note: React.CSSProperties = { color: '#888', marginBottom: 4 };
@@ -54,12 +53,43 @@ function _parse(p: TmjProperty, text: string): TmjProperty['value'] | null {
   return text;
 }
 
+let _visits = 0;
+
+/**
+ * A field that changes the shape as you type or pick from its list: no Enter needed, and
+ * nothing waits to be applied when you select another shape. Each visit to the field (from
+ * focusing it) is one undo step. Text that doesn't parse (a half-typed number) is shown in
+ * red and not applied. Shows the shape's value again when it changes from elsewhere (undo).
+ */
+function LiveField<T>({ value, format, parse, onChange, label, title, width, list }: {
+  value: T; format: (v: T) => string; parse: (text: string) => T | null;
+  onChange: (v: T, merge: string) => void; label: string; title: string; width: number; list?: string;
+}) {
+  const [text, setText] = useState(format(value));
+  const visit = useRef(`shape-field-${++_visits}`);
+  useEffect(() => {
+    const p = parse(text);
+    if (p === null || format(p) !== format(value)) setText(format(value));
+  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  const parsed = parse(text);
+  return (
+    <input type="text" value={text} list={list} title={title} aria-label={label}
+      style={{ width, borderColor: parsed === null ? '#c44' : undefined }}
+      onFocus={() => { visit.current = `shape-field-${++_visits}`; }}
+      onChange={(e) => {
+        setText(e.target.value);
+        const v = parse(e.target.value);
+        if (v !== null && format(v) !== format(value)) onChange(v, visit.current);
+      }} />
+  );
+}
+
 /** The selected shape's custom properties: edit a value, remove one, add one (text). */
 const ShapeProperties: React.FC<{ shape: FreeShape }> = ({ shape }) => {
   const updateShape = useMapStore((s) => s.updateShape);
   const [newName, setNewName] = useState('');
   const props = shape.object.properties ?? [];
-  const set = (next: TmjProperty[]) => updateShape(shape.id, { properties: next });
+  const set = (next: TmjProperty[], merge?: string) => updateShape(shape.id, { properties: next }, merge);
   const taken = props.some((p) => p.name === newName.trim());
   const add = () => {
     const name = newName.trim();
@@ -78,10 +108,10 @@ const ShapeProperties: React.FC<{ shape: FreeShape }> = ({ shape }) => {
             <input type="checkbox" checked={p.value === true} aria-label={p.name}
               onChange={(e) => set(props.map((q, k) => (k === i ? { ...q, value: e.target.checked } : q)))} />
           ) : (
-            <ValueField value={p} format={_format} commit="blur" width={110}
+            <LiveField value={p} format={_format} width={110} label={p.name}
               parse={(t) => { const v = _parse(p, t); return v === null ? null : { ...p, value: v }; }}
-              title={`${p.name}: a ${p.type === 'int' ? 'whole number' : p.type === 'float' ? 'number' : 'text'} (Enter to apply)`}
-              onChange={(q) => set(props.map((r, k) => (k === i ? q : r)))} />
+              title={`${p.name}: a ${p.type === 'int' ? 'whole number' : p.type === 'float' ? 'number' : 'text'}`}
+              onChange={(q, merge) => set(props.map((r, k) => (k === i ? q : r)), merge)} />
           )}
           <button className="btn-secondary btn-small" title={`Remove ${p.name}`} aria-label={`Remove ${p.name}`}
             onClick={() => set(props.filter((_, k) => k !== i))}>×</button>
@@ -146,19 +176,21 @@ export const ShapeControls: React.FC = () => {
         </>
       )}
       {selected && (
-        <div style={_section}>
+        <div style={_section} key={selected.id}>
           <div style={{ color: '#aaa', marginBottom: 4 }}>
             Selected shape · {selected.points.length} corners · {mapData.layers[selected.layerIndex]?.name}
           </div>
           <label className="shape-field">
             <span>Name</span>
-            <ValueField value={selected.name} format={(s) => s} parse={(t) => t.trim()} commit="blur" width={150}
-              title="The shape's name, shown on the map when it fits (Enter to apply)"
-              onChange={(n) => updateShape(selected.id, { name: n })} />
+            <LiveField value={selected.name} format={(s) => s} parse={(t) => t.trim()} width={150} label="Shape name"
+              title="The shape's name, shown on the map when it fits"
+              onChange={(n, merge) => updateShape(selected.id, { name: n }, merge)} />
           </label>
-          <label className="shape-field" title="The shape's type: house, field, square… It sets the colour (Enter to apply)">
+          <label className="shape-field" title="The shape's type: house, field, square… It sets the colour">
             <span>Type</span>
-            <TypeField value={selected.type} onChange={(t) => updateShape(selected.id, { type: t })} />
+            <LiveField value={selected.type} format={(s) => s} parse={(t) => t.trim()} width={150} label="Shape type" list="shape-types"
+              title="The shape's type: house, field, square… It sets the colour"
+              onChange={(t, merge) => updateShape(selected.id, { type: t }, merge)} />
           </label>
           <ShapeProperties shape={selected} />
           {mode === 'select' && <div style={_note}>Click a corner to select it.</div>}
@@ -198,17 +230,5 @@ export const ShapeControls: React.FC = () => {
         ))}
       </div>
     </div>
-  );
-};
-
-/** A type field with the type list as suggestions, applied on Enter or leaving the field. */
-const TypeField: React.FC<{ value: string; onChange: (type: string) => void }> = ({ value, onChange }) => {
-  const [text, setText] = useState(value);
-  const [was, setWas] = useState(value);
-  if (was !== value) { setWas(value); setText(value); }
-  const apply = () => { if (text.trim() !== value) onChange(text.trim()); };
-  return (
-    <input type="text" list="shape-types" value={text} style={{ width: 150 }} aria-label="Shape type"
-      onChange={(e) => setText(e.target.value)} onBlur={apply} onKeyDown={(e) => { if (e.key === 'Enter') apply(); }} />
   );
 };

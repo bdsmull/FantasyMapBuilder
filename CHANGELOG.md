@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+---
+
+## [2.4.0] - 2026-12-14
+
 ### Added
 - **Hide the toolbar, left panel and status bar** (issue #4): **View → Toolbar**, **Left Panel** and
   **Status Bar** turn each one on or off, like **Tool Panel**. The editor remembers each choice in

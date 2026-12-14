@@ -103,7 +103,7 @@ See [World Sets & Scales](world-sets.md#on-disk) for what's inside a world set f
 
 For more room for the map, the **View** menu hides the **Toolbar**, **Left Panel**, **Tool Panel**
 and **Status Bar** (a check mark means shown). The editor remembers your choice in this browser.
-With the toolbar hidden, switch tools with their keys (`I`, `1`–`6`) and use the Edit and View
+With the toolbar hidden, switch tools with their keys (`I`, `1`–`7`) and use the Edit and View
 menus for undo, zoom and the grid.
 
 On narrow screens (an iPad in portrait) the left panel slides in from the **☰** button and the
@@ -155,6 +155,7 @@ Tools are grouped by subject; each one only changes its own kind of thing.
 | **Roads** | `4` | Draw and edit roads, paths and trails (see [Roads & Rivers](roads-rivers.md)) |
 | **Points** | `5` | Place a point object where you click; click one to select and rename it, drag it to move it; `Delete` removes the selected point. The panel lists the map's points |
 | **Regions** | `6` | Draw and name regions: a kingdom, a forest, "the Bowl" (see [Regions](regions.md)) |
+| **Shapes** | `7` | Draw, move, turn and reshape buildings, fields and other areas, and edit their properties (see [Shapes](shapes.md)) |
 
 Erasing belongs to each tool: Terrain erases tiles, and the others delete what you select
 (a spot, a lake, a road …) with **Delete** or the panel's delete button.
@@ -244,7 +245,7 @@ Tilesets are shared by every map in the world set. See [Tilesets](tilesets.md).
 |-----|--------|
 | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` | New map / Open / Save |
 | `Ctrl+Z` / `Ctrl+Y` | Undo / Redo |
-| `I`, `1`–`6` | Tools: Inspect, Terrain, Height, Water, Roads, Points, Regions |
+| `I`, `1`–`7` | Tools: Inspect, Terrain, Height, Water, Roads, Points, Regions, Shapes |
 | `Shift`+click | Terrain: fill, in any mode |
 | Right-drag | Terrain: erase, in any mode |
 | `G` | Grid on/off |

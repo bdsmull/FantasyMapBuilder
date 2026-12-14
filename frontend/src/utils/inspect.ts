@@ -7,6 +7,7 @@ import { isTileLayer, isObjectLayer } from '../types/tmj';
 import { hexLayout, pixelToHex, hexMapPixelSize } from '../canvas/hexGeometry';
 import { tileTerrainHeight } from './terrainHeights';
 import { nearestOnLine } from './lines';
+import { polygonPoints } from './shapes';
 import { mod, reachShifts, unrolledHex, wrapPixelX, wrapsX } from './worldWrap';
 import type { TerrainHeight } from './terrainHeights';
 
@@ -106,7 +107,7 @@ function _hits(o: TmjObject, x: number, y: number, pickRadius: number): boolean 
       return dx * dx + dy * dy <= 1;
     }
     case 'polygon':
-      return _inPolygon(x - o.x, y - o.y, o.polygon!);
+      return _inPolygon(x, y, polygonPoints(o)); // with Tiled's rotation
     case 'line':
       return nearestOnLine(o.polyline!.map((p) => ({ x: o.x + p.x, y: o.y + p.y })), x, y).d <= pickRadius;
     case 'tile': // Tiled anchors tile objects at their bottom-left

@@ -41,10 +41,11 @@ doesn't know share one color).
 | Lakes and seas | **Water** tool → Lakes & sea ([Elevation](elevation.md#lakes-and-seas)) |
 | Roads and rivers | **Roads** tool (`4`), **Water** tool → Rivers ([Roads & Rivers](roads-rivers.md)) |
 | Named regions | **Regions** tool (`6`) ([Regions](regions.md)) |
+| Buildings, fields and other areas | **Shapes** tool (`7`): draw, move, turn, reshape, and edit name, type and properties ([Shapes](shapes.md)) |
 | Snap a child map to a place | Right-click the point on the parent → **Move &lt;child&gt; to &lt;point&gt;** ([World Sets](world-sets.md#exact-placement)) |
 
-Other shapes and general property editing aren't built into the editor yet; create them in
-Tiled and the editor shows them.
+Rectangles and ellipses aren't edited in the editor yet; create them in Tiled and the editor
+shows them.
 
 ---
 

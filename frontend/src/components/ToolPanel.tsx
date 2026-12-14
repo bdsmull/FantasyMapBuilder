@@ -10,6 +10,7 @@ import { WaterPanel } from './WaterPanel';
 import { LineControls } from './LineControls';
 import { PointControls } from './PointControls';
 import { RegionControls } from './RegionControls';
+import { ShapeControls } from './ShapeControls';
 import { useTerrainCheckStore } from '../store/terrainCheckStore';
 import { useCrossScaleStore } from '../store/crossScaleStore';
 import { invert } from '../utils/crossScaleLines';
@@ -25,6 +26,7 @@ export const TOOL_TITLES: Record<ToolName, string> = {
   roads: 'Roads',
   point: 'Points',
   regions: 'Regions',
+  shapes: 'Shapes',
 };
 
 const _TERRAIN_MODES: { mode: TerrainMode; label: string; hint: string }[] = [
@@ -193,6 +195,7 @@ export const ToolPanel: React.FC = () => {
           : selectedTool === 'roads' ? <LineControls kind="road" />
           : selectedTool === 'point' ? <PointControls />
           : selectedTool === 'regions' ? <RegionControls />
+          : selectedTool === 'shapes' ? <ShapeControls />
           : <div style={_note}>Click the map to see what's there: terrain, height, water, objects and roads.</div>}
       </div>
     </div>

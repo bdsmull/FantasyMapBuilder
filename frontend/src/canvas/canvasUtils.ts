@@ -127,7 +127,7 @@ export function getTileInfo(
 }
 
 // ---------------------------------------------------------------------------
-// Object type accent colors (mirror Python tile_renderer.py)
+// Object type accent colors (by type, ignoring case; others are light grey)
 // ---------------------------------------------------------------------------
 
 const OBJECT_TYPE_COLORS: Record<string, string> = {
@@ -138,6 +138,16 @@ const OBJECT_TYPE_COLORS: Record<string, string> = {
   trigger: 'rgb(80,200,255)',
   spawn: 'rgb(255,100,200)',
   exit: 'rgb(100,255,150)',
+  // Shapes (#63), by kind: dwellings, work buildings, trade and civic, worship, stone and
+  // military, farmland, green spaces, paved places
+  house: 'rgb(214,160,110)', farmhouse: 'rgb(214,160,110)', cottage: 'rgb(214,160,110)', quarters: 'rgb(214,160,110)',
+  barn: 'rgb(165,115,75)', stables: 'rgb(165,115,75)', mill: 'rgb(165,115,75)', warehouse: 'rgb(165,115,75)', workshop: 'rgb(165,115,75)', smithy: 'rgb(165,115,75)', bakehouse: 'rgb(165,115,75)', brewery: 'rgb(165,115,75)', kitchen: 'rgb(165,115,75)', armourer: 'rgb(165,115,75)',
+  shop: 'rgb(225,125,95)', tavern: 'rgb(225,125,95)', inn: 'rgb(225,125,95)', guildhall: 'rgb(225,125,95)', townhall: 'rgb(225,125,95)', hall: 'rgb(225,125,95)', infirmary: 'rgb(225,125,95)', market: 'rgb(225,125,95)',
+  temple: 'rgb(185,140,225)', chapel: 'rgb(185,140,225)', shrine: 'rgb(185,140,225)',
+  tower: 'rgb(150,160,185)', keep: 'rgb(150,160,185)', barracks: 'rgb(150,160,185)', armoury: 'rgb(150,160,185)', wall: 'rgb(150,160,185)', gatehouse: 'rgb(150,160,185)',
+  field: 'rgb(205,195,95)', croft: 'rgb(205,195,95)', meadow: 'rgb(205,195,95)',
+  common: 'rgb(95,180,95)', green: 'rgb(95,180,95)', park: 'rgb(95,180,95)', garden: 'rgb(95,180,95)', gardens: 'rgb(95,180,95)', wood: 'rgb(95,180,95)',
+  square: 'rgb(200,195,170)', yard: 'rgb(200,195,170)', bridge: 'rgb(200,195,170)', wharf: 'rgb(200,195,170)',
 };
 
 /**

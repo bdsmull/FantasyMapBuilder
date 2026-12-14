@@ -74,13 +74,13 @@ FantasyMapBuilder/
 │   ├── canvas/                  # tileRenderer, hexRenderer, hexGeometry, elevationOverlay,
 │   │                            # waterOverlay, lineRenderer, footprintOverlay, canvasUtils
 │   ├── tools/                   # inspect, terrain (paint / fill / erase), height, water,
-│   │                            # line (roads, rivers), point, region; shapeEditor (closed shapes)
+│   │                            # line (roads, rivers), point, region, shape; shapeEditor (closed shapes)
 │   ├── utils/                   # heightGrid, heightBrush, terrainHeights, heightGeneration,
 │   │                            # spotHeights, contours, surfaceFit, water, flow, carve, elevationFit,
-│   │                            # worldSurface, worldHeights, worldSetUtils, worldWrap, ceilings, regions, heightmap,
+│   │                            # worldSurface, worldHeights, worldSetUtils, worldWrap, ceilings, regions, shapes, heightmap,
 │   │                            # lines, crossScaleLines, terrainMismatch, terrainFill, inspect, importPlan, navigation, …
 │   ├── components/              # MapCanvas, LayerPanel + ShowPanel (left), ToolPanel (right:
-│   │                            # Terrain, HeightPanel, WaterPanel, LineControls, RegionControls), dialogs, hooks
+│   │                            # Terrain, HeightPanel, WaterPanel, LineControls, RegionControls, ShapeControls), dialogs, hooks
 │   └── __tests__/               # Vitest
 │
 ├── tests/                       # pytest: models/, io/, api/

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useMapStore } from '../store/mapStore';
 import { useWorldSetStore } from '../store/worldSetStore';
-import { useViewStore } from '../store/viewStore';
+import { shownOverlays, useViewStore } from '../store/viewStore';
 import { useWorldSurfaceStore, surfaceKey } from '../store/worldSurfaceStore';
 import { useTerrainCheckStore } from '../store/terrainCheckStore';
 import { describeMismatch } from '../utils/terrainMismatch';
@@ -46,7 +46,9 @@ interface Props {
 export const InspectorCard: React.FC<Props> = ({ footprints, onOpenMap }) => {
   const inspected = useViewStore((s) => s.inspected);
   const setInspected = useViewStore((s) => s.setInspected);
-  const { mapData, mapName, mapWorldSet, heights, zoom, elevationView } = useMapStore();
+  // Heights inside child maps' footprints come from them while Show → Maps below → Elevation is on
+  const childHeights = useViewStore((s) => shownOverlays(s).childHeights);
+  const { mapData, mapName, mapWorldSet, heights, zoom } = useMapStore();
   const defaultUnits = useWorldSetStore((s) => s.activeWorldSet?.units);
   const surface = useWorldSurfaceStore();
   const waterView = useWaterView();
@@ -64,7 +66,7 @@ export const InspectorCard: React.FC<Props> = ({ footprints, onOpenMap }) => {
 
   let elevation: { cm: number; source: string; handSet: boolean } | null = null;
   if (heights && info) {
-    const children = elevationView.showChildren && surface.key === surfaceKey(mapWorldSet, mapName) ? surface.children : [];
+    const children = childHeights && surface.key === surfaceKey(mapWorldSet, mapName) ? surface.children : [];
     const here = children.length
       ? surfaceAt(mapData, heights, children, inspected.x, inspected.y, mapName)
       : { cm: heightAt(mapData, heights, inspected.x, inspected.y), source: mapName };

@@ -40,157 +40,215 @@ export const StreamSlider: React.FC = () => {
   );
 };
 
+/** One Show row: a checkbox, an icon, a name and an optional note in grey. */
+const ShowRow: React.FC<{
+  icon: string;
+  name: string;
+  note?: React.ReactNode;
+  title: string;
+  checked: boolean;
+  onChange: (show: boolean) => void;
+  /** Its group is off: the row keeps its setting but shows nothing. */
+  disabled?: boolean;
+  label?: string;
+  className?: string;
+}> = ({ icon, name, note, title, checked, onChange, disabled, label, className }) => (
+  <label
+    className={`layer-item show-row${disabled ? ' show-row--off' : ''}${className ? ` ${className}` : ''}`}
+    style={{ cursor: 'default' }}
+    title={disabled ? `${title} (its group is off)` : title}
+  >
+    <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} aria-label={label ?? `Show ${name.toLowerCase()}`} />
+    <span className="layer-icon">{icon}</span>
+    <span className="layer-name">
+      {name}
+      {note !== undefined && <span className="show-note">{note}</span>}
+    </span>
+  </label>
+);
+
 /**
- * The left panel's Show section (#38): what's drawn over the map, apart from the
- * tools, so e.g. water stays visible while painting terrain. Nothing here changes the map.
+ * A group's heading. Without `on` it's a plain heading (This map). With it, its checkbox
+ * shows or hides the whole group without changing the rows' own settings, like a layer
+ * group in Tiled; it shows partly checked while only some rows are on.
+ */
+const ShowGroup: React.FC<{
+  title: string;
+  hint: string;
+  on?: boolean;
+  setOn?: (show: boolean) => void;
+  rows?: boolean[];
+  children: React.ReactNode;
+}> = ({ title, hint, on, setOn, rows = [], children }) => {
+  const mixed = !!on && rows.some((r) => r) && rows.some((r) => !r);
+  return (
+    <div className="show-group">
+      {setOn ? (
+        <label className="show-group-header" title={hint}>
+          <input
+            type="checkbox"
+            checked={!!on}
+            ref={(el) => { if (el) el.indeterminate = mixed; }}
+            onChange={(e) => setOn(e.target.checked)}
+            aria-label={`Show ${title.toLowerCase()}`}
+          />
+          {title}
+        </label>
+      ) : (
+        <div className="show-group-header" title={hint}>{title}</div>
+      )}
+      {children}
+    </div>
+  );
+};
+
+/**
+ * The left panel's Show section (#38): what's drawn over the map, apart from the tools, so
+ * e.g. water stays visible while painting terrain. Nothing here changes the map. Grouped by
+ * where it comes from (#82): this map, the maps above it, and the maps below it. A group
+ * without maps isn't shown.
  */
 export const ShowPanel: React.FC = () => {
   const { mapData, mapName, mapWorldSet, heights, elevationView, setElevationView } = useMapStore();
   const worldSetUnits = useWorldSetStore((s) => s.activeWorldSet?.units);
-  const showLines = useViewStore((s) => s.showLines);
-  const setShowLines = useViewStore((s) => s.setShowLines);
-  const showSymbols = useViewStore((s) => s.showSymbols);
-  const setShowSymbols = useViewStore((s) => s.setShowSymbols);
-  const showTerrainChecks = useViewStore((s) => s.showTerrainChecks);
-  const setShowTerrainChecks = useViewStore((s) => s.setShowTerrainChecks);
-  const showRegions = useViewStore((s) => s.showRegions);
-  const setShowRegions = useViewStore((s) => s.setShowRegions);
+  const activeWorldSetName = useWorldSetStore((s) => s.activeWorldSetName);
+  const nodes = useWorldSetStore((s) => s.activeWorldSet?.nodes);
+  const view = useViewStore();
   const cross = useCrossScaleStore();
   const surface = useWorldSurfaceStore();
   const terrainChecks = useTerrainCheckStore();
   if (!mapData) return null;
-  const checkedChildren = terrainChecks.key === surfaceKey(mapWorldSet, mapName) ? Object.keys(terrainChecks.children) : [];
-  const childNames = surface.key === surfaceKey(mapWorldSet, mapName) ? surface.children.map((c) => c.node.name) : [];
+  const inWorldSet = !!mapWorldSet && mapWorldSet === activeWorldSetName;
+  const node = inWorldSet ? nodes?.find((n) => n.mapName === mapName) : undefined;
+  const childCount = inWorldSet ? (nodes ?? []).filter((n) => n.parentMapName === mapName).length : 0;
+  const hasAbove = !!node?.parentMapName;
+  const hasBelow = childCount > 0;
+  const here = surfaceKey(mapWorldSet, mapName);
+  const checkedChildren = terrainChecks.key === here ? Object.keys(terrainChecks.children) : [];
+  const childNames = surface.key === here ? surface.children.map((c) => c.node.name) : [];
   const units = resolveUnits(mapData, worldSetUnits);
-  const own = shownLines(mapData).length;
-  const other = cross.key === surfaceKey(mapWorldSet, mapName) ? cross.ghosts.length : 0;
+  const ghosts = cross.key === here ? cross.ghosts : [];
+  const linesAbove = ghosts.filter((g) => g.source.depth < 0).length;
+  const linesBelow = ghosts.length - linesAbove;
   const range = heights ? patchRange(heights) : null;
   const headroomOwn = mapHeadroomCm(mapData);
   const regionCount = readRegions(mapData).length;
+  const count = (n: number) => `${n} here`;
+  const lines = (n: number) => `${n} ${n === 1 ? 'line' : 'lines'}`;
+  const belowRows = [view.showFootprints, view.showLinesBelow, ...(heights && childNames.length ? [view.showChildHeights] : []), ...(checkedChildren.length ? [view.showTerrainChecks] : [])];
 
   return (
     <div className="show-panel">
-      <label
-        className="layer-item"
-        style={{ cursor: 'default' }}
-        title="A symbol on each terrain tile (peaks, hills, trees, waves…), shown when cells are big enough to read"
-      >
-        <input type="checkbox" checked={showSymbols} onChange={(e) => setShowSymbols(e.target.checked)} aria-label="Show terrain symbols" />
-        <span className="layer-icon">⛰</span>
-        <span className="layer-name">Terrain symbols</span>
-      </label>
-      {checkedChildren.length > 0 && (
-        <label
-          className="layer-item"
-          style={{ cursor: 'default' }}
-          title={`Outline cells whose terrain disagrees with the child map over them (${checkedChildren.join(', ')}). The Terrain tool can update them.`}
-        >
-          <input type="checkbox" checked={showTerrainChecks} onChange={(e) => setShowTerrainChecks(e.target.checked)} aria-label="Show terrain mismatches" />
-          <span className="layer-icon">⚠</span>
-          <span className="layer-name">
-            Terrain vs. child maps
-            <span style={{ color: '#888', marginLeft: 6, fontSize: 11 }}>
-              {terrainChecks.cells.length === 0 ? 'all match' : `${terrainChecks.cells.length} ${terrainChecks.cells.length === 1 ? 'cell differs' : 'cells differ'}`}
-            </span>
-          </span>
-        </label>
-      )}
-      <label
-        className="layer-item roads-rivers-row"
-        style={{ cursor: 'default' }}
-        title="This map's roads and rivers on shown layers, and faded ones from parent and child maps"
-      >
-        <input type="checkbox" checked={showLines} onChange={(e) => setShowLines(e.target.checked)} aria-label="Show roads and rivers" />
-        <span className="layer-icon">〰</span>
-        <span className="layer-name">
-          Roads &amp; rivers
-          <span style={{ color: '#888', marginLeft: 6, fontSize: 11 }}>
-            {own} here{other ? ` · ${other} from other maps` : ''}
-          </span>
-        </span>
-      </label>
-
-      <label
-        className="layer-item"
-        style={{ cursor: 'default' }}
-        title="Named regions on shown layers: a tinted area, a colored outline and the name. Always shown in the Regions tool."
-      >
-        <input type="checkbox" checked={showRegions} onChange={(e) => setShowRegions(e.target.checked)} aria-label="Show regions" />
-        <span className="layer-icon">◌</span>
-        <span className="layer-name">
-          Regions
-          <span style={{ color: '#888', marginLeft: 6, fontSize: 11 }}>{regionCount} here</span>
-        </span>
-      </label>
-
-      {heights && range ? (
-        <>
-          <label className="layer-item" style={{ cursor: 'default' }} title="Show the elevation overlay">
-            <input type="checkbox" checked={elevationView.visible} onChange={(e) => setElevationView({ visible: e.target.checked })} />
-            <span className="layer-icon">⛰</span>
-            <span className="layer-name">
-              Elevation
-              <span style={{ color: '#888', marginLeft: 6, fontSize: 11 }}>
-                {range.min === range.max ? formatHeight(range.min, units) : `${formatHeight(range.min, units)} – ${formatHeight(range.max, units)}`}
-              </span>
-            </span>
-          </label>
-          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '2px 8px', padding: '2px 8px 2px 24px', fontSize: 12 }}>
-            <label title="Overlay opacity">
-              Opacity{' '}
-              <input
-                type="range" min={0} max={100} value={Math.round(elevationView.opacity * 100)}
-                onChange={(e) => setElevationView({ opacity: Number(e.target.value) / 100 })}
-                style={{ width: 60, verticalAlign: 'middle' }}
-              />
-            </label>
-            <label title="Shade slopes as if lit from the north-west">
-              <input type="checkbox" checked={elevationView.hillshade} onChange={(e) => setElevationView({ hillshade: e.target.checked })} /> Hillshade
-            </label>
-            {childNames.length > 0 && (
-              <label title={`Inside their footprints, show the heights of: ${childNames.join(', ')}. This map's own heights are unchanged.`}>
-                <input type="checkbox" checked={elevationView.showChildren} onChange={(e) => setElevationView({ showChildren: e.target.checked })} /> Child maps ({childNames.length})
+      <ShowGroup title="This map" hint="Drawn from the open map itself">
+        <ShowRow
+          icon="⛰" name="Terrain symbols" label="Show terrain symbols"
+          title="A symbol on each terrain tile (peaks, hills, trees, waves…), shown when cells are big enough to read"
+          checked={view.showSymbols} onChange={view.setShowSymbols}
+        />
+        <ShowRow
+          icon="〰" name="Roads & rivers" label="Show roads and rivers" className="roads-rivers-row"
+          note={count(shownLines(mapData).length)}
+          title="This map's roads and rivers, on shown layers"
+          checked={view.showLines} onChange={view.setShowLines}
+        />
+        <ShowRow
+          icon="◌" name="Regions" note={count(regionCount)}
+          title="Named regions on shown layers: a tinted area, a colored outline and the name. Always shown in the Regions tool."
+          checked={view.showRegions} onChange={view.setShowRegions}
+        />
+        {heights && range ? (
+          <>
+            <ShowRow
+              icon="⛰" name="Elevation" label="Show the elevation overlay"
+              note={range.min === range.max ? formatHeight(range.min, units) : `${formatHeight(range.min, units)} – ${formatHeight(range.max, units)}`}
+              title="Show the elevation overlay"
+              checked={elevationView.visible} onChange={(v) => setElevationView({ visible: v })}
+            />
+            <div className="show-sub">
+              <label title="Overlay opacity">
+                Opacity{' '}
+                <input
+                  type="range" min={0} max={100} value={Math.round(elevationView.opacity * 100)}
+                  onChange={(e) => setElevationView({ opacity: Number(e.target.value) / 100 })}
+                  style={{ width: 60, verticalAlign: 'middle' }}
+                />
               </label>
-            )}
+              <label title="Shade slopes as if lit from the north-west">
+                <input type="checkbox" checked={elevationView.hillshade} onChange={(e) => setElevationView({ hillshade: e.target.checked })} /> Hillshade
+              </label>
+            </div>
+            <ShowRow
+              icon="≈" name="Water" title="Show lakes and the sea, shaded by depth"
+              checked={elevationView.water} onChange={(v) => setElevationView({ water: v })}
+            />
+            <ShowRow
+              icon="↘" name="Flow"
+              title="Show where rain would run (streams) and pool (hollows), worked out from the heights. Drawn rivers count as channels."
+              checked={elevationView.flow} onChange={(v) => setElevationView({ flow: v })}
+            />
+            {elevationView.flow && <StreamSlider />}
+            <ShowRow
+              icon="↕" name="Headroom"
+              note={headroomOwn !== null ? `differs from ${formatHeight(headroomOwn, units)}` : 'under a ceiling'}
+              title={headroomOwn !== null
+                ? `Shade where the headroom isn't this map's own ${formatHeight(headroomOwn, units)}: orange lower (a floor above, a low passage), blue higher (a tall hall)`
+                : 'Shade where there is a ceiling (a floor above, the ground, a ceiling shape). Set a headroom for this map in the Height tool\'s Ceiling mode.'}
+              checked={elevationView.headroom} onChange={(v) => setElevationView({ headroom: v })}
+            />
+          </>
+        ) : (
+          <div className="panel-empty" style={{ padding: '6px 8px' }}>
+            {hasHeightsProperty(mapData)
+              ? 'Loading elevation…'
+              : 'No elevation on this map. The Height tool adds it; then its overlay, water and flow show here.'}
           </div>
-          <label className="layer-item" style={{ cursor: 'default' }} title="Show lakes and the sea, shaded by depth">
-            <input type="checkbox" checked={elevationView.water} onChange={(e) => setElevationView({ water: e.target.checked })} />
-            <span className="layer-icon">≈</span>
-            <span className="layer-name">Water</span>
-          </label>
-          <label
-            className="layer-item"
-            style={{ cursor: 'default' }}
-            title="Show where rain would run (streams) and pool (hollows), worked out from the heights. Drawn rivers count as channels."
-          >
-            <input type="checkbox" checked={elevationView.flow} onChange={(e) => setElevationView({ flow: e.target.checked })} />
-            <span className="layer-icon">↘</span>
-            <span className="layer-name">Flow</span>
-          </label>
-          {elevationView.flow && <StreamSlider />}
-          <label
-            className="layer-item"
-            style={{ cursor: 'default' }}
-            title={headroomOwn !== null
-              ? `Shade where the headroom isn't this map's own ${formatHeight(headroomOwn, units)}: orange lower (a floor above, a low passage), blue higher (a tall hall)`
-              : 'Shade where there is a ceiling (a floor above, the ground, a ceiling shape). Set a headroom for this map in the Height tool\'s Ceiling mode.'}
-          >
-            <input type="checkbox" checked={elevationView.headroom} onChange={(e) => setElevationView({ headroom: e.target.checked })} />
-            <span className="layer-icon">↕</span>
-            <span className="layer-name">
-              Headroom
-              <span style={{ color: '#888', marginLeft: 6, fontSize: 11 }}>
-                {headroomOwn !== null ? `differs from ${formatHeight(headroomOwn, units)}` : 'under a ceiling'}
-              </span>
-            </span>
-          </label>
-        </>
-      ) : (
-        <div className="panel-empty" style={{ padding: '6px 8px' }}>
-          {hasHeightsProperty(mapData)
-            ? 'Loading elevation…'
-            : 'No elevation on this map. The Height tool adds it; then its overlay, water and flow show here.'}
-        </div>
+        )}
+      </ShowGroup>
+
+      {hasAbove && (
+        <ShowGroup
+          title="Maps above" hint={`Drawn from ${node?.parentMapName} and the maps above it`}
+          on={view.showAbove} setOn={view.setShowAbove} rows={[view.showLinesAbove]}
+        >
+          <ShowRow
+            icon="〰" name="Roads & rivers" label="Show roads and rivers from the maps above" note={lines(linesAbove)}
+            title="The parent's and grandparents' roads and rivers, faded, inside this map's area"
+            checked={view.showLinesAbove} onChange={view.setShowLinesAbove} disabled={!view.showAbove}
+          />
+        </ShowGroup>
+      )}
+
+      {hasBelow && (
+        <ShowGroup
+          title="Maps below" hint={`Drawn from this map's ${childCount === 1 ? 'child map' : `${childCount} child maps`} and the maps below them`}
+          on={view.showBelow} setOn={view.setShowBelow} rows={belowRows}
+        >
+          <ShowRow
+            icon="▭" name="Footprints" label="Show child map footprints" note={`${childCount} ${childCount === 1 ? 'map' : 'maps'}`}
+            title="Child maps' outlines and names; click one to open it. Off, they aren't drawn or clicked, so every tool works on this map's cells under them."
+            checked={view.showFootprints} onChange={view.setShowFootprints} disabled={!view.showBelow}
+          />
+          {heights && childNames.length > 0 && (
+            <ShowRow
+              icon="⛰" name="Elevation" label="Show child maps' elevation" note={`${childNames.length} ${childNames.length === 1 ? 'map' : 'maps'}`}
+              title={`Inside their footprints, show the heights of: ${childNames.join(', ')}. This map's own heights are unchanged.`}
+              checked={view.showChildHeights} onChange={view.setShowChildHeights} disabled={!view.showBelow}
+            />
+          )}
+          <ShowRow
+            icon="〰" name="Roads & rivers" label="Show roads and rivers from the maps below" note={lines(linesBelow)}
+            title="Child maps' roads and rivers, faded. Where a child map refines one of this map's lines, its copy shows there instead."
+            checked={view.showLinesBelow} onChange={view.setShowLinesBelow} disabled={!view.showBelow}
+          />
+          {checkedChildren.length > 0 && (
+            <ShowRow
+              icon="⚠" name="Terrain vs. child maps" label="Show terrain mismatches"
+              note={terrainChecks.cells.length === 0 ? 'all match' : `${terrainChecks.cells.length} ${terrainChecks.cells.length === 1 ? 'cell differs' : 'cells differ'}`}
+              title={`Outline cells whose terrain disagrees with the child map over them (${checkedChildren.join(', ')}). The Terrain tool can update them.`}
+              checked={view.showTerrainChecks} onChange={view.setShowTerrainChecks} disabled={!view.showBelow}
+            />
+          )}
+        </ShowGroup>
       )}
     </div>
   );

@@ -6,6 +6,7 @@
 import { create } from 'zustand';
 import type { MapPoint } from '../tools/baseTool';
 import type { LineKind } from '../data/lineClasses';
+import type { LinesShown } from '../utils/crossScaleLines';
 
 /** What the Terrain tool does with a press: paint the selected tile, flood-fill, or erase. */
 export type TerrainMode = 'paint' | 'fill' | 'erase';
@@ -41,6 +42,25 @@ function _stored(key: string): boolean {
     return true;
   }
 }
+
+/**
+ * A remembered on/off setting that replaced an older one: until it's set, it follows the
+ * older setting (#82: someone who hid all roads and rivers still sees none from other maps).
+ */
+function _storedOr(key: string, olderKey: string): boolean {
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage.getItem(key) === null) return _stored(olderKey);
+  } catch { /* fall through */ }
+  return _stored(key);
+}
+
+// The Show panel's groups (#82): what's drawn from the maps above and below the open one
+const _ABOVE_KEY = 'showMapsAbove';
+const _BELOW_KEY = 'showMapsBelow';
+const _LINES_ABOVE_KEY = 'showRoadsRiversAbove';
+const _LINES_BELOW_KEY = 'showRoadsRiversBelow';
+const _FOOTPRINTS_KEY = 'showFootprints';
+const _CHILD_HEIGHTS_KEY = 'showChildHeights';
 
 function _storedPalette(): boolean {
   return _stored(_PALETTE_KEY);
@@ -117,12 +137,29 @@ export interface ViewStore {
   /** A ghost line (from another map) selected while drawing lines: "<map>#<id>". */
   selectedGhost: string | null;
   setSelectedGhost: (key: string | null) => void;
-  /**
-   * The "Roads & rivers" toggle: show this map's lines (those on shown layers) and those
-   * of its ancestor and descendant maps. Remembered in this browser.
-   */
+  /** Show → This map → Roads & rivers: this map's lines (those on shown layers). Remembered in this browser. */
   showLines: boolean;
   setShowLines: (show: boolean) => void;
+  /**
+   * Show → Maps above and Maps below: each group's checkbox (#82). Off hides the group's
+   * rows without changing them. Remembered in this browser, like each row.
+   */
+  showAbove: boolean;
+  setShowAbove: (show: boolean) => void;
+  showBelow: boolean;
+  setShowBelow: (show: boolean) => void;
+  /** Maps above → Roads & rivers: ancestors' lines, faded. */
+  showLinesAbove: boolean;
+  setShowLinesAbove: (show: boolean) => void;
+  /** Maps below → Roads & rivers: descendants' lines, faded. */
+  showLinesBelow: boolean;
+  setShowLinesBelow: (show: boolean) => void;
+  /** Maps below → Footprints: child maps' outlines; off, they're neither drawn nor clicked (#69). */
+  showFootprints: boolean;
+  setShowFootprints: (show: boolean) => void;
+  /** Maps below → Elevation: child maps' heights inside their footprints. */
+  showChildHeights: boolean;
+  setShowChildHeights: (show: boolean) => void;
   /** The "Terrain symbols" toggle: symbols on color-only terrain tiles. Remembered in this browser. */
   showSymbols: boolean;
   setShowSymbols: (show: boolean) => void;
@@ -202,6 +239,18 @@ export const useViewStore = create<ViewStore>((set) => ({
     try { if (typeof localStorage !== 'undefined') localStorage.setItem(_LINES_KEY, String(show)); } catch { /* not stored */ }
     set({ showLines: show });
   },
+  showAbove: _stored(_ABOVE_KEY),
+  setShowAbove: (show) => { _store(_ABOVE_KEY, show); set({ showAbove: show }); },
+  showBelow: _stored(_BELOW_KEY),
+  setShowBelow: (show) => { _store(_BELOW_KEY, show); set({ showBelow: show }); },
+  showLinesAbove: _storedOr(_LINES_ABOVE_KEY, _LINES_KEY),
+  setShowLinesAbove: (show) => { _store(_LINES_ABOVE_KEY, show); set({ showLinesAbove: show }); },
+  showLinesBelow: _storedOr(_LINES_BELOW_KEY, _LINES_KEY),
+  setShowLinesBelow: (show) => { _store(_LINES_BELOW_KEY, show); set({ showLinesBelow: show }); },
+  showFootprints: _stored(_FOOTPRINTS_KEY),
+  setShowFootprints: (show) => { _store(_FOOTPRINTS_KEY, show); set({ showFootprints: show }); },
+  showChildHeights: _stored(_CHILD_HEIGHTS_KEY),
+  setShowChildHeights: (show) => { _store(_CHILD_HEIGHTS_KEY, show); set({ showChildHeights: show }); },
   showSymbols: _stored(_SYMBOLS_KEY),
   setShowSymbols: (show) => {
     try { if (typeof localStorage !== 'undefined') localStorage.setItem(_SYMBOLS_KEY, String(show)); } catch { /* not stored */ }
@@ -219,3 +268,23 @@ export const useViewStore = create<ViewStore>((set) => ({
   lineClassesOpen: false,
   setLineClassesOpen: (open) => set({ lineClassesOpen: open }),
 }));
+
+/** What the Show panel's settings draw from other maps, after its group checkboxes (#82). */
+export interface ShownOverlays {
+  lines: LinesShown;
+  footprints: boolean;
+  childHeights: boolean;
+  terrainChecks: boolean;
+}
+
+/** The overlays shown: a row of Maps above or Maps below counts only while its group is on. */
+export function shownOverlays(s: Pick<ViewStore,
+  'showLines' | 'showAbove' | 'showBelow' | 'showLinesAbove' | 'showLinesBelow' | 'showFootprints' | 'showChildHeights' | 'showTerrainChecks'>,
+): ShownOverlays {
+  return {
+    lines: { here: s.showLines, above: s.showAbove && s.showLinesAbove, below: s.showBelow && s.showLinesBelow },
+    footprints: s.showBelow && s.showFootprints,
+    childHeights: s.showBelow && s.showChildHeights,
+    terrainChecks: s.showBelow && s.showTerrainChecks,
+  };
+}

@@ -46,8 +46,6 @@ export interface ElevationView {
   visible: boolean;
   opacity: number;
   hillshade: boolean;
-  /** Show child maps' heights inside their footprints (the assembled surface). */
-  showChildren: boolean;
   /** Show lakes and the sea. */
   water: boolean;
   /** Show where rain would run (streams) and pool (hollows). */
@@ -401,6 +399,31 @@ function _layerExtras(mapData: TmjMap, snap: LayerSnapshot): Partial<MapStore> {
 // Store implementation
 // ---------------------------------------------------------------------------
 
+const _ELEVATION_VIEW_KEY = 'elevationView';
+const _DEFAULT_ELEVATION_VIEW: ElevationView = { visible: true, opacity: 0.6, hillshade: true, water: true, flow: false, streamSamples: null, headroom: false };
+/** The elevation settings the Show panel remembers in this browser (#82); stream detail depends on the map, so it isn't. */
+const _REMEMBERED: Array<keyof ElevationView> = ['visible', 'opacity', 'hillshade', 'water', 'flow', 'headroom'];
+
+/** The Show panel's elevation settings as last left in this browser, or the defaults. */
+function _storedElevationView(): ElevationView {
+  const view = { ..._DEFAULT_ELEVATION_VIEW };
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(_ELEVATION_VIEW_KEY) : null;
+    const saved = raw ? JSON.parse(raw) as Partial<Record<keyof ElevationView, unknown>> : {};
+    for (const k of _REMEMBERED) {
+      if (typeof saved[k] === typeof _DEFAULT_ELEVATION_VIEW[k]) (view as Record<string, unknown>)[k] = saved[k];
+    }
+  } catch { /* the defaults */ }
+  return view;
+}
+
+function _storeElevationView(view: ElevationView): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(_ELEVATION_VIEW_KEY, JSON.stringify(Object.fromEntries(_REMEMBERED.map((k) => [k, view[k]]))));
+  } catch { /* not stored */ }
+}
+
 export const useMapStore = create<MapStore>((set, get) => ({
   mapData: null,
   mapName: '',
@@ -418,7 +441,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
   heights: null,
   heightsDirty: false,
   mapLoads: 0,
-  elevationView: { visible: true, opacity: 0.6, hillshade: true, showChildren: true, water: true, flow: false, streamSamples: null, headroom: false },
+  elevationView: _storedElevationView(),
   heightBrush: DEFAULT_HEIGHT_BRUSH,
   heightsRev: 0,
   pendingHeights: new Map(),
@@ -527,7 +550,11 @@ export const useMapStore = create<MapStore>((set, get) => ({
     }));
   },
 
-  setElevationView: (changes) => set((state) => ({ elevationView: { ...state.elevationView, ...changes } })),
+  setElevationView: (changes) => set((state) => {
+    const elevationView = { ...state.elevationView, ...changes };
+    _storeElevationView(elevationView);
+    return { elevationView };
+  }),
 
   setHeightBrush: (changes) => set((state) => ({ heightBrush: { ...state.heightBrush, ...changes } })),
 

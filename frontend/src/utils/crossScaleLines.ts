@@ -203,6 +203,36 @@ export function hiddenAreas(
   return areas.flatMap((r) => shiftsOnto(turn, r.x0, r.x1, x0, x1).map((s) => ({ ...r, x0: r.x0 + s, x1: r.x1 + s })));
 }
 
+/** Which roads and rivers the Show panel shows (#82): this map's, and those of the maps above and below. */
+export interface LinesShown {
+  here: boolean;
+  above: boolean;
+  below: boolean;
+}
+
+/** Whether a line from another map is shown: an ancestor's with the maps above, a descendant's with the maps below. */
+export function ghostShown(ghost: { source: { depth: number } }, shown: LinesShown): boolean {
+  return ghost.source.depth < 0 ? shown.above : shown.below;
+}
+
+/**
+ * The refinement index (`refinedByIndex`) limited to maps whose lines are shown. A line is
+ * hidden where a more detailed map refines it, so that the refined copy shows instead; with
+ * that map's lines hidden, the line shows there itself rather than leaving a gap.
+ */
+export function shownRefinements(
+  index: Map<string, string[]>, openName: string, related: RelatedMap[], shown: LinesShown,
+): Map<string, string[]> {
+  const depth = new Map(related.map((m) => [m.name, m.depth]));
+  const isShown = (name: string) => (name === openName ? shown.here : (depth.get(name) ?? 1) < 0 ? shown.above : shown.below);
+  const out = new Map<string, string[]>();
+  for (const [key, names] of index) {
+    const kept = names.filter(isShown);
+    if (kept.length) out.set(key, kept);
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // Ghost lines
 // ---------------------------------------------------------------------------

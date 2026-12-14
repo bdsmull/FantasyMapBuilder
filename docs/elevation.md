@@ -38,14 +38,16 @@ saved with the map (`Ctrl+S`).
 
 ## Viewing heights
 
-The **Show** section of the left panel sets how the elevation is drawn, whatever tool you use:
+The **Show** section of the left panel sets how the elevation is drawn, whatever tool you use.
+These rows are under **This map**, apart from child maps' heights, which are under **Maps below**.
+The editor remembers them in this browser.
 
 | Control | Effect |
 |---|---|
 | Elevation checkbox | Show or hide the overlay |
 | Opacity | How strongly the overlay covers the tiles |
 | Hillshade | Shade slopes as if lit from the north-west |
-| Child maps | Show child maps' heights inside their footprints (see [Across maps](#across-maps)) |
+| Maps below → Elevation | Show child maps' heights inside their footprints (see [Across maps](#across-maps)) |
 | Water | Show lakes and the sea, shaded by depth (see [Water](#water)) |
 | Flow | Show streams where rain would run and hollows where it would pool; **Streams** sets how many |
 | Headroom | Shade where the headroom differs from the map's own (see [Ceilings](#ceilings)) |
@@ -314,8 +316,8 @@ Hand-set heights are kept; one undo step. Roads are not carved.
 In a world set, child maps **lead**: each map keeps its own heights, and a parent **shows** its
 children's heights inside their footprints, averaged to the parent's cell size, easing into the
 parent's own heights across a narrow band at the edge. The parent's stored heights are not
-changed. Grandchildren count too. **Show child maps** turns this off to see the parent's own
-heights.
+changed. Grandchildren count too. **Show → Maps below → Elevation** turns this off to see the
+parent's own heights.
 
 Only ground-level maps (Z = 0) take part. Children much smaller than one parent cell are left
 out.

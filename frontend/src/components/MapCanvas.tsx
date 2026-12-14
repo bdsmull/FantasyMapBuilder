@@ -31,7 +31,7 @@ import { readLines, shownLines, linePoints, pixelsPerMeter } from '../utils/line
 import { resolveLineClasses, classForType } from '../data/lineClasses';
 import { drawLine } from '../canvas/lineRenderer';
 import { useCrossScaleStore } from '../store/crossScaleStore';
-import { refinedByIndex, hiddenAreas, lineKey, mapExtent, worldTurn } from '../utils/crossScaleLines';
+import { refinedByIndex, hiddenAreas, lineKey, mapExtent, worldTurn, ghostShown, shownRefinements } from '../utils/crossScaleLines';
 import { useRefinementChecks } from './useRefinementChecks';
 
 /** Around the map, and where a wrapped world has been shown once. */
@@ -42,7 +42,7 @@ const _GHOST_ALPHA = 0.5;
 const _STREAM_PICK_RADIUS_PX = 10;
 /** Water's opacity while the Terrain tool is in use: still visible, but the tiles painted under it show. */
 const _WATER_ALPHA_PAINTING = 0.35;
-import { useViewStore } from '../store/viewStore';
+import { shownOverlays, useViewStore } from '../store/viewStore';
 import { InspectorCard } from './InspectorCard';
 import { cellAt } from '../utils/inspect';
 import { useTerrainCheckStore } from '../store/terrainCheckStore';
@@ -152,19 +152,28 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
   // Lakes, the sea, and (when shown) streams and hollows
   const waterView = useWaterView();
   const { selectedLineId, selectedContourId, selectedCeilingId, selectedRegionId, showRegions, selectedPoint, draftLine, dragPoints, selectedGhost, showLines, showSymbols, openMapRequest, originDrag, pointDrag } = useViewStore();
+  // What the Show panel draws from the maps above and below (#82), after its group checkboxes
+  const overlays = shownOverlays(useViewStore());
+  const { above: linesAbove, below: linesBelow } = overlays.lines;
+  const { footprints: footprintsShown, childHeights: childHeightsShown } = overlays;
   // Roads and rivers from ancestor and descendant maps (when they belong to this map)
   const cross = useCrossScaleStore();
   const refinementChecks = useRefinementChecks();
   // Cells whose terrain disagrees with the child map over them (#11)
-  const showTerrainChecks = useViewStore((s) => s.showTerrainChecks);
   const terrainChecks = useTerrainCheckStore();
-  const terrainMismatches = showTerrainChecks && terrainChecks.key === surfaceKey(store.mapWorldSet, store.mapName) ? terrainChecks.cells : _NO_MISMATCHES;
-  const crossOk = cross.key === surfaceKey(store.mapWorldSet, store.mapName) && showLines;
+  const terrainMismatches = overlays.terrainChecks && terrainChecks.key === surfaceKey(store.mapWorldSet, store.mapName) ? terrainChecks.cells : _NO_MISMATCHES;
+  const crossOk = cross.key === surfaceKey(store.mapWorldSet, store.mapName) && (showLines || linesAbove || linesBelow);
   const related = crossOk ? cross.related : [];
-  const ghosts = crossOk ? cross.ghosts : [];
+  const ghosts = useMemo(
+    () => (crossOk ? cross.ghosts.filter((g) => ghostShown(g, { here: showLines, above: linesAbove, below: linesBelow })) : []),
+    [crossOk, cross.ghosts, showLines, linesAbove, linesBelow],
+  );
+  // A line is hidden where a more detailed map refines it, if that map's lines are shown
   const refIndex = useMemo(
-    () => (store.mapData ? refinedByIndex(store.mapName, store.mapData, related) : new Map<string, string[]>()),
-    [store.mapData?.layers, related, store.mapName], // eslint-disable-line react-hooks/exhaustive-deps
+    () => (store.mapData
+      ? shownRefinements(refinedByIndex(store.mapName, store.mapData, related), store.mapName, related, { here: showLines, above: linesAbove, below: linesBelow })
+      : new Map<string, string[]>()),
+    [store.mapData?.layers, related, store.mapName, showLines, linesAbove, linesBelow], // eslint-disable-line react-hooks/exhaustive-deps
   );
   // Rubber band for the line being drawn: follow the pointer only while drawing
   const cursorPos = useCursorStore((s) => (draftLine ? s.mapPos : null));
@@ -272,6 +281,12 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
   // Overlay state
   const [hoveredFootprint, setHoveredFootprint] = useState<string | null>(null);
   const [touchedFootprint, setTouchedFootprint] = useState<string | null>(null);
+  // No footprint hover or touch may linger once footprints are hidden (Show → Maps below), or
+  // on another map (a footprint click opens the child under the pointer)
+  useEffect(() => {
+    setHoveredFootprint(null);
+    setTouchedFootprint(null);
+  }, [footprintsShown, mapName]);
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
   const [pickerPos, setPickerPos] = useState<{ x: number; y: number } | null>(null);
   const [pickerCandidates, setPickerCandidates] = useState<string[]>([]);
@@ -318,17 +333,16 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     const map = pointDrag ? withPointAt(store.mapData, pointDrag.id, pointDrag.x, pointDrag.y) : store.mapData;
     const { zoom, pan } = store;
     const { heights, elevationView } = store;
-    const shown = heights && elevationView.showChildren ? displayPatch(heights, surfaceOverrides) : heights;
+    const shown = heights && childHeightsShown ? displayPatch(heights, surfaceOverrides) : heights;
     // Roads and rivers: the world set's classes when this map belongs to the active one
     const lineClasses = resolveLineClasses(store.mapWorldSet === activeWorldSetName ? worldSetStore.activeWorldSet?.lineClasses : undefined);
     const ppm = pixelsPerMeter(map, resolveMetersPerUnit(map, defaultUnits));
     const openRect = mapExtent(map);
     const worldTurnPx = worldTurn(map, related);
-    // Roads and rivers, all shown or hidden by the "Roads & rivers" toggle: other maps' lines
-    // (faded), then this map's on shown layers, above the terrain and under the other
-    // objects. A line is hidden where a more detailed map refines it.
+    // Roads and rivers: the shown maps' above and below (faded), then this map's on shown
+    // layers, above the terrain and under the other objects (each set by its Show row, #82).
+    // A line is hidden where a shown, more detailed map refines it.
     const drawLines = (c: CanvasRenderingContext2D) => {
-      if (!showLines) return;
       for (const g of ghosts) {
         if (refIndex.get(g.key)?.includes(store.mapName)) continue;
         for (const copy of g.copies) {
@@ -339,6 +353,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
           });
         }
       }
+      if (!showLines) return;
       for (const { object, layerIndex } of shownLines(map)) {
         drawLine(c, object, zoom, classForType(object.type, lineClasses).cls, ppm, {
           exclude: related.length ? hiddenAreas(lineKey(store.mapName, object.id), refIndex, store.mapName, openRect, related, worldTurnPx, linePoints(object)) : undefined,
@@ -382,7 +397,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     const drawMarks = (view: ViewState) => {
       // Footprint overlay pass — must come after tile/hex render
       const children = mapName ? worldSetStore.childrenOf(mapName) : [];
-      if (children.length > 0) {
+      if (children.length > 0 && footprintsShown) {
         renderedFootprintsRef.current.push(...renderFootprintOverlay(ctx, children, map, view, hoveredFootprint, footprintMap));
       }
 
@@ -788,7 +803,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     }
     for (const k of wrap.marks) drawMarks(turn(k));
     ctx.restore();
-  }, [originDrag, pointDrag, refinementChecks, terrainMismatches, showLines, showSymbols, ghosts, related, refIndex, selectedGhost, inspected, selectedSpotId, selectedWaterId, selectedObjectId, waterMode, waterView, hoverRiver, selectedLineId, selectedContourId, contourMode, selectedCeilingId, ceilingMode, selectedRegionId, regionsMode, showRegions, headroom, selectedPoint, draftLine, dragPoints, cursorPos, activeWorldSetName, store.mapData, store.selectedTool, store.zoom, store.pan, store.showGrid, store.heights, store.heightsRev, store.elevationView, surfaceOverrides, defaultUnits, hoveredFootprint, worldSetStore, mapName, footprintMap]);
+  }, [originDrag, pointDrag, refinementChecks, terrainMismatches, showLines, footprintsShown, childHeightsShown, showSymbols, ghosts, related, refIndex, selectedGhost, inspected, selectedSpotId, selectedWaterId, selectedObjectId, waterMode, waterView, hoverRiver, selectedLineId, selectedContourId, contourMode, selectedCeilingId, ceilingMode, selectedRegionId, regionsMode, showRegions, headroom, selectedPoint, draftLine, dragPoints, cursorPos, activeWorldSetName, store.mapData, store.selectedTool, store.zoom, store.pan, store.showGrid, store.heights, store.heightsRev, store.elevationView, surfaceOverrides, defaultUnits, hoveredFootprint, worldSetStore, mapName, footprintMap]);
 
   // Fetch child map data and pre-compute footprints whenever the children or
   // parent's cell size changes. Results are cached so navigation doesn't re-fetch.

@@ -158,7 +158,10 @@ describe('selecting a line from another map', () => {
   beforeEach(() => {
     s().loadMap(region.map, 'region', 'ws');
     s().setZoom(1);
-    useViewStore.getState().setShowLines(true);
+    const v = useViewStore.getState();
+    v.setShowLines(true);
+    v.setShowAbove(true);
+    v.setShowLinesAbove(true);
     const rel = relatedMaps('region', nodes, lookup);
     useCrossScaleStore.getState().setRelated('ws/region', rel, ghostLines(rel, mapExtent(region.map)), mapExtent(region.map));
   });
@@ -166,13 +169,24 @@ describe('selecting a line from another map', () => {
   it('finds a visible ghost under the pointer, not one that is switched off or elsewhere', () => {
     expect(ghostAt(s(), { x: 100, y: 101 }, 4)).toBe('world#1');
     expect(ghostAt(s(), { x: 100, y: 150 }, 4)).toBeNull();
-    useViewStore.getState().setShowLines(false);
+    // A parent's line belongs to Show → Maps above (#82): its row, or the whole group, hides it
+    useViewStore.getState().setShowLinesAbove(false);
     expect(ghostAt(s(), { x: 100, y: 101 }, 4)).toBeNull();
+    useViewStore.getState().setShowLinesAbove(true);
+    useViewStore.getState().setShowAbove(false);
+    expect(ghostAt(s(), { x: 100, y: 101 }, 4)).toBeNull();
+    // This map's own row doesn't hide it
+    useViewStore.getState().setShowAbove(true);
+    useViewStore.getState().setShowLines(false);
+    expect(ghostAt(s(), { x: 100, y: 101 }, 4)).toBe('world#1');
   });
 
-  it("a ghost the open map has refined can't be picked", () => {
+  it("a ghost the open map has refined can't be picked, unless the open map's own lines are hidden", () => {
     s().addLine([{ x: 0, y: 100 }, { x: 200, y: 100 }], 'major-road', { properties: [{ name: REFINES_PROPERTY, type: 'string', value: 'world#1' }] });
     expect(ghostAt(s(), { x: 100, y: 101 }, 4)).toBeNull();
+    // With this map's roads and rivers hidden, the parent's line shows there (and can be picked)
+    useViewStore.getState().setShowLines(false);
+    expect(ghostAt(s(), { x: 100, y: 101 }, 4)).toBe('world#1');
   });
 });
 

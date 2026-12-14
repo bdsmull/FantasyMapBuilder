@@ -8,6 +8,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Hide child maps' footprints** (issue #69): **Show → Maps below → Footprints**. Off, footprints
+  are neither drawn nor clicked, so painting, filling and every other tool work on the parent's
+  cells under a child map. Children still open from the hierarchy panel or Inspect's card.
+
+### Changed
+- **The Show section is grouped by where things come from** (issue #82):
+  - **This map:** terrain symbols, roads and rivers, regions, and elevation with water, flow
+    and headroom.
+  - **Maps above:** the parent's and grandparents' roads and rivers.
+  - **Maps below:** footprints, child maps' elevation (was **Elevation → Child maps**), their
+    roads and rivers, and **Terrain vs. child maps**.
+  - **Maps above** and **Maps below** each have a checkbox that hides the whole group without
+    changing its rows, like a layer group in Tiled. A group with no maps isn't shown.
+  - **Roads & rivers** is now three rows. Each starts from the old single setting, so if you'd
+    hidden roads and rivers you still see none. A line hidden because a more detailed map
+    refines it shows again when that map's lines are hidden, so roads never have gaps.
+  - Every row is remembered in this browser, including the elevation rows, which used to reset
+    on every visit.
+
+### Fixed
+- **A footprint's tooltip stayed up after opening the child map**, until the pointer moved.
+
 ---
 
 ## [2.4.0] - 2026-12-14

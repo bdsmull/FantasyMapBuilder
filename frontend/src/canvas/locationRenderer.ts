@@ -23,11 +23,12 @@ export const groupColor = (group: string, alpha = 1) => `hsla(${regionHue(group)
 
 /**
  * Whether a location draws as an ordinary object instead (drawObjectShape): with no kind,
- * chance or group, a point with no facing keeps the simple point marker, and a rectangle
- * stays a named area, as Tiled rectangles always have.
+ * chance, group or facing, a point keeps the simple point marker, and a rectangle stays a
+ * named area, as Tiled rectangles always have. One that's turned is drawn turned, as a
+ * location.
  */
 export function isPlainLocation(loc: Location, kind: LocationKind | null): boolean {
-  return !kind && loc.chance === 1 && !loc.group && (!!loc.footprint || !loc.facing);
+  return !kind && loc.chance === 1 && !loc.group && !loc.facing;
 }
 
 export function drawLocation(ctx: CanvasRenderingContext2D, loc: Location, kind: LocationKind | null, zoom: number): void {

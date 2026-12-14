@@ -59,7 +59,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   map, went to the other one. Undo takes back each visit to a field as one step.
 - **A footprint's tooltip stayed up after opening the child map**, until the pointer moved.
 - **Polygons turned in Tiled** (with `rotation`) are drawn and inspected turned. They were drawn
-  unturned. The same goes for turned rectangles in Inspect.
+  unturned. The same goes for rectangles turned in Tiled.
 
 ---
 

@@ -318,14 +318,23 @@ export function drawObjectShape(
     ctx.fillRect(obj.x * zoom, obj.y * zoom, s, s);
     drawLabel(ctx, obj.name.charAt(0), obj.x * zoom + s / 2, obj.y * zoom + s / 2);
   } else {
-    // Rectangle
+    // Rectangle, turned about its top-left corner as Tiled does
     const x = obj.x * zoom;
     const y = obj.y * zoom;
     const w = obj.width * zoom;
     const h = obj.height * zoom;
     ctx.fillStyle = hexToRgba(color, 0.24);
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeRect(x, y, w, h);
+    if (!obj.rotation) {
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeRect(x, y, w, h);
+      return;
+    }
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((obj.rotation * Math.PI) / 180);
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeRect(0, 0, w, h);
+    ctx.restore();
   }
 }
 

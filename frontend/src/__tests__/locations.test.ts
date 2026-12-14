@@ -7,7 +7,7 @@ import { BUILTIN_LOCATION_KINDS, kindFor, resolveLocationKinds } from '../data/l
 import { useMapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
 import { pointTool, facingTowards, FACING_HANDLE_PX, locationAt } from '../tools/pointTool';
-import { drawsAsLocation } from '../canvas/tileRenderer';
+import { drawObjectShape, drawsAsLocation } from '../canvas/tileRenderer';
 import { inspectAt } from '../utils/inspect';
 import type { TmjLayer, TmjMap, TmjObject } from '../types/tmj';
 
@@ -91,8 +91,22 @@ describe('prop locations', () => {
     expect(drawsAsLocation(obj({ point: true, name: 'Well' }), k)).toBe(false); // a plain point
     expect(drawsAsLocation(obj({ name: 'Market', width: 30, height: 20 }), k)).toBe(false); // a Tiled area
     expect(drawsAsLocation(obj({ point: true, rotation: 45 }), k)).toBe(true); // a point that faces somewhere
+    expect(drawsAsLocation(obj({ width: 1600, height: 1600, rotation: 132 }), k)).toBe(true); // a turned plain footprint: drawn turned
     expect(drawsAsLocation(obj({ type: 'bed', width: 16, height: 32 }), k)).toBe(true);
     expect(drawsAsLocation(obj({ point: true, properties: [{ name: 'chance', type: 'float', value: 0.5 }] }), k)).toBe(true);
+  });
+
+  it('an area rectangle with a rotation is drawn turned about its top-left corner', () => {
+    const calls: Array<[string, number[]]> = [];
+    const ctx = new Proxy({}, {
+      get: (_t, k) => (typeof k === 'string' && ['translate', 'rotate', 'fillRect', 'strokeRect'].includes(k)
+        ? (...a: number[]) => calls.push([k, a]) : () => {}),
+      set: () => true,
+    }) as unknown as CanvasRenderingContext2D;
+    drawObjectShape(ctx, obj({ x: 100, y: 50, width: 20, height: 10, rotation: 90 }), 4, 1);
+    expect(calls.map(([k]) => k)).toEqual(['translate', 'rotate', 'fillRect', 'strokeRect']);
+    expect(calls[0][1]).toEqual([100, 50]);
+    expect(calls[1][1][0]).toBeCloseTo(Math.PI / 2, 6);
   });
 
   it('Inspect finds a turned rectangle where it is drawn', () => {

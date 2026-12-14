@@ -1,0 +1,239 @@
+/**
+ * The Shapes tool (#63): draw and edit free shapes, polygon objects such as buildings,
+ * fields, yards and squares (see utils/shapes.ts). Three modes:
+ *
+ * - **Select:** click inside a shape to select it (the smallest there, so a house inside
+ *   a field picks the house). Drag inside the selected shape to move it, a corner to move
+ *   the corner, a side's midpoint to add a corner, and the round handle above it to turn
+ *   it about its centre. Delete removes the selected corner (or the shape, if it would get
+ *   too small, or no corner is selected); Esc deselects.
+ * - **Polygon:** click to add corners, as for regions (see shapeEditor.ts).
+ * - **Rectangle:** drag from one corner to the other.
+ *
+ * New shapes go on the active object layer with the panel's type, and are selected. Each
+ * change is one undo step; a turn is stored in the corners, so the object needs no
+ * `rotation`.
+ */
+
+import type { MapPoint, Tool } from './baseTool';
+import type { MapStore } from '../store/mapStore';
+import { useViewStore } from '../store/viewStore';
+import { cornerRemovable, midpointAt, pointAt } from '../utils/lines';
+import type { Pt } from '../utils/lines';
+import { readShapes, shapeAt, movePoints, rotatePoints } from '../utils/shapes';
+import type { FreeShape } from '../utils/shapes';
+import { insideShape } from '../utils/ceilings';
+import { MIN_SHAPE_CORNERS, SHAPE_PICK_RADIUS_PX, shapeEditor } from './shapeEditor';
+
+/** Screen pixels from the top of the selected shape to its turn handle. */
+export const SHAPE_TURN_HANDLE_PX = 22;
+/** Screen pixels a press must move before it moves a shape (so a click only selects). */
+const _MOVE_SLOP_PX = 3;
+
+const _view = () => useViewStore.getState();
+
+/** The axis-aligned bounds of some points. */
+export function boundsOf(points: Pt[]): { minX: number; minY: number; maxX: number; maxY: number } {
+  const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
+  return { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) };
+}
+
+/** The centre a shape turns about: the middle of its bounds. */
+export function turnCentre(points: Pt[]): Pt {
+  const b = boundsOf(points);
+  return { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 };
+}
+
+/** Where the turn handle of a shape is drawn (map pixels), at `zoom`. */
+export function turnHandle(points: Pt[], zoom: number): Pt {
+  const b = boundsOf(points);
+  return { x: (b.minX + b.maxX) / 2, y: b.minY - SHAPE_TURN_HANDLE_PX / zoom };
+}
+
+/** The corners of the rectangle with opposite corners `a` and `b`, clockwise from the top left. */
+export function rectangleCorners(a: Pt, b: Pt): Pt[] {
+  const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+  return [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+}
+
+const _closed = (points: Pt[]) => [...points, points[0]];
+
+const _selected = (store: MapStore): FreeShape | undefined => {
+  const id = _view().selectedShapeId;
+  return id !== null && store.mapData ? readShapes(store.mapData).find((s) => s.id === id) : undefined;
+};
+
+/** Adds a shape of the panel's type and selects it. */
+const _add = (store: MapStore, points: Pt[]): number | null => {
+  const id = store.addShape(points, { name: '', type: _view().newShapeType });
+  if (id !== null) _view().selectShape(id);
+  return id;
+};
+
+// Polygon mode: the shared editor, for drawing only (it never has a shape of its own selected)
+const _drawer = shapeEditor({
+  read: () => [],
+  selectedId: () => null,
+  select: (id) => { if (id !== null) _view().selectShape(id); },
+  add: _add,
+  update: () => {},
+  remove: () => {},
+});
+
+type Drag =
+  | { kind: 'move'; id: number; from: Pt; start: Pt[]; moved: boolean }
+  | { kind: 'corner'; id: number; index: number; points: Pt[]; moved: boolean; inserted: boolean }
+  | { kind: 'turn'; id: number; centre: Pt; from: number; start: Pt[]; moved: boolean }
+  | { kind: 'rectangle'; from: Pt; to: Pt };
+
+let _drag: Drag | null = null;
+
+/** The handle of the selected shape at `pos`, if any. */
+function _handleAt(store: MapStore, sel: FreeShape, pos: MapPoint): Drag | null {
+  const r = SHAPE_PICK_RADIUS_PX / store.zoom;
+  const t = turnHandle(sel.points, store.zoom);
+  if (Math.hypot(pos.x - t.x, pos.y - t.y) <= r) {
+    const centre = turnCentre(sel.points);
+    return { kind: 'turn', id: sel.id, centre, from: Math.atan2(pos.y - centre.y, pos.x - centre.x), start: sel.points, moved: false };
+  }
+  const i = pointAt(sel.points, pos.x, pos.y, r);
+  if (i >= 0) return { kind: 'corner', id: sel.id, index: i, points: sel.points, moved: false, inserted: false };
+  const path = _closed(sel.points);
+  const m = midpointAt(path, pos.x, pos.y, r);
+  if (m >= 0) {
+    const mid = { x: (path[m].x + path[m + 1].x) / 2, y: (path[m].y + path[m + 1].y) / 2 };
+    const points = [...sel.points.slice(0, m + 1), mid, ...sel.points.slice(m + 1)];
+    return { kind: 'corner', id: sel.id, index: m + 1, points, moved: false, inserted: true };
+  }
+  return null;
+}
+
+/** Removes the selected shape's selected corner, if it has more than three; returns whether it did. */
+export function removeShapeCorner(store: MapStore): boolean {
+  const s = _selected(store), i = _view().selectedPoint;
+  if (!s || !cornerRemovable(s.points, i, MIN_SHAPE_CORNERS)) return false;
+  store.updateShape(s.id, { points: s.points.filter((_, k) => k !== i) });
+  _view().selectShape(s.id, null);
+  return true;
+}
+
+export const shapeTool: Tool = {
+  name: 'shapes',
+  cursor: 'crosshair',
+
+  picks(store, pos) {
+    if (!store.mapData || _view().shapeMode !== 'select') return false;
+    const sel = _selected(store);
+    if (sel && (_handleAt(store, sel, pos) || insideShape(sel.points, pos.x, pos.y))) return true;
+    return shapeAt(readShapes(store.mapData), pos.x, pos.y) !== null;
+  },
+
+  onPress(_col, _row, store, pos) {
+    if (!pos || !store.mapData) return;
+    const mode = _view().shapeMode;
+    if (mode === 'polygon') { _drawer.press(store, pos); return; }
+    if (mode === 'rectangle') { _drag = { kind: 'rectangle', from: pos, to: pos }; return; }
+
+    const sel = _selected(store);
+    if (sel) {
+      const h = _handleAt(store, sel, pos);
+      if (h) {
+        if (h.kind === 'corner') {
+          _view().selectShape(sel.id, h.index);
+          if (h.inserted) _view().setShapeDrag({ id: sel.id, points: h.points });
+        }
+        _drag = h;
+        return;
+      }
+      if (insideShape(sel.points, pos.x, pos.y)) {
+        _drag = { kind: 'move', id: sel.id, from: pos, start: sel.points, moved: false };
+        return;
+      }
+    }
+    const hit = shapeAt(readShapes(store.mapData), pos.x, pos.y);
+    if (hit) {
+      _view().selectShape(hit.id);
+      _drag = { kind: 'move', id: hit.id, from: pos, start: hit.points, moved: false };
+      return;
+    }
+    _view().selectShape(null);
+  },
+
+  onDrag(_col, _row, store, pos) {
+    if (!pos || !_drag) return;
+    const d = _drag;
+    switch (d.kind) {
+      case 'rectangle':
+        d.to = pos;
+        _view().setShapeDrag({ id: -1, points: rectangleCorners(d.from, d.to) });
+        return;
+      case 'move': {
+        const dx = pos.x - d.from.x, dy = pos.y - d.from.y;
+        if (!d.moved && Math.hypot(dx, dy) * store.zoom < _MOVE_SLOP_PX) return;
+        d.moved = true;
+        _view().setShapeDrag({ id: d.id, points: movePoints(d.start, dx, dy) });
+        return;
+      }
+      case 'corner':
+        d.moved = true;
+        d.points = d.points.map((p, k) => (k === d.index ? { x: pos.x, y: pos.y } : p));
+        _view().setShapeDrag({ id: d.id, points: d.points });
+        return;
+      case 'turn': {
+        d.moved = true;
+        const angle = Math.atan2(pos.y - d.centre.y, pos.x - d.centre.x) - d.from;
+        _view().setShapeDrag({ id: d.id, points: rotatePoints(d.start, d.centre, angle) });
+        return;
+      }
+    }
+  },
+
+  onCancel() {
+    _drag = null;
+    _view().setShapeDrag(null);
+    _drawer.cancel();
+  },
+
+  onRelease(store) {
+    const d = _drag;
+    const now = _view().shapeDrag;
+    _drag = null;
+    _view().setShapeDrag(null);
+    if (!d) return;
+    if (d.kind === 'rectangle') {
+      // A click without a drag makes nothing
+      const r = SHAPE_PICK_RADIUS_PX / store.zoom;
+      if (Math.abs(d.to.x - d.from.x) >= r && Math.abs(d.to.y - d.from.y) >= r) _add(store, rectangleCorners(d.from, d.to));
+      return;
+    }
+    if (d.kind === 'corner') {
+      if (d.moved || d.inserted) store.updateShape(d.id, { points: d.points });
+      return;
+    }
+    if (d.moved && now && now.id === d.id) store.updateShape(d.id, { points: now.points });
+  },
+};
+
+/**
+ * Keyboard for the Shapes tool; returns true when the key was used. Drawing a polygon:
+ * Enter closes it, Backspace removes the last corner, Esc cancels it. Otherwise Esc
+ * deselects (or, with nothing selected, goes back to Select), and Delete / Backspace
+ * removes the selected corner or shape.
+ */
+export function shapeKey(key: string, store: MapStore): boolean {
+  const view = _view();
+  if (view.shapeMode === 'polygon' && view.draftLine) return _drawer.key(key, store);
+  if (key === 'Escape') {
+    if (view.selectedShapeId !== null) { view.selectShape(null); return true; }
+    if (view.shapeMode !== 'select') { view.setShapeMode('select'); return true; }
+    return false;
+  }
+  if (key !== 'Delete' && key !== 'Backspace') return false;
+  const s = _selected(store);
+  if (!s) return false;
+  if (!removeShapeCorner(store)) {
+    store.deleteShape(s.id);
+    view.selectShape(null);
+  }
+  return true;
+}

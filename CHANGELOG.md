@@ -12,6 +12,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Hide child maps' footprints** (issue #69): **Show → Maps below → Footprints**. Off, footprints
   are neither drawn nor clicked, so painting, filling and every other tool work on the parent's
   cells under a child map. Children still open from the hierarchy panel or Inspect's card.
+- **The Shapes tool** (`7`, issue #63): buildings, fields, squares and other areas as polygons.
+  - **Draw** a polygon corner by corner, or a rectangle by dragging. New shapes get the panel's
+    type and go on the active object layer, or with others of their type.
+  - **Select** a shape by clicking inside it (the smallest where they overlap), or from the
+    panel's list. Drag it to move it, the handle above it to turn it, a corner to reshape it,
+    a side's midpoint to add a corner.
+  - **Edit** its name, type and properties in the panel. They apply as you type, with one undo
+    step per visit to a field. Delete corners or the whole shape. Every change can be undone.
+  - Stored as plain Tiled polygons. Regions, contours and ceilings keep their own tools.
+- **Colours for common shape types**, by kind: dwellings, work buildings, trade and civic,
+  worship, stone and military, farmland, green spaces and paved places. They used to share one
+  grey.
 
 ### Changed
 - **The Show section is grouped by where things come from** (issue #82):
@@ -30,6 +42,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 - **A footprint's tooltip stayed up after opening the child map**, until the pointer moved.
+- **Polygons turned in Tiled** (with `rotation`) are drawn and inspected turned. They were drawn
+  unturned.
 
 ---
 

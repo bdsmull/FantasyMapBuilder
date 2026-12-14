@@ -25,6 +25,7 @@ import { CONTOUR_LAYER, CONTOUR_TYPE, isContour, contourPoints, contourShape, mi
 import type { Pt } from '../utils/lines';
 import { CEILING_LAYER, CEILING_TYPE, isCeiling, ceilingProperties, ceilingShape, withLengthProperty } from '../utils/ceilings';
 import { REGION_LAYER, REGION_TYPE, isRegion, regionShape } from '../utils/regions';
+import { isFreeShape, layerForShapeType, shapeFields } from '../utils/shapes';
 import { WORLD_ORIGIN_LAYER, WORLD_ORIGIN_NAME, WORLD_ORIGIN_TYPE, defaultOriginPixel, findWorldOrigin } from '../utils/worldCoords';
 import { useWorldSetStore } from './worldSetStore';
 import { blendSeam, joinSeam, onOwnTurn, withWrap, wrapProblem, wrapsX } from '../utils/worldWrap';
@@ -87,8 +88,12 @@ type UndoStep =
    * the map's east-west wrap changed with it (turning it on joins the heights at the seam).
    */
   | { type: 'heights'; changes: HeightChange[]; whole?: WholeHeights; wrap?: { before: boolean; after: boolean } }
-  /** Layer structure change (add, delete, rename, move): the layer list before and after. */
-  | { type: 'layers'; before: LayerSnapshot; after: LayerSnapshot };
+  /**
+   * Layer structure change (add, delete, rename, move): the layer list before and after.
+   * `merge`: a key for live edits (typing in a field); the next change with the same key
+   * extends this step instead of adding one.
+   */
+  | { type: 'layers'; before: LayerSnapshot; after: LayerSnapshot; merge?: string };
 
 /**
  * Layer list for undo. Layers are replaced (never mutated) on edit, so keeping the
@@ -109,7 +114,7 @@ export interface LayerSnapshot {
  * The tools, by subject (#38): Inspect, Terrain (paint / fill / erase tiles), Height
  * (elevation), Water (lakes, the sea, rivers), Roads, Points.
  */
-export type ToolName = 'inspect' | 'terrain' | 'height' | 'water' | 'roads' | 'point' | 'regions';
+export type ToolName = 'inspect' | 'terrain' | 'height' | 'water' | 'roads' | 'point' | 'regions' | 'shapes';
 
 export interface MapStore {
   // ---- Map data ----
@@ -229,6 +234,21 @@ export interface MapStore {
   addLine: (points: Pt[], classId: string, extra?: { name?: string; widths?: (number | null)[]; properties?: TmjProperty[] }) => number | null;
   updateLine: (id: number, changes: { name?: string; classId?: string; points?: Pt[]; widths?: (number | null)[] }) => void;
   deleteLine: (id: number) => void;
+
+  // ---- Free shapes (#63): polygon objects such as buildings and fields (each change is one undo step) ----
+  /**
+   * Add a polygon (map-pixel corners). It goes into the active layer if that is an object
+   * layer; else into the object layer with the most shapes of its type (houses join the
+   * houses); else into "Shapes" (created above the active layer if needed). Returns its ID.
+   */
+  addShape: (points: Pt[], fields: { name: string; type: string }) => number | null;
+  /**
+   * Change a free shape: its corners (the rotation is then part of them), name, type, or
+   * custom properties (replacing them all). `merge`: changes with the same key in a row are
+   * one undo step (the panel's live fields: one step per visit to a field).
+   */
+  updateShape: (id: number, changes: { points?: Pt[]; name?: string; type?: string; properties?: TmjProperty[] }, merge?: string) => void;
+  deleteShape: (id: number) => void;
 
   // ---- Editor state actions ----
   setActiveLayer: (index: number) => void;
@@ -358,6 +378,9 @@ type StoreSet = (partial: Partial<MapStore> | ((state: MapStore) => Partial<MapS
 
 /** Apply a layer structure change as one undo step. */
 /** The map's layers with a named object layer on top (added if missing), and that layer's index. */
+/** The layer new shapes go into when the active layer isn't an object layer. */
+const SHAPE_LAYER = 'Shapes';
+
 function _topObjectLayer(mapData: TmjMap, name: string, color: string): { layers: TmjLayer[]; index: number; nextlayerid: number } {
   const index = mapData.layers.findIndex((l) => isObjectLayer(l) && l.name === name);
   if (index >= 0) return { layers: mapData.layers, index, nextlayerid: mapData.nextlayerid };
@@ -376,16 +399,19 @@ function _originObject(id: number, x: number, y: number): TmjObject {
   return { id, name: WORLD_ORIGIN_NAME, type: WORLD_ORIGIN_TYPE, x, y, width: 0, height: 0, visible: true, point: true };
 }
 
-function _commitLayers(set: StoreSet, get: () => MapStore, layers: TmjLayer[], active: number, nextlayerid: number): void {
+function _commitLayers(set: StoreSet, get: () => MapStore, layers: TmjLayer[], active: number, nextlayerid: number, merge?: string): void {
   const { mapData, activeLayerIndex, past } = get();
   if (!mapData) return;
-  const before: LayerSnapshot = { layers: mapData.layers, activeLayerIndex, nextlayerid: mapData.nextlayerid };
   const after: LayerSnapshot = { layers, activeLayerIndex: active, nextlayerid };
+  // A live edit continuing the last step (same key) extends it: one undo step per edit
+  const last = past[past.length - 1];
+  const extend = merge !== undefined && last?.type === 'layers' && last.merge === merge;
+  const before: LayerSnapshot = extend ? last.before : { layers: mapData.layers, activeLayerIndex, nextlayerid: mapData.nextlayerid };
   set({
     mapData: { ...mapData, layers, nextlayerid },
     activeLayerIndex: active,
     isDirty: true,
-    past: [...past, { type: 'layers', before, after }],
+    past: [...(extend ? past.slice(0, -1) : past), { type: 'layers', before, after, merge }],
     future: [],
   });
 }
@@ -935,6 +961,75 @@ export const useMapStore = create<MapStore>((set, get) => ({
     if (!mapData) return;
     const properties = withLengthProperty(mapData.properties, property, cm);
     set({ mapData: { ...mapData, ...(properties.length ? { properties } : { properties: undefined }) }, isDirty: true });
+  },
+
+  addShape: (points, fields) => {
+    const { mapData, activeLayerIndex } = get();
+    if (!mapData || points.length < 3) return null;
+    const id = mapData.nextobjectid;
+    const shape: TmjObject = {
+      id, name: fields.name.trim(), type: fields.type.trim(), width: 0, height: 0, visible: true, ...shapeFields(onOwnTurn(mapData, points)),
+    };
+    let layers = mapData.layers;
+    let nextlayerid = mapData.nextlayerid;
+    let index = isObjectLayer(layers[activeLayerIndex]) ? activeLayerIndex : layerForShapeType(mapData, shape.type ?? '');
+    if (index < 0) index = layers.findIndex((l) => isObjectLayer(l) && l.name === SHAPE_LAYER);
+    if (index < 0) {
+      // Above the active layer, so shapes are drawn over the ground they stand on
+      index = Math.min(activeLayerIndex + 1, layers.length);
+      layers = [...layers.slice(0, index), {
+        type: 'objectgroup' as const, id: nextlayerid, name: SHAPE_LAYER, visible: true, opacity: 1, offsetx: 0, offsety: 0,
+        color: '#b08968', draworder: 'topdown', objects: [],
+      }, ...layers.slice(index)];
+      nextlayerid += 1;
+    }
+    layers = updateObjectLayer(layers, index, (objects) => [...objects, shape]);
+    const active = index <= activeLayerIndex && layers.length > mapData.layers.length ? activeLayerIndex + 1 : activeLayerIndex;
+    _commitLayers(set, get, layers, active, nextlayerid);
+    set((state) => ({ mapData: state.mapData && { ...state.mapData, nextobjectid: id + 1 } }));
+    return id;
+  },
+
+  updateShape: (id, changes, merge) => {
+    const { mapData, activeLayerIndex } = get();
+    if (!mapData) return;
+    if (changes.points && changes.points.length < 3) return;
+    let found = false;
+    const layers = mapData.layers.map((layer) => {
+      if (!isObjectLayer(layer) || !layer.objects.some((o) => o.id === id && isFreeShape(o))) return layer;
+      found = true;
+      return {
+        ...layer,
+        objects: layer.objects.map((o) => {
+          if (o.id !== id) return o;
+          const next: TmjObject = { ...o };
+          if (changes.name !== undefined) next.name = changes.name.trim();
+          if (changes.type !== undefined) next.type = changes.type.trim();
+          if (changes.properties !== undefined) {
+            if (changes.properties.length) next.properties = changes.properties;
+            else delete next.properties;
+          }
+          if (changes.points) {
+            Object.assign(next, shapeFields(changes.points));
+            delete next.rotation; // now part of the points
+          }
+          return next;
+        }),
+      };
+    });
+    if (found) _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid, merge);
+  },
+
+  deleteShape: (id) => {
+    const { mapData, activeLayerIndex } = get();
+    if (!mapData) return;
+    let found = false;
+    const layers = mapData.layers.map((layer) => {
+      if (!isObjectLayer(layer) || !layer.objects.some((o) => o.id === id && isFreeShape(o))) return layer;
+      found = true;
+      return { ...layer, objects: layer.objects.filter((o) => o.id !== id) };
+    });
+    if (found) _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid);
   },
 
   addLine: (points, classId, extra) => {

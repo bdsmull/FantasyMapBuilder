@@ -1,0 +1,116 @@
+/**
+ * Free shapes (#63): polygon objects drawn as areas (buildings, fields, yards, squares…),
+ * as opposed to the polygons the editor gives a meaning of its own (regions, contours,
+ * ceiling shapes). Read with their rotation applied, so tools work in map pixels.
+ */
+
+import type { TmjMap, TmjObject } from '../types/tmj';
+import { isObjectLayer } from '../types/tmj';
+import type { Pt } from './lines';
+import { CONTOUR_TYPE } from './lines';
+import { CEILING_TYPE, insideShape } from './ceilings';
+import { isRegion, regionShape, shapeArea } from './regions';
+import { WORLD_ORIGIN_TYPE } from './worldCoords';
+
+/** A free shape: a polygon object, its corners in map pixels. */
+export interface FreeShape {
+  id: number;
+  layerIndex: number;
+  name: string;
+  type: string;
+  points: Pt[];
+  object: TmjObject;
+}
+
+/** Whether an object is a free shape: a polygon the editor gives no meaning of its own. */
+export function isFreeShape(o: TmjObject): boolean {
+  return !!o.polygon && o.polygon.length >= 3
+    && o.type !== CONTOUR_TYPE && o.type !== CEILING_TYPE && o.type !== WORLD_ORIGIN_TYPE && !isRegion(o);
+}
+
+/**
+ * A polygon object's corners in map pixels. Tiled rotates an object about its position
+ * (x, y), clockwise in degrees; the rotation is applied here.
+ */
+export function polygonPoints(o: TmjObject): Pt[] {
+  const pts = o.polygon ?? [];
+  const deg = o.rotation ?? 0;
+  if (!deg) return pts.map((p) => ({ x: o.x + p.x, y: o.y + p.y }));
+  const a = (deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  return pts.map((p) => ({ x: o.x + p.x * c - p.y * s, y: o.y + p.x * s + p.y * c }));
+}
+
+/**
+ * The map's free shapes, in drawing order (bottom layer first). By default only those that
+ * show: visible, on visible layers.
+ */
+export function readShapes(map: TmjMap, shownOnly = true): FreeShape[] {
+  const out: FreeShape[] = [];
+  map.layers.forEach((layer, layerIndex) => {
+    if (!isObjectLayer(layer) || (shownOnly && !layer.visible)) return;
+    for (const o of layer.objects) {
+      if (!isFreeShape(o) || (shownOnly && o.visible === false)) continue;
+      out.push({ id: o.id, layerIndex, name: o.name ?? '', type: o.type ?? '', points: polygonPoints(o), object: o });
+    }
+  });
+  return out;
+}
+
+/**
+ * The shape a click at (x, y) means: of those it's inside, the smallest (a house inside a
+ * field, not the field); the topmost of equal ones. Null when it's in none.
+ */
+export function shapeAt(shapes: FreeShape[], x: number, y: number): FreeShape | null {
+  let best: FreeShape | null = null, bestArea = Infinity;
+  for (let i = shapes.length - 1; i >= 0; i--) {
+    const s = shapes[i];
+    if (!insideShape(s.points, x, y)) continue;
+    const a = Math.abs(shapeArea(s.points));
+    if (a < bestArea) { best = s; bestArea = a; }
+  }
+  return best;
+}
+
+/** The points moved by (dx, dy). */
+export function movePoints(points: Pt[], dx: number, dy: number): Pt[] {
+  return points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+}
+
+/** The points turned by `angle` radians (clockwise on screen) about `centre`. */
+export function rotatePoints(points: Pt[], centre: Pt, angle: number): Pt[] {
+  const c = Math.cos(angle), s = Math.sin(angle);
+  return points.map((p) => {
+    const dx = p.x - centre.x, dy = p.y - centre.y;
+    return { x: centre.x + dx * c - dy * s, y: centre.y + dx * s + dy * c };
+  });
+}
+
+/** An object's polygon fields for corners in map pixels (any rotation is then in the points). */
+export function shapeFields(points: Pt[]): Pick<TmjObject, 'x' | 'y' | 'polygon'> {
+  return regionShape(points);
+}
+
+/** The map with one shape's corners replaced (e.g. while it's being dragged); unchanged if not found. */
+export function withShapePoints(map: TmjMap, id: number, points: Pt[]): TmjMap {
+  let found = false;
+  const layers = map.layers.map((layer) => {
+    if (!isObjectLayer(layer) || !layer.objects.some((o) => o.id === id)) return layer;
+    found = true;
+    return { ...layer, objects: layer.objects.map((o) => (o.id === id ? { ...o, ...shapeFields(points), rotation: undefined } : o)) };
+  });
+  return found ? { ...map, layers } : map;
+}
+
+/**
+ * The object layer holding the most shapes of a type (ignoring case), the topmost of equal
+ * ones; -1 when no layer has any.
+ */
+export function layerForShapeType(map: TmjMap, type: string): number {
+  const t = type.trim().toLowerCase();
+  if (!t) return -1;
+  const counts = new Map<number, number>();
+  for (const s of readShapes(map, false)) if (s.type.toLowerCase() === t) counts.set(s.layerIndex, (counts.get(s.layerIndex) ?? 0) + 1);
+  let best = -1, most = 0;
+  for (const [i, n] of counts) if (n > most || (n === most && i > best)) { best = i; most = n; }
+  return best;
+}

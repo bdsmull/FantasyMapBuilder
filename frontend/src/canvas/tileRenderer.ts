@@ -4,6 +4,7 @@
  */
 
 import { drawLine } from './lineRenderer';
+import { polygonPoints } from '../utils/shapes';
 import type { LineStyleFn } from './lineRenderer';
 import { CONTOUR_TYPE } from '../utils/lines';
 import { CEILING_TYPE } from '../utils/ceilings';
@@ -199,7 +200,7 @@ export function drawObjectNames(
     let w: number;
     let h: number;
     if (obj.polygon && obj.polygon.length > 0) {
-      const pts = obj.polygon.map((p) => ({ x: obj.x + p.x, y: obj.y + p.y }));
+      const pts = polygonPoints(obj);
       const xs = pts.map((p) => p.x);
       const ys = pts.map((p) => p.y);
       w = Math.max(...xs) - Math.min(...xs);
@@ -278,11 +279,10 @@ export function drawObjectShape(
     ctx.stroke();
   } else if (obj.polygon && obj.polygon.length > 0) {
     ctx.fillStyle = hexToRgba(color, 0.24);
+    // Tiled turns a polygon about its position by `rotation` degrees
+    const pts = polygonPoints(obj);
     ctx.beginPath();
-    ctx.moveTo((obj.x + obj.polygon[0].x) * zoom, (obj.y + obj.polygon[0].y) * zoom);
-    for (const pt of obj.polygon.slice(1)) {
-      ctx.lineTo((obj.x + pt.x) * zoom, (obj.y + pt.y) * zoom);
-    }
+    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x * zoom, p.y * zoom) : ctx.lineTo(p.x * zoom, p.y * zoom)));
     ctx.closePath();
     ctx.fill();
     ctx.stroke();

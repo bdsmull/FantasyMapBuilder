@@ -52,6 +52,7 @@ nav:
     - Elevation: elevation.md
     - Roads & Rivers: roads-rivers.md
     - Regions: regions.md
+    - Shapes: shapes.md
   - Core Concepts:
     - Overview: concepts.md
     - Map Types: map-types.md

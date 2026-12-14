@@ -41,6 +41,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     on every visit.
 
 ### Fixed
+- **Fields apply as you type** (names, heights, reaches, water surfaces, headroom, floor
+  thickness), in every tool panel and the World Set dialog. They used to apply on `Enter` or
+  leaving the field, so a value typed for one object, followed by a click on another on the
+  map, went to the other one. Undo takes back each visit to a field as one step.
 - **A footprint's tooltip stayed up after opening the child map**, until the pointer moved.
 - **Polygons turned in Tiled** (with `rotation`) are drawn and inspected turned. They were drawn
   unturned.

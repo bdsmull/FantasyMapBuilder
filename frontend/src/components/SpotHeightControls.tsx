@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useMapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
 import type { UnitSystem } from '../data/mapScales';
@@ -10,29 +10,49 @@ export const parseReach = (text: string): number | null => {
   return text.trim() !== '' && Number.isFinite(v) && v >= MIN_REACH_CELLS ? v : null;
 };
 
+let _visits = 0;
+
 /**
- * A text field holding a value. With `commit="change"` it applies each valid edit as
- * you type (for settings); with `commit="blur"` only on Enter or leaving the field,
- * so editing an object is one undo step rather than one per keystroke.
+ * A text field holding a value, applied as you type: no Enter needed, and nothing waits
+ * to be applied when you select something else. Text that doesn't parse (a half-typed
+ * number) is shown in red and not applied. The field shows the value again when it
+ * changes from elsewhere (undo, another selection).
+ *
+ * - `commit="change"`: settings. Each valid edit calls `onChange(value)`.
+ * - `commit="live"`: editing an object. `onChange(value, merge)` also gets a key that's new
+ *   each time the field is focused; passed on to the store, a visit to the field is one undo
+ *   step however much you type. Give the field a `key` per object, so it starts afresh on
+ *   each one.
  */
-export function ValueField<T>({ value, format, parse, onChange, commit, title, width = 70 }: {
+export function ValueField<T>({ value, format, parse, onChange, commit, title, width = 70, label, list }: {
   value: T; format: (v: T) => string; parse: (text: string) => T | null;
-  onChange: (v: T) => void; commit: 'change' | 'blur'; title: string; width?: number;
+  onChange: (v: T, merge?: string) => void; commit: 'change' | 'live'; title: string; width?: number;
+  /** Accessible name, when there's no label around the field. */
+  label?: string;
+  /** A <datalist> id to suggest values from. */
+  list?: string;
 }) {
   const [text, setText] = useState(format(value));
-  useEffect(() => { setText(format(value)); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  const visit = useRef(`field-${++_visits}`);
+  // Show the value when it changes from elsewhere, but not over text that means it already
+  // (a trailing space in a name, "1.25" for a value shown as "1.3")
+  useEffect(() => {
+    const p = parse(text);
+    if (p === null || format(p) !== format(value)) setText(format(value));
+  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
   const parsed = parse(text);
-  const apply = () => { if (parsed !== null && format(parsed) !== format(value)) onChange(parsed); };
   return (
     <input
-      type="text" value={text} title={title} style={{ width, borderColor: parsed === null ? '#c44' : undefined }}
+      type="text" value={text} title={title} aria-label={label} list={list}
+      style={{ width, borderColor: parsed === null ? '#c44' : undefined }}
+      onFocus={() => { visit.current = `field-${++_visits}`; }}
       onChange={(e) => {
         setText(e.target.value);
         const v = parse(e.target.value);
-        if (commit === 'change' && v !== null) onChange(v);
+        if (v === null || format(v) === format(value)) return;
+        if (commit === 'live') onChange(v, visit.current);
+        else onChange(v);
       }}
-      onBlur={commit === 'blur' ? apply : undefined}
-      onKeyDown={commit === 'blur' ? (e) => { if (e.key === 'Enter') apply(); } : undefined}
     />
   );
 }
@@ -72,18 +92,18 @@ export const SpotHeightControls: React.FC<{ units: UnitSystem }> = ({ units }) =
           <div style={{ color: '#aaa', marginBottom: 4 }}>Selected spot</div>
           <label style={{ display: 'block', marginBottom: 4 }}>
             Name{' '}
-            <ValueField value={selected.name} format={(s) => s} parse={(t) => t.trim()} commit="blur" width={110}
-              title="Optional name, e.g. a summit or a ford" onChange={(n) => updateSpotHeight(selected.id, { name: n })} />
+            <ValueField key={selected.id} value={selected.name} format={(s) => s} parse={(t) => t.trim()} commit="live" width={110}
+              title="Optional name, e.g. a summit or a ford" onChange={(n, merge) => updateSpotHeight(selected.id, { name: n }, merge)} />
           </label>
           <label style={{ display: 'block', marginBottom: 4 }}>
             Height ({unit}){' '}
-            <ValueField value={selected.cm} format={heightText} parse={parseHeight} commit="blur"
-              title="This spot's height (Enter to apply)" onChange={(v) => updateSpotHeight(selected.id, { cm: v })} />
+            <ValueField key={selected.id} value={selected.cm} format={heightText} parse={parseHeight} commit="live"
+              title="This spot's height" onChange={(v, merge) => updateSpotHeight(selected.id, { cm: v }, merge)} />
           </label>
           <label style={{ display: 'block', marginBottom: 4 }}>
             Reach (cells){' '}
-            <ValueField value={selected.reachCells} format={String} parse={parseReach} commit="blur" width={50}
-              title="How far this spot pulls the surface (Enter to apply)" onChange={(c) => updateSpotHeight(selected.id, { reachCells: c })} />
+            <ValueField key={selected.id} value={selected.reachCells} format={String} parse={parseReach} commit="live" width={50}
+              title="How far this spot pulls the surface" onChange={(c, merge) => updateSpotHeight(selected.id, { reachCells: c }, merge)} />
           </label>
           <button className="btn-danger" style={{ fontSize: 11 }} onClick={() => { deleteSpotHeight(selected.id); setSelected(null); }}>
             Delete spot

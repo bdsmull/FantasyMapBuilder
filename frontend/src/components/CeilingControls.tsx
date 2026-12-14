@@ -58,13 +58,13 @@ export const CeilingControls: React.FC<{ units: UnitSystem }> = ({ units }) => {
       </div>
       <label style={{ display: 'block', marginBottom: 4 }}>
         This map's headroom ({unit}){' '}
-        <ValueField<Optional> value={mapHeadroomCm(mapData) ?? 'unset'} format={optionalText} parse={optional(1)} commit="blur" width={60}
+        <ValueField<Optional> value={mapHeadroomCm(mapData) ?? 'unset'} format={optionalText} parse={optional(1)} commit="change" width={60}
           title="Ceiling height above the floor wherever no ceiling object or level above sets a lower one. Blank: none (open sky, or the level above)."
           onChange={(v) => setMapLength('headroom', v === 'unset' ? null : v)} />
       </label>
       <label style={{ display: 'block', marginBottom: 6 }}>
         Floor thickness ({unit}){' '}
-        <ValueField<Optional> value={mapSlabCm(mapData) ?? 'unset'} format={optionalText} parse={optional(0)} commit="blur" width={60}
+        <ValueField<Optional> value={mapSlabCm(mapData) ?? 'unset'} format={optionalText} parse={optional(0)} commit="change" width={60}
           title={`Thickness of this map's floor: the level below's ceiling is this much under it. Blank: the world set's ${formatHeight(defaultSlab, units)}.`}
           onChange={(v) => setMapLength('slab', v === 'unset' ? null : v)} />
         {mapSlabCm(mapData) === null && <span style={{ color: '#888' }}> {formatHeight(defaultSlab, units)}</span>}
@@ -80,14 +80,14 @@ export const CeilingControls: React.FC<{ units: UnitSystem }> = ({ units }) => {
           <div style={{ color: '#aaa', marginBottom: 4 }}>Selected shape · {selected.points.length} corners</div>
           <label style={{ display: 'block', marginBottom: 4 }}>
             Name{' '}
-            <ValueField value={selected.name} format={(s) => s} parse={(t) => t.trim()} commit="blur" width={110}
-              title="Optional name" onChange={(n) => updateCeiling(selected.id, { name: n })} />
+            <ValueField key={selected.id} value={selected.name} format={(s) => s} parse={(t) => t.trim()} commit="live" width={110}
+              title="Optional name" onChange={(n, merge) => updateCeiling(selected.id, { name: n }, merge)} />
           </label>
           <label style={{ display: 'block', marginBottom: 4 }}>
             Headroom ({unit}){' '}
-            <ValueField value={selected.headroomCm} format={text} parse={positive} commit="blur"
-              title="Ceiling height above the floor inside this shape (Enter to apply)"
-              onChange={(v) => updateCeiling(selected.id, { headroomCm: v })} />
+            <ValueField key={selected.id} value={selected.headroomCm} format={text} parse={positive} commit="live"
+              title="Ceiling height above the floor inside this shape"
+              onChange={(v, merge) => updateCeiling(selected.id, { headroomCm: v }, merge)} />
           </label>
           <div style={{ color: '#888', marginBottom: 4 }}>
             Drag corners to move them; drag a midpoint to add one. Click a corner to select it.

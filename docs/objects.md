@@ -32,7 +32,7 @@ doesn't know share one color).
 |---|---|
 | Place a point | **Points** tool (`5`): click the map where the point goes (not on another point's marker). It goes on the active object layer, named "Point N", and is selected |
 | Select a point | **Points** tool: click its marker (a yellow ring shows it's selected), or its name in the tool panel's **On this map** list, which also centres the map on it. `Esc` deselects |
-| Rename a point | Select it, type the new name in the tool panel and press `Enter` |
+| Rename a point | Select it and type the new name in the tool panel. It changes as you type |
 | Move a point | **Points** tool: drag it. A click without moving only selects it. Points on a child map's footprint can be selected and dragged too |
 | Remove a point | Select it, then **Delete point** in the tool panel or the `Delete` key. On maps outside a world set, right-click also removes the nearest point |
 | See an object's details | **Inspect** tool (`I`): click it to see its name, type, shape, layer and custom properties |

@@ -58,13 +58,13 @@ export const WaterControls: React.FC<{ units: UnitSystem }> = ({ units }) => {
           <div style={{ color: '#aaa', marginBottom: 4 }}>Selected water</div>
           <label style={{ display: 'block', marginBottom: 4 }}>
             Name{' '}
-            <ValueField value={selected.name} format={(s) => s} parse={(t) => t.trim()} commit="blur" width={110}
-              title="e.g. Lake Varra" onChange={(n) => updateWaterBody(selected.id, { name: n })} />
+            <ValueField key={selected.id} value={selected.name} format={(s) => s} parse={(t) => t.trim()} commit="live" width={110}
+              title="e.g. Lake Varra" onChange={(n, merge) => updateWaterBody(selected.id, { name: n }, merge)} />
           </label>
           <label style={{ display: 'block', marginBottom: 4 }}>
             Surface ({unit}){' '}
-            <ValueField value={selected.cm} format={heightText} parse={parseHeight} commit="blur"
-              title="The water's surface height (Enter to apply)" onChange={(v) => updateWaterBody(selected.id, { cm: v })} />
+            <ValueField key={selected.id} value={selected.cm} format={heightText} parse={parseHeight} commit="live"
+              title="The water's surface height" onChange={(v, merge) => updateWaterBody(selected.id, { cm: v }, merge)} />
           </label>
           {fill && (
             <div style={{ color: fill.dry || fill.reachesEdge ? '#fbbf24' : '#aaa', marginBottom: 4 }}>

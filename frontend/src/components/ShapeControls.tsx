@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { useMapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
 import type { ShapeMode } from '../store/viewStore';
@@ -11,6 +11,7 @@ import { objectColor } from '../canvas/canvasUtils';
 import { removeShapeCorner } from '../tools/shapeTool';
 import { MIN_SHAPE_CORNERS } from '../tools/shapeEditor';
 import { DeleteCornerButton } from './DeleteCornerButton';
+import { ValueField } from './SpotHeightControls';
 
 const _note: React.CSSProperties = { color: '#888', marginBottom: 4 };
 const _section: React.CSSProperties = { borderTop: '1px solid #333', paddingTop: 4, marginBottom: 6 };
@@ -53,37 +54,6 @@ function _parse(p: TmjProperty, text: string): TmjProperty['value'] | null {
   return text;
 }
 
-let _visits = 0;
-
-/**
- * A field that changes the shape as you type or pick from its list: no Enter needed, and
- * nothing waits to be applied when you select another shape. Each visit to the field (from
- * focusing it) is one undo step. Text that doesn't parse (a half-typed number) is shown in
- * red and not applied. Shows the shape's value again when it changes from elsewhere (undo).
- */
-function LiveField<T>({ value, format, parse, onChange, label, title, width, list }: {
-  value: T; format: (v: T) => string; parse: (text: string) => T | null;
-  onChange: (v: T, merge: string) => void; label: string; title: string; width: number; list?: string;
-}) {
-  const [text, setText] = useState(format(value));
-  const visit = useRef(`shape-field-${++_visits}`);
-  useEffect(() => {
-    const p = parse(text);
-    if (p === null || format(p) !== format(value)) setText(format(value));
-  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
-  const parsed = parse(text);
-  return (
-    <input type="text" value={text} list={list} title={title} aria-label={label}
-      style={{ width, borderColor: parsed === null ? '#c44' : undefined }}
-      onFocus={() => { visit.current = `shape-field-${++_visits}`; }}
-      onChange={(e) => {
-        setText(e.target.value);
-        const v = parse(e.target.value);
-        if (v !== null && format(v) !== format(value)) onChange(v, visit.current);
-      }} />
-  );
-}
-
 /** The selected shape's custom properties: edit a value, remove one, add one (text). */
 const ShapeProperties: React.FC<{ shape: FreeShape }> = ({ shape }) => {
   const updateShape = useMapStore((s) => s.updateShape);
@@ -108,10 +78,10 @@ const ShapeProperties: React.FC<{ shape: FreeShape }> = ({ shape }) => {
             <input type="checkbox" checked={p.value === true} aria-label={p.name}
               onChange={(e) => set(props.map((q, k) => (k === i ? { ...q, value: e.target.checked } : q)))} />
           ) : (
-            <LiveField value={p} format={_format} width={110} label={p.name}
+            <ValueField value={p} format={_format} commit="live" width={110} label={p.name}
               parse={(t) => { const v = _parse(p, t); return v === null ? null : { ...p, value: v }; }}
               title={`${p.name}: a ${p.type === 'int' ? 'whole number' : p.type === 'float' ? 'number' : 'text'}`}
-              onChange={(q, merge) => set(props.map((r, k) => (k === i ? q : r)), merge)} />
+              onChange={(q: TmjProperty, merge?: string) => set(props.map((r, k) => (k === i ? q : r)), merge)} />
           )}
           <button className="btn-secondary btn-small" title={`Remove ${p.name}`} aria-label={`Remove ${p.name}`}
             onClick={() => set(props.filter((_, k) => k !== i))}>×</button>
@@ -182,13 +152,13 @@ export const ShapeControls: React.FC = () => {
           </div>
           <label className="shape-field">
             <span>Name</span>
-            <LiveField value={selected.name} format={(s) => s} parse={(t) => t.trim()} width={150} label="Shape name"
+            <ValueField value={selected.name} commit="live" format={(s) => s} parse={(t) => t.trim()} width={150} label="Shape name"
               title="The shape's name, shown on the map when it fits"
               onChange={(n, merge) => updateShape(selected.id, { name: n }, merge)} />
           </label>
           <label className="shape-field" title="The shape's type: house, field, square… It sets the colour">
             <span>Type</span>
-            <LiveField value={selected.type} format={(s) => s} parse={(t) => t.trim()} width={150} label="Shape type" list="shape-types"
+            <ValueField value={selected.type} commit="live" format={(s) => s} parse={(t) => t.trim()} width={150} label="Shape type" list="shape-types"
               title="The shape's type: house, field, square… It sets the colour"
               onChange={(t, merge) => updateShape(selected.id, { type: t }, merge)} />
           </label>

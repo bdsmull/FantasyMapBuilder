@@ -46,9 +46,9 @@ export const PointControls: React.FC = () => {
           <div style={{ color: '#aaa', marginBottom: 4 }}>Selected point · {selected.layer}</div>
           <label style={{ display: 'block', marginBottom: 4 }}>
             Name{' '}
-            <ValueField value={_label(selected.object)} format={(s) => s} parse={(t) => (t.trim() ? t.trim() : null)} commit="blur" width={150}
-              title="The point's name (Enter to apply)"
-              onChange={(n) => updatePoint(selected.object.id, { name: n })} />
+            <ValueField key={selected.object.id} value={_label(selected.object)} format={(s) => s} parse={(t) => (t.trim() ? t.trim() : null)} commit="live" width={150}
+              title="The point's name"
+              onChange={(n, merge) => updatePoint(selected.object.id, { name: n }, merge)} />
           </label>
           <button
             className="btn-danger"

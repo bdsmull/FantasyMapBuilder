@@ -160,6 +160,11 @@ Tools are grouped by subject; each one only changes its own kind of thing.
 Erasing belongs to each tool: Terrain erases tiles, and the others delete what you select
 (a spot, a lake, a road …) with **Delete** or the panel's delete button.
 
+The tool panel's fields (names, heights, reaches, headroom …) apply as you type: there's no
+`Enter` or Apply, and selecting something else keeps what you entered. A value that's only
+half typed is outlined in red and not applied. Undo takes back a whole visit to a field at
+once, not each keystroke.
+
 ### Navigating the map
 
 | Action | Mouse | Touch |

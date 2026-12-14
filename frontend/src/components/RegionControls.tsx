@@ -53,9 +53,9 @@ export const RegionControls: React.FC = () => {
           <div style={{ color: '#aaa', marginBottom: 4 }}>Selected region · {selected.points.length} corners</div>
           <label style={{ display: 'block', marginBottom: 4 }}>
             Name{' '}
-            <ValueField value={selected.name} format={(s) => s} parse={(t) => (t.trim() ? t.trim() : null)} commit="blur" width={150}
-              title="The region's name (Enter to apply). Names are matched without regard to case: shapes with the same name are one region."
-              onChange={(n) => updateRegion(selected.id, { name: n })} />
+            <ValueField key={selected.id} value={selected.name} format={(s) => s} parse={(t) => (t.trim() ? t.trim() : null)} commit="live" width={150}
+              title="The region's name. Names are matched without regard to case: shapes with the same name are one region."
+              onChange={(n, merge) => updateRegion(selected.id, { name: n }, merge)} />
           </label>
           {sameName > 0 && (
             <div style={_note}>

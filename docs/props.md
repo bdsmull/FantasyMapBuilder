@@ -1,7 +1,7 @@
 # Prop locations
 
 A **prop location** is a spot where a game *may* put something: a door, a chest, a bed, a
-market stall, a spawn point. The map says what could go where, and the rules for choosing; the
+campfire, a spawn point. The map says what could go where, and the rules for choosing; the
 game (or any other client) decides what actually does, often at random. A fixed prop (the
 front door, the quest chest) is just a location that's always used.
 
@@ -54,9 +54,23 @@ supported yet.
 
 ## Kinds
 
-The built-in kinds are: door, chest, bed, table, chair, shelf, barrel, crate, hearth, light,
-market stall, spawn point, person, enemy and exit. Each has an icon, a colour and (for
-furniture) a footprint, e.g. a bed is 1 × 2 m. A world set can have its own list instead
+The built-in kinds, as the **Kind** menus list them:
+
+| Category | Kinds |
+|---|---|
+| Openings | Door, Window |
+| Furniture | Bed, Table, Chair, Shelf, Cabinet |
+| Containers and loot | Chest, Barrel, Crate, Loot (items lying loose) |
+| Fire and light | Fireplace, Campfire, Light source |
+| Features | Well, Statue, Sign, Lever |
+| Characters | Spawn point, NPC |
+
+Each has an icon, a colour and (for things that take up room) a footprint, e.g. a bed is
+1 × 2 m. Kinds say *what* goes there; the details are the location's properties. For example,
+whose spawn point it is, or whether an NPC is friendly, can be a property such as `for` or
+`hostile`, which the game reads.
+
+A world set can have its own list instead
 (`locationKinds` in the [world set file](file-format.md#world-set-file)).
 
 A location whose type isn't a kind still works: it's drawn in a neutral colour, and the panel

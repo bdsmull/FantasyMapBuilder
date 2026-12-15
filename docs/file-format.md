@@ -140,7 +140,7 @@ so edits are shared. A color-only tileset gets a generated swatch PNG next to it
 | `units` | Default units for maps that don't set their own; absent = metric |
 | `generation` | Height generation settings shared by the world set ([Generate](elevation.md#generate)); absent until used. `roughness` absent = 0.5 |
 | `lineClasses` | Road and river classes; absent = the built-in set |
-| `locationKinds` | Prop location kinds: `id`, `name`, `icon`, `color`, optional `footprintM` (`{ "w": 1, "l": 2 }`, meters) and `properties` (given to new locations); absent = the built-in set ([Prop locations](props.md#kinds)) |
+| `locationKinds` | Prop location kinds: `id`, `name`, `icon`, `color`, optional `category` (the menu heading), `footprintM` (`{ "w": 1, "l": 2 }`, meters) and `properties` (given to new locations); absent = the built-in set ([Prop locations](props.md#kinds)) |
 | `floorSlabM` | Floor thickness between Z levels, in meters ([Ceilings](elevation.md#ceilings)); absent = 0.3 |
 | `worldHeightSpacingM` | Spacing of the [world heights](#world-heights), in meters; absent = 25 km |
 | `nodes` | One entry per placed map |

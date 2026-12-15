@@ -24,7 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Prop locations** (issue #85): doors, chests, beds, spawn points and other spots a game may
   fill, placed with the **Points** tool.
   - Pick a **kind** for new points; the kind sets the icon, colour and footprint (a bed is
-    1 × 2 m).
+    1 × 2 m). 20 built-in kinds in six categories: openings, furniture, containers and loot,
+    fire and light, features, and characters.
   - Each location has a **facing** (drag the handle, or type degrees), an optional
     **footprint**, a **chance** of being used, and an optional **group**. A group's rule sets
     how many of its locations are used, e.g. exactly one of four chests.

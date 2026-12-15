@@ -8,7 +8,7 @@ import { deletePoint, kindFootprint, locationKindsFor, mapPixelsPerMeter, worldO
 import { defaultOriginPixel } from '../utils/worldCoords';
 import { CHANCE_PROPERTY, GROUP_PROPERTY, groupRule, groupsInUse, normalFacing, ownProperties, readGroupRules, readLocations } from '../utils/locations';
 import type { Location } from '../utils/locations';
-import { kindFor } from '../data/locationKinds';
+import { kindFor, kindsByCategory } from '../data/locationKinds';
 import type { LocationKind } from '../data/locationKinds';
 import { groupColor } from '../canvas/locationRenderer';
 import { ValueField } from './SpotHeightControls';
@@ -50,7 +50,10 @@ const KindSelect: React.FC<{ value: string; kinds: LocationKind[]; onChange: (id
   return (
     <select value={known ? (kindFor(value, kinds)?.id ?? '') : value} onChange={(e) => onChange(e.target.value)} aria-label={label} style={{ maxWidth: 160 }}>
       <option value="">Plain point</option>
-      {kinds.map((k) => <option key={k.id} value={k.id}>{k.icon} {k.name}</option>)}
+      {kindsByCategory(kinds).map(({ category, kinds: ks }) => {
+        const options = ks.map((k) => <option key={k.id} value={k.id}>{k.icon} {k.name}</option>);
+        return category ? <optgroup key={category} label={category}>{options}</optgroup> : options;
+      })}
       {!known && <option value={value}>{value} (no such kind)</option>}
     </select>
   );
@@ -182,6 +185,8 @@ export const PointControls: React.FC = () => {
     const k = kindFor(p.location.type, kinds)?.id ?? p.location.type;
     byKind.set(k, [...(byKind.get(k) ?? []), p]);
   }
+  // The list follows the kinds' order (as in the menu); plain points and unknown types last
+  const kindOrder = (id: string) => { const i = kinds.findIndex((k) => k.id === id); return i >= 0 ? i : kinds.length; };
   const kindName = (id: string) => { const k = kindFor(id, kinds); return k ? `${k.icon} ${k.name}` : id || 'Plain points'; };
 
   return (
@@ -219,7 +224,7 @@ export const PointControls: React.FC = () => {
       <div style={_section}>
         <div style={{ color: '#aaa', marginBottom: 2 }}>On this map</div>
         {all.length === 0 && <div style={_note}>No points yet.</div>}
-        {[...byKind.entries()].sort(([a], [b]) => kindName(a).localeCompare(kindName(b))).map(([k, points]) => (
+        {[...byKind.entries()].sort(([a], [b]) => kindOrder(a) - kindOrder(b) || a.localeCompare(b)).map(([k, points]) => (
           <details key={k || '-'} open={points.length <= _FOLD_OVER || points.some((p) => p.location.id === selectedId)}>
             <summary style={{ cursor: 'pointer', color: '#bbb' }}>{kindName(k)} <span style={{ color: '#777' }}>({points.length})</span></summary>
             {points.map(({ location: l, layer: layerName, layerVisible }) => {

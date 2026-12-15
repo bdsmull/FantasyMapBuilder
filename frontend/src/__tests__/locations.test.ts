@@ -3,7 +3,7 @@ import {
   applyLocation, facingPoint, footprintCorners, groupRule, groupsInUse, isLocation, readGroupRules, readLocation, readLocations,
   withGroupRule, DEFAULT_GROUP_RULE, GROUPS_MAP_PROPERTY,
 } from '../utils/locations';
-import { BUILTIN_LOCATION_KINDS, kindFor, resolveLocationKinds } from '../data/locationKinds';
+import { BUILTIN_LOCATION_KINDS, kindFor, kindsByCategory, resolveLocationKinds } from '../data/locationKinds';
 import { useMapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
 import { pointTool, facingTowards, FACING_HANDLE_PX, locationAt } from '../tools/pointTool';
@@ -84,6 +84,20 @@ describe('prop locations', () => {
     expect(kindFor('altar', own)?.name).toBe('Altar');
     expect(kindFor('', own)).toBeNull();
     expect(kindFor('bed', own)).toBeNull();
+  });
+
+  it('built-in kinds: unique IDs, each under a category, listed category by category', () => {
+    const ids = BUILTIN_LOCATION_KINDS.map((k) => k.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const groups = kindsByCategory(BUILTIN_LOCATION_KINDS);
+    expect(groups.map((g) => g.category)).toEqual(['Openings', 'Furniture', 'Containers and loot', 'Fire and light', 'Features', 'Characters']);
+    expect(groups.flatMap((g) => g.kinds)).toEqual(BUILTIN_LOCATION_KINDS); // already in menu order
+  });
+
+  it("a world set's kinds: categories in order of first use, uncategorised last", () => {
+    const k = (id: string, category?: string) => ({ id, name: id, icon: id[0], color: '#fff', category });
+    expect(kindsByCategory([k('a'), k('b', 'X'), k('c', 'Y'), k('d', 'X'), k('e', ' ')]).map((g) => [g.category, g.kinds.map((x) => x.id)]))
+      .toEqual([['X', ['b', 'd']], ['Y', ['c']], [null, ['a', 'e']]]);
   });
 
   it('draw as locations when they have a kind, chance or group; else as before', () => {

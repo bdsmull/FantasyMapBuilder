@@ -13,6 +13,7 @@ import type { LocationKind } from '../data/locationKinds';
 import { groupColor } from '../canvas/locationRenderer';
 import { ValueField } from './SpotHeightControls';
 import { PropertiesEditor } from './PropertiesEditor';
+import { ChoiceField } from './ChoiceField';
 
 const _note: React.CSSProperties = { color: '#888', marginBottom: 4 };
 const _section: React.CSSProperties = { borderTop: '1px solid #333', paddingTop: 4, marginBottom: 6 };
@@ -113,10 +114,9 @@ const SelectedLocation: React.FC<{ loc: Location; kinds: LocationKind[]; groups:
       </label>
       <label className="shape-field" title="Locations with the same group are chosen together: see Groups below">
         <span>Group</span>
-        <ValueField value={loc.group} format={(s) => s} parse={(t) => t.trim()} commit="live" width={120} label="Group" list="location-groups"
-          title="A group's name, e.g. Bedroom chests. Blank: none." onChange={(g, merge) => change({ group: g }, merge)} />
+        <ChoiceField value={loc.group} options={groups} label="Group" none="None" newLabel="New group…" width={120}
+          title="The group it's chosen with, e.g. Bedroom chests" onChange={(g, merge) => change({ group: g }, merge)} />
       </label>
-      <datalist id="location-groups">{groups.map((g) => <option key={g} value={g} />)}</datalist>
       <PropertiesEditor properties={ownProperties(loc.object)} reserved={[CHANCE_PROPERTY, GROUP_PROPERTY]}
         onChange={(properties, merge) => change({ properties }, merge)} />
       <button className="btn-danger" style={{ fontSize: 11 }} title="Delete this point (Delete)"

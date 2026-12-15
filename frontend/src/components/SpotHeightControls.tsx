@@ -24,13 +24,11 @@ let _visits = 0;
  *   step however much you type. Give the field a `key` per object, so it starts afresh on
  *   each one.
  */
-export function ValueField<T>({ value, format, parse, onChange, commit, title, width = 70, label, list }: {
+export function ValueField<T>({ value, format, parse, onChange, commit, title, width = 70, label }: {
   value: T; format: (v: T) => string; parse: (text: string) => T | null;
   onChange: (v: T, merge?: string) => void; commit: 'change' | 'live'; title: string; width?: number;
   /** Accessible name, when there's no label around the field. */
   label?: string;
-  /** A <datalist> id to suggest values from. */
-  list?: string;
 }) {
   const [text, setText] = useState(format(value));
   const visit = useRef(`field-${++_visits}`);
@@ -43,7 +41,7 @@ export function ValueField<T>({ value, format, parse, onChange, commit, title, w
   const parsed = parse(text);
   return (
     <input
-      type="text" value={text} title={title} aria-label={label} list={list}
+      type="text" value={text} title={title} aria-label={label}
       style={{ width, borderColor: parsed === null ? '#c44' : undefined }}
       onFocus={() => { visit.current = `field-${++_visits}`; }}
       onChange={(e) => {

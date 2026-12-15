@@ -7,6 +7,7 @@ import {
 import type { LocationKind } from '../../data/locationKinds';
 import type { TmjProperty } from '../../types/tmj';
 import { PropertiesEditor } from '../PropertiesEditor';
+import { ChoiceField } from '../ChoiceField';
 import { CHANCE_PROPERTY, GROUP_PROPERTY } from '../../utils/locations';
 
 /** A kind being edited: sizes as typed. `fresh`: added in this dialog, so its ID can still change. */
@@ -43,32 +44,6 @@ const _toKind = (r: Row): LocationKind => {
   return k;
 };
 const _bad = { borderColor: '#c44' };
-const _NEW = '\u0000new';
-
-/**
- * A kind's category: a menu of the categories in the list, None, and New category…, which
- * turns the menu into a text box for the new name (Enter or leaving it keeps it; Esc cancels).
- */
-const CategoryPicker: React.FC<{ value: string; categories: string[]; label: string; onChange: (category: string) => void }> = ({ value, categories, label, onChange }) => {
-  const [typing, setTyping] = useState<string | null>(null);
-  if (typing !== null) {
-    const done = (keep: boolean) => { if (keep && typing.trim()) onChange(typing.trim()); setTyping(null); };
-    return (
-      <input type="text" autoFocus value={typing} aria-label={label} placeholder="New category" style={{ width: 140 }}
-        onChange={(e) => setTyping(e.target.value)} onBlur={() => done(true)}
-        onKeyDown={(e) => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') { e.stopPropagation(); done(false); } }} />
-    );
-  }
-  return (
-    <select value={value} aria-label={label} style={{ width: 146 }}
-      onChange={(e) => (e.target.value === _NEW ? setTyping('') : onChange(e.target.value))}>
-      <option value="">None</option>
-      {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-      <option value={_NEW}>New category…</option>
-    </select>
-  );
-};
-
 /**
  * Edit the active world set's prop location kinds (#85). Saved to the world set file. A
  * location refers to its kind by ID, so a kind's name, icon and colour change on every map at
@@ -183,7 +158,7 @@ export const PropKindsDialog: React.FC<{ onClose: () => void }> = ({ onClose }) 
                       style={{ width: 34, textAlign: 'center', ...(r.icon.trim() ? {} : _bad) }} onChange={(e) => update(r.key, { icon: e.target.value })} /></td>
                     <td><input type="text" value={r.name} aria-label={`Kind ${i + 1} name`}
                       style={{ width: 110, ...(r.name.trim() ? {} : _bad) }} onChange={(e) => update(r.key, { name: e.target.value })} /></td>
-                    <td><CategoryPicker value={r.category.trim()} categories={categories} label={`${r.name} category`}
+                    <td><ChoiceField value={r.category.trim()} options={categories} label={`${r.name} category`} none="None" newLabel="New category…"
                       onChange={(category) => update(r.key, { category })} /></td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <input type="text" value={r.w} aria-label={`${r.name} footprint width`} placeholder="–"

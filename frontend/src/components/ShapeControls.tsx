@@ -12,6 +12,7 @@ import { MIN_SHAPE_CORNERS } from '../tools/shapeEditor';
 import { DeleteCornerButton } from './DeleteCornerButton';
 import { ValueField } from './SpotHeightControls';
 import { PropertiesEditor } from './PropertiesEditor';
+import { ChoiceField } from './ChoiceField';
 
 const _note: React.CSSProperties = { color: '#888', marginBottom: 4 };
 const _section: React.CSSProperties = { borderTop: '1px solid #333', paddingTop: 4, marginBottom: 6 };
@@ -69,7 +70,6 @@ export const ShapeControls: React.FC = () => {
 
   return (
     <div className="shape-controls">
-      <datalist id="shape-types">{types.map((t) => <option key={t} value={t} />)}</datalist>
       <div className="mode-row" style={{ padding: '0 0 6px' }}>
         {_MODES.map((m) => (
           <button key={m.mode} className={`tool-btn${mode === m.mode ? ' active' : ''}`} title={m.hint}
@@ -83,8 +83,8 @@ export const ShapeControls: React.FC = () => {
         <>
           <label className="shape-field" title="The type new shapes get; it sets their colour">
             <span>Type</span>
-            <input type="text" list="shape-types" value={newType} style={{ width: 120 }} aria-label="Type for new shapes"
-              onChange={(e) => setNewType(e.target.value)} />
+            <ChoiceField value={newType.trim()} options={types} label="Type for new shapes" none="None" newLabel="New type…" width={120}
+              onChange={(t) => setNewType(t)} />
           </label>
           {layer && !isObjectLayer(layer) && (
             <div style={{ ..._note, color: '#fbbf24' }}>
@@ -106,7 +106,7 @@ export const ShapeControls: React.FC = () => {
           </label>
           <label className="shape-field" title="The shape's type: house, field, square… It sets the colour">
             <span>Type</span>
-            <ValueField value={selected.type} commit="live" format={(s) => s} parse={(t) => t.trim()} width={150} label="Shape type" list="shape-types"
+            <ChoiceField value={selected.type} options={types} label="Shape type" none="None" newLabel="New type…" width={150}
               title="The shape's type: house, field, square… It sets the colour"
               onChange={(t, merge) => updateShape(selected.id, { type: t }, merge)} />
           </label>

@@ -30,7 +30,7 @@ and is selected.
 | **Facing** | The way it faces, shown by the arrow: degrees clockwise, 0 facing up the map |
 | **Footprint** | The area it takes up, across × along its facing, in meters on a map with a scale. **×** makes it a point with no area; **Add** gives it one |
 | **Chance** | How likely a game is to use it, 0–100%. 100% (the default) is always. A location used by chance has dashed outlines |
-| **Group** | A name it shares with other locations chosen together (below). Locations in a group have a ring in the group's colour |
+| **Group** | A name it shares with other locations chosen together (below): pick one of the map's groups, or **New group…** to start one. Locations in a group have a ring in the group's colour |
 | **Name**, **Properties** | Like any object: e.g. a `note`, or anything the game reads |
 
 Every field applies as you type, and each visit to a field is one undo step.

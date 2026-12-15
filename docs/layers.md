@@ -33,9 +33,9 @@ Hidden layers can still be edited: tools act on the selected layer whether it's 
 
 ### Picking a tool picks a layer
 
-When you pick a tool, the selected layer changes to one the tool works on, unless the selected
-layer already suits it. Switching back to a tool returns to the layer you last used it on (while
-the map stays open).
+When you pick a tool, or open a map, the selected layer changes to one the tool works on, unless
+the selected layer already suits it. Each tool returns to the layer you last used it on in that
+map, for as long as the editor stays open.
 
 | Tool | Suits | Otherwise selects |
 |---|---|---|

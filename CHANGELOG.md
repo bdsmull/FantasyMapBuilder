@@ -41,8 +41,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - **Picking a tool picks a layer it works on**, unless the selected layer already suits it:
   Terrain a tile layer (`Ground`), Points an object layer (`Objects` / `Places`), Roads, Shapes,
-  Regions and Water their own layers. Switching back to a tool returns to the layer you last used
-  it on.
+  Regions and Water their own layers. Opening a map does the same for the tool in use. Each tool
+  returns to the layer you last used it on in that map.
 - **The Show section is grouped by where things come from** (issue #82):
   - **This map:** terrain symbols, roads and rivers, regions, and elevation with water, flow
     and headroom.

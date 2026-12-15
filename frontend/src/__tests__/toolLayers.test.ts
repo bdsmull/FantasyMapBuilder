@@ -73,4 +73,23 @@ describe('picking a tool', () => {
     s().setTool('inspect');
     expect(s().activeLayerIndex).toBe(1);
   });
+
+  it("opening a map selects a layer for the tool in use, or the one it was last on in that map", () => {
+    const local = map([tiles(1, 'Ground'), objects(2, 'Regions'), objects(3, 'Notes')]);
+    s().setTool('regions');
+    expect(s().activeLayerIndex).toBe(5);
+    s().loadMap(structuredClone(local), 'local', 'ws');
+    expect(s().activeLayerIndex).toBe(1); // its Regions layer, not Ground
+    s().setTool('point');
+    expect(s().activeLayerIndex).toBe(2);
+    s().loadMap(structuredClone(town), 'town', 'ws');
+    expect(s().activeLayerIndex).toBe(4); // Places
+    s().setActiveLayer(2); // Buildings, by hand
+    s().loadMap(structuredClone(local), 'local', 'ws');
+    s().loadMap(structuredClone(town), 'town', 'ws');
+    expect(s().activeLayerIndex).toBe(2); // back where Points was in this map
+    s().setTool('inspect');
+    s().loadMap(structuredClone(local), 'local', 'ws');
+    expect(s().activeLayerIndex).toBe(0); // Inspect uses no layer: the first, as before
+  });
 });

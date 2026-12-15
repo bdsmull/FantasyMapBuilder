@@ -21,6 +21,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - **Edit** its name, type and properties in the panel. They apply as you type, with one undo
     step per visit to a field. Delete corners or the whole shape. Every change can be undone.
   - Stored as plain Tiled polygons. Regions, contours and ceilings keep their own tools.
+- **Prop Kinds dialog** (Edit → Prop Kinds…, or **Edit…** in the Points panel; issue #85): edit
+  the world set's kinds of prop location: icon, name, category, footprint, colour, starting
+  properties and order; add and remove kinds; **Add missing built-ins** without losing your
+  edits; **Reset to built-in**; copy kinds from another world set. Every map in the world set
+  uses the list.
 - **Prop locations** (issue #85): doors, chests, beds, spawn points and other spots a game may
   fill, placed with the **Points** tool.
   - Pick a **kind** for new points; the kind sets the icon, colour and footprint (a bed is

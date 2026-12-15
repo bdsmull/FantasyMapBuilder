@@ -21,6 +21,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - **Edit** its name, type and properties in the panel. They apply as you type, with one undo
     step per visit to a field. Delete corners or the whole shape. Every change can be undone.
   - Stored as plain Tiled polygons. Regions, contours and ceilings keep their own tools.
+- **Prop locations** (issue #85): doors, chests, beds, spawn points and other spots a game may
+  fill, placed with the **Points** tool.
+  - Pick a **kind** for new points; the kind sets the icon, colour and footprint (a bed is
+    1 × 2 m). 20 built-in kinds in six categories: openings, furniture, containers and loot,
+    fire and light, features, and characters.
+  - Each location has a **facing** (drag the handle, or type degrees), an optional
+    **footprint**, a **chance** of being used, and an optional **group**. A group's rule sets
+    how many of its locations are used, e.g. exactly one of four chests.
+  - Drawn with the kind's icon, a facing arrow and the footprint; dashed when used by chance,
+    ringed in the group's colour.
+  - The panel lists locations by kind, and edits groups' names and rules.
+  - Stored as Tiled points and turned rectangles, with `chance` and `group` properties and a
+    `locationGroups` map property. A world set can define its own kinds (`locationKinds`).
 - **Colours for common shape types**, by kind: dwellings, work buildings, trade and civic,
   worship, stone and military, farmland, green spaces and paved places. They used to share one
   grey.
@@ -47,7 +60,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   map, went to the other one. Undo takes back each visit to a field as one step.
 - **A footprint's tooltip stayed up after opening the child map**, until the pointer moved.
 - **Polygons turned in Tiled** (with `rotation`) are drawn and inspected turned. They were drawn
-  unturned.
+  unturned. The same goes for rectangles turned in Tiled.
 
 ---
 

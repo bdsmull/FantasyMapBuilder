@@ -153,7 +153,7 @@ Tools are grouped by subject; each one only changes its own kind of thing.
 | **Height** | `2` | Add the map's elevation, then paint it, place spot heights or draw contour lines (see [Elevation](elevation.md)) |
 | **Water** | `3` | **Lakes & sea** (needs elevation) and **Rivers**: draw rivers, streams, brooks and canals, turn the Flow view's streams into rivers, carve them in (see [Water](elevation.md#water)) |
 | **Roads** | `4` | Draw and edit roads, paths and trails (see [Roads & Rivers](roads-rivers.md)) |
-| **Points** | `5` | Place a point object where you click; click one to select and rename it, drag it to move it; `Delete` removes the selected point. The panel lists the map's points |
+| **Points** | `5` | Place points and prop locations (doors, chests, beds, spawn points…) where you click; select one to edit it, drag it to move it, turn it by its handle; `Delete` removes it. The panel lists them by kind (see [Prop locations](props.md)) |
 | **Regions** | `6` | Draw and name regions: a kingdom, a forest, "the Bowl" (see [Regions](regions.md)) |
 | **Shapes** | `7` | Draw, move, turn and reshape buildings, fields and other areas, and edit their properties (see [Shapes](shapes.md)) |
 

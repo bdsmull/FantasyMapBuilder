@@ -4,6 +4,10 @@
  */
 
 import { drawLine } from './lineRenderer';
+import { drawLocation, isPlainLocation } from './locationRenderer';
+import { BUILTIN_LOCATION_KINDS, kindFor } from '../data/locationKinds';
+import type { LocationKind } from '../data/locationKinds';
+import { isLocation, readLocation } from '../utils/locations';
 import { polygonPoints } from '../utils/shapes';
 import type { LineStyleFn } from './lineRenderer';
 import { CONTOUR_TYPE } from '../utils/lines';
@@ -33,6 +37,8 @@ export interface RenderOptions {
   afterTileLayers?: (ctx: CanvasRenderingContext2D) => void;
   /** How to draw line objects (roads, rivers); without it they are skipped. */
   lineStyle?: LineStyleFn;
+  /** The prop location kinds in force (#85); the built-in ones when not given. */
+  locationKinds?: LocationKind[];
   /**
    * Draw only part of the map, without clearing the canvas: the tile layers, or what goes
    * over them (the hook, object layers and grid). For a world that wraps, drawn once per
@@ -51,6 +57,7 @@ export function renderTileMap(
   options: RenderOptions,
 ): void {
   const { view, showGrid, showSymbols, onImageLoad, afterTileLayers, lineStyle, part } = options;
+  const kinds = options.locationKinds ?? BUILTIN_LOCATION_KINDS;
   const { zoom, pan } = view;
 
   if (!part) {
@@ -72,7 +79,7 @@ export function renderTileMap(
       if (isTileLayer(layer)) {
         drawTileLayer(ctx, map, layer, view, onImageLoad, !!showSymbols);
       } else if (isObjectLayer(layer)) {
-        drawObjectLayer(ctx, layer, map.tilewidth, zoom, lineStyle);
+        drawObjectLayer(ctx, layer, map.tilewidth, zoom, kinds, lineStyle);
       }
       ctx.globalAlpha = 1;
     }
@@ -154,6 +161,7 @@ function drawObjectLayer(
   layer: TmjObjectLayer,
   tileW: number,
   zoom: number,
+  kinds: LocationKind[],
   lineStyle?: LineStyleFn,
 ): void {
   for (const obj of layer.objects) {
@@ -163,9 +171,25 @@ function drawObjectLayer(
       if (style) drawLine(ctx, obj, zoom, style.cls, style.pixelsPerMeter, { exclude: style.exclude });
       continue;
     }
+    if (drawIfLocation(ctx, obj, kinds, zoom)) continue;
     drawObjectShape(ctx, obj, Math.max(4, tileW / 4), zoom);
   }
-  drawObjectNames(ctx, layer.objects, zoom);
+  drawObjectNames(ctx, layer.objects, zoom, kinds);
+}
+
+/**
+ * Draws a prop location (#85) and returns true; false for other objects and for plain
+ * points with nothing set, which draw as before (drawObjectShape).
+ */
+export function drawIfLocation(ctx: CanvasRenderingContext2D, obj: TmjObjectLayer['objects'][0], kinds: LocationKind[], zoom: number): boolean {
+  if (!drawsAsLocation(obj, kinds)) return false;
+  drawLocation(ctx, readLocation(obj, 0), kindFor(obj.type, kinds), zoom);
+  return true;
+}
+
+/** Whether an object is drawn as a prop location (see isPlainLocation). */
+export function drawsAsLocation(obj: TmjObjectLayer['objects'][0], kinds: LocationKind[]): boolean {
+  return isLocation(obj) && !isPlainLocation(readLocation(obj, 0), kindFor(obj.type, kinds));
 }
 
 /** Objects the editor draws itself (contours, ceilings, regions, the world origin), not the map renderers. */
@@ -191,11 +215,12 @@ export function drawObjectNames(
   ctx: CanvasRenderingContext2D,
   objects: TmjObjectLayer['objects'],
   zoom: number,
+  kinds: LocationKind[] = BUILTIN_LOCATION_KINDS,
 ): void {
   let fontSet = false;
   for (const obj of objects) {
     const name = obj.name?.trim();
-    if (!name || !obj.visible || isEditorDrawn(obj) || obj.polyline || obj.gid !== undefined || isPointObject(obj)) continue;
+    if (!name || !obj.visible || isEditorDrawn(obj) || obj.polyline || obj.gid !== undefined || isPointObject(obj) || drawsAsLocation(obj, kinds)) continue;
     let at: { x: number; y: number };
     let w: number;
     let h: number;
@@ -293,14 +318,23 @@ export function drawObjectShape(
     ctx.fillRect(obj.x * zoom, obj.y * zoom, s, s);
     drawLabel(ctx, obj.name.charAt(0), obj.x * zoom + s / 2, obj.y * zoom + s / 2);
   } else {
-    // Rectangle
+    // Rectangle, turned about its top-left corner as Tiled does
     const x = obj.x * zoom;
     const y = obj.y * zoom;
     const w = obj.width * zoom;
     const h = obj.height * zoom;
     ctx.fillStyle = hexToRgba(color, 0.24);
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeRect(x, y, w, h);
+    if (!obj.rotation) {
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeRect(x, y, w, h);
+      return;
+    }
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((obj.rotation * Math.PI) / 180);
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeRect(0, 0, w, h);
+    ctx.restore();
   }
 }
 

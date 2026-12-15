@@ -55,6 +55,29 @@ small and readable.
 | Object (polyline) | type | — | Line class ID, e.g. `major-road`, `river` ([Roads & Rivers](roads-rivers.md)); `contour` is a contour line instead |
 | Object (polyline) | `widths` | string | Width in meters per point, comma-separated; blank = class width (e.g. `",,25,40"`) |
 | Object (polyline) | `refines` | string | `<map>#<object id>` of the line this one refines |
+| Map | `locationGroups` | string | JSON: how many of each group's prop locations are used, `{ "<group>": { "min": 1, "max": 3 } }`; a group not listed uses exactly one ([Prop locations](#prop-locations)) |
+| Object (point or rectangle) | type | — | A prop location's kind ID, e.g. `chest` ([Prop locations](props.md)) |
+| Object (point or rectangle) | `chance` | float | How likely the location is used, 0–1; absent = 1 (always) |
+| Object (point or rectangle) | `group` | string | The group it's chosen with |
+
+### Prop locations
+
+A prop location ([Prop locations](props.md)) is a point or a rectangle on an object layer, other
+than a spot height, water body or the world origin. Read it as:
+
+- **Kind:** the object's `type` (empty: a plain point).
+- **Facing:** `rotation`, degrees clockwise; 0 faces up the map (towards −y). Absent = 0.
+- **Footprint:** a rectangle's `width` (across the facing) and `height` (along it), in map
+  pixels. A point has none.
+- **Position:** a point's `x`, `y`; a rectangle's centre. Tiled turns a rectangle about its
+  top-left corner, so its centre is `x + (w/2)·cos r − (h/2)·sin r`, `y + (w/2)·sin r + (h/2)·cos r`
+  for rotation `r`.
+- **Chance** and **group:** the `chance` and `group` properties (above).
+
+**What the rules mean.** A location not in a group is used with probability `chance`. For each
+group, a client uses between `min` and `max` of its locations (at most as many as it has), and
+picks which with `chance` as each one's weight; a location with chance 0 is never used. The
+choosing algorithm, and its random seed, are up to the client.
 
 On a map with `wrapX`, a line or shape across the seam is one object: its `x` is on the map, and its
 points carry on past the edge (below 0, or beyond the map's width) without jumping back.
@@ -117,6 +140,7 @@ so edits are shared. A color-only tileset gets a generated swatch PNG next to it
 | `units` | Default units for maps that don't set their own; absent = metric |
 | `generation` | Height generation settings shared by the world set ([Generate](elevation.md#generate)); absent until used. `roughness` absent = 0.5 |
 | `lineClasses` | Road and river classes; absent = the built-in set |
+| `locationKinds` | Prop location kinds: `id`, `name`, `icon`, `color`, optional `category` (the menu heading), `footprintM` (`{ "w": 1, "l": 2 }`, meters) and `properties` (given to new locations); absent = the built-in set ([Prop locations](props.md#kinds)) |
 | `floorSlabM` | Floor thickness between Z levels, in meters ([Ceilings](elevation.md#ceilings)); absent = 0.3 |
 | `worldHeightSpacingM` | Spacing of the [world heights](#world-heights), in meters; absent = 25 km |
 | `nodes` | One entry per placed map |

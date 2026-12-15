@@ -140,6 +140,6 @@ describe('Points tool (#38)', () => {
     pointTool.onPress(8, 8, s(), { x: 85, y: 85 });
     const m = s().mapData!;
     const withSpot = { ...m, layers: [...m.layers, { ...(m.layers[1] as TmjObjectLayer), id: 9, name: 'Heights', visible: false, objects: [obj({ id: 50, type: 'spot height' })] }] };
-    expect(listPoints(withSpot).map((p) => [p.object.id, p.layer, p.layerVisible])).toEqual([[7, 'Places', true], [42, 'Places', true]]);
+    expect(listPoints(withSpot).map((p) => [p.location.id, p.layer, p.layerVisible])).toEqual([[7, 'Places', true], [42, 'Places', true]]);
   });
 });

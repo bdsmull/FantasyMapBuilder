@@ -39,6 +39,7 @@ const _REGIONS_KEY = 'showRegions';
 export type ShapeMode = 'select' | 'polygon' | 'rectangle';
 
 const _SHAPE_TYPE_KEY = 'newShapeType';
+const _LOCATION_KIND_KEY = 'newLocationKind';
 
 /** A remembered text setting, or `fallback` when none is stored. */
 function _storedText(key: string, fallback: string): string {
@@ -119,9 +120,15 @@ export interface ViewStore {
   /** Points tool: the world origin (#9) where it is being dragged to, before it's committed. */
   originDrag: MapPoint | null;
   setOriginDrag: (pos: MapPoint | null) => void;
-  /** Points tool: the point being dragged and where it is now (map pixels), or null. */
-  pointDrag: { id: number; x: number; y: number } | null;
-  setPointDrag: (drag: { id: number; x: number; y: number } | null) => void;
+  /**
+   * Points tool: the point being dragged and where it is now (map pixels; a location's
+   * centre), or being turned (its facing, degrees), or null.
+   */
+  pointDrag: { id: number; x: number; y: number; facing?: number } | null;
+  setPointDrag: (drag: { id: number; x: number; y: number; facing?: number } | null) => void;
+  /** Points tool (#85): the kind new points get ('' for a plain point). Remembered in this browser. */
+  newLocationKind: string;
+  setNewLocationKind: (kind: string) => void;
   /**
    * Height tool, Contour mode: the selected contour (its point is `selectedPoint`). The
    * contour being drawn and a point being dragged use `draftLine` and `dragPoints`.
@@ -241,6 +248,11 @@ export const useViewStore = create<ViewStore>((set) => ({
   setOriginDrag: (pos) => set({ originDrag: pos }),
   pointDrag: null,
   setPointDrag: (drag) => set({ pointDrag: drag }),
+  newLocationKind: _storedText(_LOCATION_KIND_KEY, ''),
+  setNewLocationKind: (kind) => {
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem(_LOCATION_KIND_KEY, kind); } catch { /* not stored */ }
+    set({ newLocationKind: kind });
+  },
   selectedContourId: null,
   selectContour: (id, point = null) => set({ selectedContourId: id, selectedPoint: id === null ? null : point }),
   selectedCeilingId: null,

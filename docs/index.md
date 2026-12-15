@@ -24,6 +24,7 @@ same network.
 | **Roads and rivers** | Lines with real-world widths that show across map scales and can be refined on more detailed maps |
 | **Regions** | Named areas (a kingdom, "the Bowl") that every spot inside them, on any more detailed map, belongs to |
 | **Shapes** | Buildings, fields, squares and other areas as polygons you can move, turn, reshape and describe |
+| **Prop locations** | Doors, chests, beds and spawn points a game may fill, with facing, footprint, chance and groups |
 | **Inspect** | Click anywhere to see terrain, elevation, regions, objects and child maps |
 | **Sharing** | Export or import a world set as one `.mapset` file, or import a single map |
 
@@ -37,6 +38,7 @@ same network.
 - [Roads & Rivers](roads-rivers.md) — drawing lines and carrying them across scales
 - [Regions](regions.md) — naming areas, and which regions a spot is in
 - [Shapes](shapes.md) — drawing buildings, fields and other areas
+- [Prop locations](props.md) — doors, chests and spawn points for games to fill
 - [File Format](file-format.md) — what is stored where, for Tiled and game-engine use
 - [Architecture](architecture.md) — how the code is organized
 - [Changelog](https://github.com/bdsmull/FantasyMapBuilder/blob/main/CHANGELOG.md) — what changed in each release

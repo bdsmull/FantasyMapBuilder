@@ -8,6 +8,7 @@ import { hexLayout, pixelToHex, hexMapPixelSize } from '../canvas/hexGeometry';
 import { tileTerrainHeight } from './terrainHeights';
 import { nearestOnLine } from './lines';
 import { polygonPoints } from './shapes';
+import { footprintCorners, readLocation } from './locations';
 import { mod, reachShifts, unrolledHex, wrapPixelX, wrapsX } from './worldWrap';
 import type { TerrainHeight } from './terrainHeights';
 
@@ -113,6 +114,8 @@ function _hits(o: TmjObject, x: number, y: number, pickRadius: number): boolean 
     case 'tile': // Tiled anchors tile objects at their bottom-left
       return x >= o.x && x <= o.x + o.width && y >= o.y - o.height && y <= o.y;
     default:
+      // A rectangle Tiled has turned (a prop location's footprint, #85) turns about its top-left corner
+      if (o.rotation) return _inPolygon(x, y, footprintCorners(readLocation(o, 0))!);
       return x >= o.x && x <= o.x + o.width && y >= o.y && y <= o.y + o.height;
   }
 }

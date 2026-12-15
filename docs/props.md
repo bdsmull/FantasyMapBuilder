@@ -1,0 +1,88 @@
+# Prop locations
+
+A **prop location** is a spot where a game *may* put something: a door, a chest, a bed, a
+campfire, a spawn point. The map says what could go where, and the rules for choosing; the
+game (or any other client) decides what actually does, often at random. A fixed prop (the
+front door, the quest chest) is just a location that's always used.
+
+Locations sit over the ground: placing a chest never changes the terrain under it.
+
+---
+
+## Placing locations
+
+Use the **Points** tool (`5`). Pick the kind in the panel's **New** list (**Plain point** for
+an ordinary named point), then click the map. A new location goes on the active object layer
+and is selected.
+
+| Task | How |
+|---|---|
+| Select one | Click its marker, or anywhere inside its footprint; or its name in the panel's **On this map** list, which also centres the map on it |
+| Move it | Drag it |
+| Turn it | Drag the round handle beyond its facing arrow, or type the **Facing** in degrees (clockwise from up the map) |
+| Delete it | **Delete point**, or `Delete` |
+
+## What a location has
+
+| Field | Meaning |
+|---|---|
+| **Kind** | Door, chest, bed … It sets the icon and colour, and the footprint a new one gets. Changing the kind gives the location that kind's footprint |
+| **Facing** | The way it faces, shown by the arrow: degrees clockwise, 0 facing up the map |
+| **Footprint** | The area it takes up, across × along its facing, in meters on a map with a scale. **×** makes it a point with no area; **Add** gives it one |
+| **Chance** | How likely a game is to use it, 0–100%. 100% (the default) is always. A location used by chance has dashed outlines |
+| **Group** | A name it shares with other locations chosen together (below). Locations in a group have a ring in the group's colour |
+| **Name**, **Properties** | Like any object: e.g. a `note`, or anything the game reads |
+
+Every field applies as you type, and each visit to a field is one undo step.
+
+## Groups
+
+A **group** is a set of locations a game chooses among together. The panel's **Groups** section
+sets how many of each group's locations are used: **use 1 – 1 of 4** means exactly one of the
+four. A new group uses exactly one.
+
+- "Exactly one of these 4 chests": put the chests in one group, **use 1 – 1**.
+- "One to three of these beds": **use 1 – 3**.
+- "A table *or* a bed here": put a table and a bed at the same spot, in one group, **use 1 – 1**.
+
+Within a group, the **chance** of each location is its weight: a location at 50% is picked half
+as often as one at 100%, and one at 0% never. Renaming a group in the **Groups** section renames
+it on every location in it.
+
+Groups belong to one map. Rules across maps ("at most three taverns in this town") aren't
+supported yet.
+
+## Kinds
+
+The built-in kinds, as the **Kind** menus list them:
+
+| Category | Kinds |
+|---|---|
+| Openings | Door, Window |
+| Furniture | Bed, Table, Chair, Shelf, Cabinet |
+| Containers and loot | Chest, Barrel, Crate, Loot (items lying loose) |
+| Fire and light | Fireplace, Campfire, Light source |
+| Features | Well, Statue, Sign, Lever |
+| Characters | Spawn point, NPC |
+
+Each has an icon, a colour and (for things that take up room) a footprint, e.g. a bed is
+1 × 2 m. Kinds say *what* goes there; the details are the location's properties. For example,
+whose spawn point it is, or whether an NPC is friendly, can be a property such as `for` or
+`hostile`, which the game reads.
+
+A world set can have its own list instead
+(`locationKinds` in the [world set file](file-format.md#world-set-file)).
+
+A location whose type isn't a kind still works: it's drawn in a neutral colour, and the panel
+shows its type as "(no such kind)".
+
+## For game clients
+
+What a client reads is described in [File Format](file-format.md#prop-locations). In short: a
+location's kind is its object type, its position is the centre of its footprint (or the point),
+and its facing is the object's `rotation`. `chance` and `group` are custom properties, and the
+map's `locationGroups` property holds the group rules.
+
+The rules say which choices are valid; how a client picks among them (and with what random seed)
+is up to the client. For the same place to be furnished the same way every time, a client can
+seed its choice from the map and location IDs.

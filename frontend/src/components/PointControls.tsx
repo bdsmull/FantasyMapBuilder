@@ -3,108 +3,249 @@ import { useMapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { isObjectLayer } from '../types/tmj';
-import type { TmjMap, TmjObject } from '../types/tmj';
-import { deletePoint, isPlainPoint, worldOriginMarker } from '../tools/pointTool';
+import type { TmjMap } from '../types/tmj';
+import { deletePoint, kindFootprint, locationKindsFor, mapPixelsPerMeter, worldOriginMarker } from '../tools/pointTool';
 import { defaultOriginPixel } from '../utils/worldCoords';
+import { CHANCE_PROPERTY, GROUP_PROPERTY, groupRule, groupsInUse, normalFacing, ownProperties, readGroupRules, readLocations } from '../utils/locations';
+import type { Location } from '../utils/locations';
+import { kindFor, kindsByCategory } from '../data/locationKinds';
+import type { LocationKind } from '../data/locationKinds';
+import { groupColor } from '../canvas/locationRenderer';
 import { ValueField } from './SpotHeightControls';
+import { PropertiesEditor } from './PropertiesEditor';
 
-const _note: React.CSSProperties = { padding: '6px 8px', fontSize: 12, color: '#888' };
+const _note: React.CSSProperties = { color: '#888', marginBottom: 4 };
+const _section: React.CSSProperties = { borderTop: '1px solid #333', paddingTop: 4, marginBottom: 6 };
+/** Kinds with more locations than this start folded in the list. */
+const _FOLD_OVER = 30;
 
-/** A point's name as shown: its own, or "Point <id>" when it has none. */
-const _label = (o: TmjObject) => o.name || `Point ${o.id}`;
-
-/** The map's plain points (not spot heights, water bodies or the world origin), in layer order. */
-export function listPoints(map: TmjMap): Array<{ object: TmjObject; layer: string; layerVisible: boolean }> {
-  const out: Array<{ object: TmjObject; layer: string; layerVisible: boolean }> = [];
-  for (const l of map.layers) {
-    if (!isObjectLayer(l)) continue;
-    for (const o of l.objects) if (isPlainPoint(o)) out.push({ object: o, layer: l.name, layerVisible: l.visible });
-  }
-  return out;
+/** A location's name as shown: its own, else its kind's and its ID ("Chest 12"), else "Point <id>". */
+export function locationLabel(l: Location, kind: LocationKind | null): string {
+  return l.name || `${kind?.name ?? (l.type || 'Point')} ${l.id}`;
 }
 
+/** The map's points and locations (all, shown or not), in layer order, with their layer's name. */
+export function listPoints(map: TmjMap): Array<{ location: Location; layer: string; layerVisible: boolean }> {
+  return readLocations(map, false).map((location) => {
+    const layer = map.layers[location.layerIndex];
+    return { location, layer: layer.name, layerVisible: layer.visible };
+  });
+}
+
+const _num = (digits: number) => (v: number) => (Math.round(v * 10 ** digits) / 10 ** digits).toString();
+const _parseNum = (min: number, max = Infinity) => (t: string): number | null => {
+  const v = Number(t.replace(',', '.').trim());
+  return t.trim() !== '' && Number.isFinite(v) && v >= min && v <= max ? v : null;
+};
+const _parseInt = (t: string): number | null => (/^\s*\d+\s*$/.test(t) ? parseInt(t, 10) : null);
+
+/** A small square in a group's colour. */
+const GroupSwatch: React.FC<{ group: string }> = ({ group }) => (
+  <span style={{ display: 'inline-block', width: 10, height: 10, flex: '0 0 10px', borderRadius: 5, border: `2px solid ${groupColor(group)}` }} />
+);
+
+/** The kind picker: a plain point, the kinds in force, and the location's own type if no kind has it. */
+const KindSelect: React.FC<{ value: string; kinds: LocationKind[]; onChange: (id: string) => void; label: string }> = ({ value, kinds, onChange, label }) => {
+  const known = !value || kinds.some((k) => k.id.toLowerCase() === value.toLowerCase());
+  return (
+    <select value={known ? (kindFor(value, kinds)?.id ?? '') : value} onChange={(e) => onChange(e.target.value)} aria-label={label} style={{ maxWidth: 160 }}>
+      <option value="">Plain point</option>
+      {kindsByCategory(kinds).map(({ category, kinds: ks }) => {
+        const options = ks.map((k) => <option key={k.id} value={k.id}>{k.icon} {k.name}</option>);
+        return category ? <optgroup key={category} label={category}>{options}</optgroup> : options;
+      })}
+      {!known && <option value={value}>{value} (no such kind)</option>}
+    </select>
+  );
+};
+
+/** The selected location: name, kind, facing, footprint, chance, group and properties. */
+const SelectedLocation: React.FC<{ loc: Location; kinds: LocationKind[]; groups: string[]; layerName: string }> = ({ loc, kinds, groups, layerName }) => {
+  const mapData = useMapStore((s) => s.mapData)!;
+  const updateLocation = useMapStore((s) => s.updateLocation);
+  const setSelectedId = useViewStore((s) => s.setSelectedObjectId);
+  const kind = kindFor(loc.type, kinds);
+  const ppm = mapPixelsPerMeter(mapData);
+  // Footprint sizes in meters when the map has a scale, else map pixels
+  const unit = ppm ? 'm' : 'px', toUnit = (px: number) => (ppm ? px / ppm : px), fromUnit = (v: number) => (ppm ? v * ppm : v);
+  const change = (changes: Parameters<typeof updateLocation>[1], merge?: string) => updateLocation(loc.id, changes, merge);
+  return (
+    <div style={_section}>
+      <div style={{ color: '#aaa', marginBottom: 4 }}>Selected · {kind ? `${kind.icon} ${kind.name}` : loc.type || 'Plain point'} · {layerName}</div>
+      <label className="shape-field">
+        <span>Name</span>
+        <ValueField value={loc.name} format={(s) => s} commit="live" width={150} label="Point name"
+          parse={(t) => (t.trim() || kind ? t.trim() : null)}
+          title={kind ? 'Optional: e.g. "Quest chest"' : "The point's name"}
+          onChange={(n, merge) => change({ name: n }, merge)} />
+      </label>
+      <label className="shape-field" title="Changing the kind gives the point that kind's footprint">
+        <span>Kind</span>
+        <KindSelect value={loc.type} kinds={kinds} label="Point kind"
+          onChange={(id) => { const k = kindFor(id, kinds); change({ type: id, footprint: kindFootprint(mapData, k) }); }} />
+      </label>
+      <label className="shape-field" title="Which way it faces: degrees clockwise from up the map. Or drag the round handle on the map.">
+        <span>Facing °</span>
+        <ValueField value={loc.facing} format={_num(0)} parse={_parseNum(-360, 360)} commit="live" width={60} label="Facing"
+          title="Degrees clockwise from up the map" onChange={(v, merge) => change({ facing: normalFacing(v) }, merge)} />
+      </label>
+      <div className="shape-field" style={{ gap: 4 }}>
+        <span title="The area it takes up, turned with its facing: across × along">Footprint</span>
+        {loc.footprint ? (
+          <>
+            <ValueField value={toUnit(loc.footprint.w)} format={_num(2)} parse={_parseNum(0.01)} commit="live" width={36} label="Footprint width"
+              title={`Width across its facing (${unit})`} onChange={(v, merge) => change({ footprint: { w: fromUnit(v), l: loc.footprint!.l } }, merge)} />
+            ×
+            <ValueField value={toUnit(loc.footprint.l)} format={_num(2)} parse={_parseNum(0.01)} commit="live" width={36} label="Footprint length"
+              title={`Length along its facing (${unit})`} onChange={(v, merge) => change({ footprint: { w: loc.footprint!.w, l: fromUnit(v) } }, merge)} />
+            {unit}
+            <button className="btn-secondary btn-small" title="Make it a point with no area" onClick={() => change({ footprint: null })}>×</button>
+          </>
+        ) : (
+          <button className="btn-secondary btn-small" title={kind?.footprintM ? `Give it the ${kind.name.toLowerCase()}'s footprint` : 'Give it a 1 × 1 footprint'}
+            onClick={() => change({ footprint: kindFootprint(mapData, kind) ?? { w: fromUnit(1), l: fromUnit(1) } })}>Add</button>
+        )}
+      </div>
+      <label className="shape-field" title="How likely a game is to use this spot. 100% is always: a fixed prop.">
+        <span>Chance %</span>
+        <ValueField value={loc.chance * 100} format={_num(0)} parse={_parseNum(0, 100)} commit="live" width={44} label="Chance"
+          title="0–100: how likely it's used" onChange={(v, merge) => change({ chance: v / 100 }, merge)} />
+      </label>
+      <label className="shape-field" title="Locations with the same group are chosen together: see Groups below">
+        <span>Group</span>
+        <ValueField value={loc.group} format={(s) => s} parse={(t) => t.trim()} commit="live" width={120} label="Group" list="location-groups"
+          title="A group's name, e.g. Bedroom chests. Blank: none." onChange={(g, merge) => change({ group: g }, merge)} />
+      </label>
+      <datalist id="location-groups">{groups.map((g) => <option key={g} value={g} />)}</datalist>
+      <PropertiesEditor properties={ownProperties(loc.object)} reserved={[CHANCE_PROPERTY, GROUP_PROPERTY]}
+        onChange={(properties, merge) => change({ properties }, merge)} />
+      <button className="btn-danger" style={{ fontSize: 11 }} title="Delete this point (Delete)"
+        onClick={() => { deletePoint(useMapStore.getState(), loc.id); setSelectedId(null); }}>
+        Delete point
+      </button>
+    </div>
+  );
+};
+
+/** The map's groups: each one's colour, name (rename) and rule (how many of its locations are used). */
+const Groups: React.FC<{ map: TmjMap; locations: Location[] }> = ({ map, locations }) => {
+  const setGroupRule = useMapStore((s) => s.setGroupRule);
+  const renameGroup = useMapStore((s) => s.renameGroup);
+  const groups = groupsInUse(locations);
+  if (groups.size === 0) return null;
+  const rules = readGroupRules(map);
+  return (
+    <div style={_section}>
+      <div style={{ color: '#aaa', marginBottom: 2 }} title="A game uses between the two numbers of a group's locations, picking by their chances">Groups</div>
+      {/* Rows by position, not name: renaming a group mustn't remount its field mid-word */}
+      {[...groups.entries()].map(([g, n], i) => {
+        const rule = groupRule(rules, g);
+        return (
+          <div key={i} className="prop-row" style={{ gap: 4 }}>
+            <GroupSwatch group={g} />
+            <ValueField value={g} format={(s) => s} parse={(t) => (t.trim() ? t.trim() : null)} commit="live" width={72}
+              label={`Group ${g}`} title="The group's name (renames it on every point in it)"
+              onChange={(to, merge) => renameGroup(g, to, merge)} />
+            use
+            <ValueField value={rule.min} format={String} parse={_parseInt} commit="live" width={26} label={`Fewest of ${g}`}
+              title="The fewest of these a game uses" onChange={(v, merge) => setGroupRule(g, { min: v, max: Math.max(v, rule.max) }, merge)} />
+            –
+            <ValueField value={rule.max} format={String} parse={_parseInt} commit="live" width={26} label={`Most of ${g}`}
+              title="The most of these a game uses" onChange={(v, merge) => setGroupRule(g, { min: Math.min(v, rule.min), max: v }, merge)} />
+            of {n}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
 /**
- * The Points tool's panel: the selected point (rename, delete), the world origin on a
- * root map, and the list of the map's points (click one to select it and centre the map on it).
+ * The Points tool's panel (#85): the kind for new points, the selected point or location,
+ * the world origin on a root map, the map's groups, and its points by kind (click one to
+ * select it and centre the map on it).
  */
 export const PointControls: React.FC = () => {
-  const { mapData, mapName, mapWorldSet, activeLayerIndex, updatePoint } = useMapStore();
-  useWorldSetStore((s) => s.activeWorldSet); // re-render when the world set (which maps are roots) changes
+  const { mapData, mapName, mapWorldSet, activeLayerIndex } = useMapStore();
+  useWorldSetStore((s) => s.activeWorldSet); // re-render when the world set (roots, kinds) changes
   const origin = worldOriginMarker({ mapData, mapName, mapWorldSet });
   const selectedId = useViewStore((s) => s.selectedObjectId);
   const setSelectedId = useViewStore((s) => s.setSelectedObjectId);
+  const newKind = useViewStore((s) => s.newLocationKind);
+  const setNewKind = useViewStore((s) => s.setNewLocationKind);
   if (!mapData) return null;
+  const kinds = locationKindsFor({ mapWorldSet });
   const layer = mapData.layers[activeLayerIndex];
-  const points = listPoints(mapData);
-  const selected = points.find((p) => p.object.id === selectedId) ?? null;
-  const layerCount = new Set(points.map((p) => p.layer)).size;
+  const all = listPoints(mapData);
+  const shown = readLocations(mapData);
+  const selected = shown.find((l) => l.id === selectedId) ?? null;
+  const groups = [...groupsInUse(all.map((p) => p.location)).keys()];
+  const byKind = new Map<string, typeof all>();
+  for (const p of all) {
+    const k = kindFor(p.location.type, kinds)?.id ?? p.location.type;
+    byKind.set(k, [...(byKind.get(k) ?? []), p]);
+  }
+  // The list follows the kinds' order (as in the menu); plain points and unknown types last
+  const kindOrder = (id: string) => { const i = kinds.findIndex((k) => k.id === id); return i >= 0 ? i : kinds.length; };
+  const kindName = (id: string) => { const k = kindFor(id, kinds); return k ? `${k.icon} ${k.name}` : id || 'Plain points'; };
 
   return (
-    <>
-      {selected && (
-        <div style={{ padding: '6px 8px', fontSize: 12, borderBottom: '1px solid #333' }}>
-          <div style={{ color: '#aaa', marginBottom: 4 }}>Selected point · {selected.layer}</div>
-          <label style={{ display: 'block', marginBottom: 4 }}>
-            Name{' '}
-            <ValueField key={selected.object.id} value={_label(selected.object)} format={(s) => s} parse={(t) => (t.trim() ? t.trim() : null)} commit="live" width={150}
-              title="The point's name"
-              onChange={(n, merge) => updatePoint(selected.object.id, { name: n }, merge)} />
-          </label>
-          <button
-            className="btn-danger"
-            style={{ fontSize: 11 }}
-            title="Delete this point (Delete)"
-            onClick={() => { deletePoint(useMapStore.getState(), selected.object.id); setSelectedId(null); }}
-          >
-            Delete point
-          </button>
-        </div>
-      )}
-      {origin && (
-        <div style={{ padding: '6px 8px', fontSize: 12, borderBottom: '1px solid #333' }}>
-          <div style={{ color: '#e8c547', marginBottom: 4 }}>World origin</div>
-          <div style={{ color: '#888', marginBottom: 4 }}>
-            World coordinates are meters east (x) and north (y) of the 0, 0 marker. Drag it to move it.
-            {!origin.stored && ' It is stored in this map when you save.'}
-          </div>
-          <button
-            className="btn-secondary"
-            style={{ fontSize: 11 }}
-            title="Put the world origin back at the map's centre (one undo step)"
-            onClick={() => { const c = defaultOriginPixel(mapData); useMapStore.getState().setWorldOrigin(c.x, c.y); }}
-          >
-            Centre it
-          </button>
-        </div>
-      )}
+    <div className="point-controls">
+      <label className="shape-field" title="The kind new points get: a door, a chest, a spawn point… Its footprint comes with it.">
+        <span>New</span>
+        <KindSelect value={newKind} kinds={kinds} onChange={setNewKind} label="Kind for new points" />
+      </label>
       <div style={_note}>
-        Click the map to place a point on the active object layer; click a point to select it, drag it to move it. Delete removes the selected point.
+        Click the map to place a point on the active object layer; click a point (or inside its footprint) to select it, drag it to move it,
+        and drag the round handle to turn it. Delete removes the selected point.
         {layer && !isObjectLayer(layer) && (
           <div style={{ color: '#fbbf24', marginTop: 4 }}>
             The active layer "{layer.name}" is a tile layer; pick an object layer (left panel), or add one with + Objects, to place new points.
           </div>
         )}
       </div>
-      <div style={{ padding: '4px 8px', fontSize: 12, borderTop: '1px solid #333' }}>
-        <div style={{ color: '#aaa', marginBottom: 2 }}>On this map</div>
-        {points.length === 0 && <div style={{ color: '#888' }}>No points yet.</div>}
-        {points.map(({ object: o, layer: layerName, layerVisible }) => (
-          <button
-            key={o.id}
-            className="layer-item"
-            style={{
-              display: 'flex', alignItems: 'center', gap: 6, width: '100%', border: 'none', color: 'inherit', textAlign: 'left',
-              cursor: 'pointer', padding: '2px 4px', background: o.id === selectedId ? '#3a3a20' : 'transparent',
-              opacity: layerVisible && o.visible ? 1 : 0.5,
-            }}
-            title={layerVisible && o.visible ? `Select this point and centre the map on it (on the "${layerName}" layer)` : `Select this point and centre the map on it (hidden: on the "${layerName}" layer)`}
-            onClick={() => { setSelectedId(o.id); useViewStore.getState().requestCentre({ x: o.x, y: o.y }); }}
-          >
-            <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{_label(o)}</span>
-            {layerCount > 1 && <span style={{ color: '#888', fontSize: 11 }}>{layerName}</span>}
+      {selected && (
+        <SelectedLocation key={selected.id} loc={selected} kinds={kinds} groups={groups} layerName={mapData.layers[selected.layerIndex]?.name ?? ''} />
+      )}
+      {origin && (
+        <div style={_section}>
+          <div style={{ color: '#e8c547', marginBottom: 4 }}>World origin</div>
+          <div style={_note}>
+            World coordinates are meters east (x) and north (y) of the 0, 0 marker. Drag it to move it.
+            {!origin.stored && ' It is stored in this map when you save.'}
+          </div>
+          <button className="btn-secondary btn-small" title="Put the world origin back at the map's centre (one undo step)"
+            onClick={() => { const c = defaultOriginPixel(mapData); useMapStore.getState().setWorldOrigin(c.x, c.y); }}>
+            Centre it
           </button>
+        </div>
+      )}
+      <Groups map={mapData} locations={all.map((p) => p.location)} />
+      <div style={_section}>
+        <div style={{ color: '#aaa', marginBottom: 2 }}>On this map</div>
+        {all.length === 0 && <div style={_note}>No points yet.</div>}
+        {[...byKind.entries()].sort(([a], [b]) => kindOrder(a) - kindOrder(b) || a.localeCompare(b)).map(([k, points]) => (
+          <details key={k || '-'} open={points.length <= _FOLD_OVER || points.some((p) => p.location.id === selectedId)}>
+            <summary style={{ cursor: 'pointer', color: '#bbb' }}>{kindName(k)} <span style={{ color: '#777' }}>({points.length})</span></summary>
+            {points.map(({ location: l, layer: layerName, layerVisible }) => {
+              const visible = layerVisible && l.object.visible !== false;
+              return (
+                <button key={l.id} className="layer-item"
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 6, width: '100%', border: 'none', color: 'inherit', textAlign: 'left',
+                    cursor: 'pointer', padding: '2px 4px', background: l.id === selectedId ? '#3a3a20' : 'transparent', opacity: visible ? 1 : 0.5,
+                  }}
+                  title={visible ? `Select it and centre the map on it (on the "${layerName}" layer)` : `Hidden: on the "${layerName}" layer. Click to centre the map on it.`}
+                  onClick={() => { if (visible) setSelectedId(l.id); useViewStore.getState().requestCentre({ x: l.x, y: l.y }); }}>
+                  <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{locationLabel(l, kindFor(l.type, kinds))}</span>
+                  {l.chance < 1 && <span style={{ color: '#888', fontSize: 11 }}>{Math.round(l.chance * 100)}%</span>}
+                  {l.group && <><GroupSwatch group={l.group} /><span style={{ color: '#888', fontSize: 11 }}>{l.group}</span></>}
+                </button>
+              );
+            })}
+          </details>
         ))}
       </div>
-    </>
+    </div>
   );
 };

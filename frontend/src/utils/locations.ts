@@ -65,6 +65,7 @@ const _OTHER_TYPES = new Set([SPOT_TYPE, WATER_TYPE, WORLD_ORIGIN_TYPE, CONTOUR_
  */
 export function isLocation(o: TmjObject): boolean {
   if (_OTHER_TYPES.has(o.type) || isRegion(o) || o.polygon || o.polyline || o.ellipse || o.gid !== undefined) return false;
+  if ((o as { text?: unknown }).text !== undefined) return false; // a Tiled text label
   return isPointObject(o) || (o.width > 0 && o.height > 0);
 }
 
@@ -84,7 +85,9 @@ export function readLocation(o: TmjObject, layerIndex: number): Location {
   const facing = normalFacing(o.rotation ?? 0);
   const rect = !isPointObject(o);
   const centre = rect ? _turn(o.width / 2, o.height / 2, facing) : { x: 0, y: 0 };
-  const chance = Number(_prop(o, CHANCE_PROPERTY));
+  // Only a number counts (as clients read it): anything else, e.g. text, is "always"
+  const raw = _prop(o, CHANCE_PROPERTY);
+  const chance = typeof raw === 'number' ? raw : NaN;
   const group = _prop(o, GROUP_PROPERTY);
   return {
     id: o.id, layerIndex, name: o.name ?? '', type: o.type ?? '',
@@ -196,7 +199,7 @@ export function readGroupRules(map: TmjMap): Record<string, GroupRule> {
     const out: Record<string, GroupRule> = {};
     for (const [name, r] of Object.entries(parsed as Record<string, unknown>)) {
       const rule = r as { min?: unknown; max?: unknown };
-      if (typeof rule?.min === 'number' && typeof rule?.max === 'number' && rule.min >= 0 && rule.max >= rule.min) {
+      if (typeof rule?.min === 'number' && typeof rule?.max === 'number' && Number.isFinite(rule.max) && rule.min >= 0 && rule.max >= rule.min) {
         out[name] = { min: Math.floor(rule.min), max: Math.floor(rule.max) };
       }
     }

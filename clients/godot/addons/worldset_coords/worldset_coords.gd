@@ -24,11 +24,43 @@ extends RefCounted
 
 ## The addon's version: the same as the Python package's (clients/python), as both
 ## implement the same features and pass the same shared tests.
-const VERSION := "0.3.0"
+const VERSION := "0.4.0"
 const WORLD_ORIGIN_TYPE := "world-origin"
 const REGION_TYPE := "region"
 const WORLD_SET_SUFFIX := ".worldset.json"
 const WORLD_HEIGHTS_DIR := "world_heights"
+const CHANCE_PROPERTY := "chance"
+const GROUP_PROPERTY := "group"
+const LOCATION_GROUPS_PROPERTY := "locationGroups"
+## Object types the editor gives other meanings: never prop locations.
+const _NOT_LOCATION_TYPES := ["spot height", "water", WORLD_ORIGIN_TYPE, "contour", "ceiling"]
+## A group with no rule of its own uses exactly one of its locations.
+const DEFAULT_GROUP_RULE := {"min": 1, "max": 1}
+
+## The editor's built-in kinds of prop location, used when a world set has none of its own
+## ("locationKinds"). A copy of frontend/src/data/locationKinds.ts; the tests check it.
+const BUILTIN_LOCATION_KINDS := [
+	{"id": "door", "name": "Door", "icon": "🚪", "color": "#b07a45", "category": "Openings", "footprintM": {"w": 1.0, "l": 0.2}},
+	{"id": "window", "name": "Window", "icon": "🪟", "color": "#7fb3d5", "category": "Openings", "footprintM": {"w": 1.0, "l": 0.2}},
+	{"id": "bed", "name": "Bed", "icon": "🛏", "color": "#8f7fd1", "category": "Furniture", "footprintM": {"w": 1.0, "l": 2.0}},
+	{"id": "table", "name": "Table", "icon": "🍽", "color": "#a0703c", "category": "Furniture", "footprintM": {"w": 1.5, "l": 1.0}},
+	{"id": "chair", "name": "Chair", "icon": "🪑", "color": "#a0703c", "category": "Furniture", "footprintM": {"w": 0.5, "l": 0.5}},
+	{"id": "shelf", "name": "Shelf", "icon": "📚", "color": "#8a6d4a", "category": "Furniture", "footprintM": {"w": 1.5, "l": 0.4}},
+	{"id": "cabinet", "name": "Cabinet", "icon": "🗄", "color": "#8a6d4a", "category": "Furniture", "footprintM": {"w": 1.0, "l": 0.5}},
+	{"id": "chest", "name": "Chest", "icon": "🧰", "color": "#c9a227", "category": "Containers and loot", "footprintM": {"w": 1.0, "l": 0.6}},
+	{"id": "barrel", "name": "Barrel", "icon": "🛢", "color": "#7a5a3a", "category": "Containers and loot", "footprintM": {"w": 0.7, "l": 0.7}},
+	{"id": "crate", "name": "Crate", "icon": "📦", "color": "#b8925a", "category": "Containers and loot", "footprintM": {"w": 1.0, "l": 1.0}},
+	{"id": "loot", "name": "Loot", "icon": "💰", "color": "#e8c547", "category": "Containers and loot"},
+	{"id": "fireplace", "name": "Fireplace", "icon": "🔥", "color": "#e0622b", "category": "Fire and light", "footprintM": {"w": 1.5, "l": 1.0}},
+	{"id": "campfire", "name": "Campfire", "icon": "🏕", "color": "#f08a3c", "category": "Fire and light", "footprintM": {"w": 1.0, "l": 1.0}},
+	{"id": "light", "name": "Light source", "icon": "🕯", "color": "#f2c94c", "category": "Fire and light"},
+	{"id": "well", "name": "Well", "icon": "🪣", "color": "#5b8fc7", "category": "Features", "footprintM": {"w": 1.5, "l": 1.5}},
+	{"id": "statue", "name": "Statue", "icon": "🗿", "color": "#9a9a9a", "category": "Features", "footprintM": {"w": 1.0, "l": 1.0}},
+	{"id": "sign", "name": "Sign", "icon": "🪧", "color": "#b8925a", "category": "Features"},
+	{"id": "lever", "name": "Lever", "icon": "🎚", "color": "#a8a8b8", "category": "Features"},
+	{"id": "spawn", "name": "Spawn point", "icon": "✳", "color": "#e05fa8", "category": "Characters"},
+	{"id": "npc", "name": "NPC", "icon": "🧑", "color": "#e8a547", "category": "Characters"},
+]
 
 const _METERS_PER_FOOT := 0.3048
 const _FEET_PER_MILE := 5280.0
@@ -621,6 +653,224 @@ func in_region(map_name: String, x: float, y: float, region_name: String) -> boo
 		if region_key(r.name) == key:
 			return true
 	return false
+
+
+# ---------------------------------------------------------------------------
+# Prop locations: spots a game may fill (a door, a chest, a spawn point)
+# ---------------------------------------------------------------------------
+
+## The kinds of prop location in force: the world set's own ("locationKinds"), else the built-in ones.
+func location_kinds() -> Array:
+	var own = data.get("locationKinds")
+	return own if typeof(own) == TYPE_ARRAY and not own.is_empty() else BUILTIN_LOCATION_KINDS
+
+
+## Map pixels per meter on a map (the mean of its cells' pitch across and down); -1 without a scale.
+func pixels_per_meter(map_name: String) -> float:
+	var geo := geometry(map_name)
+	var size := cell_size(map_name)
+	if geo == null or size <= 0:
+		return -1.0
+	return ((absf(geo._px) + absf(geo._py)) / 2.0) / size
+
+
+static func _first_prop(obj: Dictionary, prop_name: String) -> Variant:
+	for p in obj.get("properties", []):
+		if typeof(p) == TYPE_DICTIONARY and p.get("name") == prop_name:
+			return p.get("value")
+	return null
+
+
+static func _is_number(v: Variant) -> bool:
+	return (typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT) and is_finite(float(v))
+
+
+static func _object_kind(obj: Dictionary) -> String:
+	var kind = obj.get("type")
+	if kind == null:
+		kind = obj.get("class")
+	return kind if typeof(kind) == TYPE_STRING else ""
+
+
+## Whether a map object is a prop location: a point, or a rectangle with an area, that the
+## editor gives no other meaning (not a spot height, water body, world origin, contour or
+## ceiling; not a polygon, line, ellipse, tile or text).
+static func is_location(obj: Dictionary) -> bool:
+	if _object_kind(obj) in _NOT_LOCATION_TYPES:
+		return false
+	if obj.get("polygon") != null or obj.get("polyline") != null or bool(obj.get("ellipse", false)) or obj.has("gid") or obj.has("text"):
+		return false
+	var w := float(obj.get("width", 0.0))
+	var h := float(obj.get("height", 0.0))
+	return bool(obj.get("point", false)) or (w == 0.0 and h == 0.0) or (w > 0.0 and h > 0.0)
+
+
+## A map's prop locations, in layer order then object order; every object layer counts, shown
+## or hidden in the editor. Each is a dictionary:
+##   id, map, layer, name; kind (the object's type as written: compare it without regard to
+##   case; "" for a plain point); x, y (its centre, map pixels); world ({x, y} meters, or null
+##   if the map isn't placed); facing (degrees clockwise from up the map, north, 0-360);
+##   footprint (PackedFloat64Array [width across the facing, length along it] in meters, or
+##   null for a point or a map without a scale); footprint_px (the same in map pixels);
+##   chance (0-1); group ("" for none); properties (its other custom properties, by name).
+func locations(map_name: String) -> Array:
+	var out := []
+	var d = map_data(map_name)
+	if d == null:
+		return out
+	var ppm := pixels_per_meter(map_name)
+	for layer in d.get("layers", []):
+		if typeof(layer) != TYPE_DICTIONARY or layer.get("type") != "objectgroup":
+			continue
+		for obj in layer.get("objects", []):
+			if typeof(obj) == TYPE_DICTIONARY and is_location(obj):
+				out.append(_location(map_name, str(layer.get("name", "")), obj, ppm))
+	return out
+
+
+func _location(map_name: String, layer: String, obj: Dictionary, ppm: float) -> Dictionary:
+	var facing := fposmod(float(obj.get("rotation", 0.0)), 360.0)
+	var w := float(obj.get("width", 0.0))
+	var h := float(obj.get("height", 0.0))
+	var rect: bool = not bool(obj.get("point", false)) and not (w == 0.0 and h == 0.0)
+	var x := float(obj.get("x", 0.0))
+	var y := float(obj.get("y", 0.0))
+	if rect:
+		# Tiled turns a rectangle about its top-left corner: its centre turns with it
+		var a := deg_to_rad(facing)
+		x += (w / 2.0) * cos(a) - (h / 2.0) * sin(a)
+		y += (w / 2.0) * sin(a) + (h / 2.0) * cos(a)
+	var chance = _first_prop(obj, CHANCE_PROPERTY)
+	var group = _first_prop(obj, GROUP_PROPERTY)
+	var props := {}
+	for p in obj.get("properties", []):
+		if typeof(p) == TYPE_DICTIONARY and typeof(p.get("name")) == TYPE_STRING and not (p["name"] in [CHANCE_PROPERTY, GROUP_PROPERTY]):
+			props[p["name"]] = p.get("value")
+	return {
+		"id": int(obj.get("id", 0)), "map": map_name, "layer": layer, "name": str(obj.get("name", "")),
+		"kind": _object_kind(obj), "x": x, "y": y, "world": pixel_to_world(map_name, x, y), "facing": facing,
+		"footprint": PackedFloat64Array([w / ppm, h / ppm]) if rect and ppm > 0 else null,
+		"footprint_px": PackedFloat64Array([w, h]) if rect else null,
+		"chance": clampf(float(chance), 0.0, 1.0) if _is_number(chance) else 1.0,
+		"group": group.strip_edges() if typeof(group) == TYPE_STRING else "",
+		"properties": props,
+	}
+
+
+## A map's group rules ("locationGroups"): group name -> {min, max}, how many of its locations
+## are used; damaged ones are left out. A group not listed uses exactly one (DEFAULT_GROUP_RULE).
+func group_rules(map_name: String) -> Dictionary:
+	var d = map_data(map_name)
+	return read_group_rules(d) if d != null else {}
+
+
+static func read_group_rules(map: Dictionary) -> Dictionary:
+	var out := {}
+	var raw = _first_prop(map, LOCATION_GROUPS_PROPERTY)
+	if typeof(raw) != TYPE_STRING:
+		return out
+	var parsed = JSON.parse_string(raw)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return out
+	for group_name in parsed:
+		var rule = parsed[group_name]
+		if typeof(rule) != TYPE_DICTIONARY:
+			continue
+		var lo = rule.get("min")
+		var hi = rule.get("max")
+		if _is_number(lo) and _is_number(hi) and lo >= 0 and hi >= lo:
+			out[str(group_name)] = {"min": int(floor(lo)), "max": int(floor(hi))}
+	return out
+
+
+## 32-bit FNV-1a hash of a text's UTF-8 bytes.
+static func fnv1a32(text: String) -> int:
+	var h := 0x811C9DC5
+	for b in text.to_utf8_buffer():
+		h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
+	return h
+
+
+## The low 32 bits of a * b, for a and b below 2^32 (their full product would overflow 64 bits).
+static func _imul(a: int, b: int) -> int:
+	return ((((a * (b >> 16)) & 0xFFFF) << 16) + a * (b & 0xFFFF)) & 0xFFFFFFFF
+
+
+## The default chooser's random numbers: Mulberry32. next() is in [0, 1).
+class Mulberry32:
+	var state: int
+
+	func _init(seed: int) -> void:
+		state = seed & 0xFFFFFFFF
+
+	func next() -> float:
+		state = (state + 0x6D2B79F5) & 0xFFFFFFFF
+		var t := state
+		t = WorldSetCoords._imul(t ^ (t >> 15), t | 1)
+		t ^= (t + WorldSetCoords._imul(t ^ (t >> 7), t | 61)) & 0xFFFFFFFF
+		return float((t ^ (t >> 14)) & 0xFFFFFFFF) / 4294967296.0
+
+
+## The random numbers for one map's choice: seeded from "<seed>/<map name>".
+static func location_random(seed: Variant, map_name: String) -> Mulberry32:
+	return Mulberry32.new(fnv1a32("%s/%s" % [str(seed), map_name]))
+
+
+## The locations of a map a game uses, by the default chooser: the same for the same seed in
+## every client and in the editor (see "The default chooser" in docs/file-format.md).
+## seed: a String, or an int (as its decimal digits). Returns the used ones in ID order.
+func choose_locations(map_name: String, seed: Variant) -> Array:
+	return choose_among(locations(map_name), group_rules(map_name), seed, map_name)
+
+
+static func _by_id(a: Dictionary, b: Dictionary) -> bool:
+	return a.id < b.id
+
+
+## The default chooser on any list of locations (e.g. one a game has filtered) and group rules.
+static func choose_among(locs: Array, rules: Dictionary, seed: Variant, map_name: String) -> Array:
+	var rnd := location_random(seed, map_name)
+	var ordered := locs.duplicate()
+	ordered.sort_custom(_by_id)
+	var used := {}
+	var groups := {}
+	var group_order := []
+	for loc in ordered:
+		if loc.group != "":
+			if not groups.has(loc.group):
+				groups[loc.group] = []
+				group_order.append(loc.group)
+			groups[loc.group].append(loc)
+		elif rnd.next() < loc.chance:
+			used[loc.id] = true
+	for group_name in group_order:
+		var left := []
+		for loc in groups[group_name]:
+			if loc.chance > 0.0:
+				left.append(loc)
+		var rule: Dictionary = rules.get(group_name, DEFAULT_GROUP_RULE)
+		var lo := mini(int(rule["min"]), left.size())
+		var hi := mini(int(rule["max"]), left.size())
+		var count := lo + int(floor(rnd.next() * (hi - lo + 1)))
+		for _n in count:
+			var total := 0.0
+			for loc in left:
+				total += loc.chance
+			var target := rnd.next() * total
+			var run := 0.0
+			var pick := left.size() - 1
+			for i in left.size():
+				run += left[i].chance
+				if target < run:
+					pick = i
+					break
+			used[left[pick].id] = true
+			left.remove_at(pick)
+	var out := []
+	for loc in ordered:
+		if used.has(loc.id):
+			out.append(loc)
+	return out
 
 
 # ---------------------------------------------------------------------------

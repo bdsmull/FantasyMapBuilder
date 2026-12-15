@@ -19,12 +19,17 @@ import math
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 WORLD_ORIGIN_TYPE = "world-origin"
 REGION_TYPE = "region"
 WORLD_SET_SUFFIX = ".worldset.json"
 WORLD_HEIGHTS_DIR = "world_heights"
+CHANCE_PROPERTY = "chance"
+GROUP_PROPERTY = "group"
+LOCATION_GROUPS_PROPERTY = "locationGroups"
+#: Object types the editor gives other meanings: never prop locations.
+_NOT_LOCATION_TYPES = frozenset(("spot height", "water", WORLD_ORIGIN_TYPE, "contour", "ceiling"))
 
 _METERS_PER_FOOT = 0.3048
 _FEET_PER_MILE = 5280
@@ -310,6 +315,191 @@ def _area(points: List[Point]) -> float:
     return abs(a) / 2
 
 
+# ---------------------------------------------------------------------------
+# Prop locations: spots a game may fill (a door, a chest, a spawn point)
+# ---------------------------------------------------------------------------
+
+#: The editor's built-in kinds of prop location, used when a world set has none of its own
+#: (``locationKinds``). A copy of frontend/src/data/locationKinds.ts; the tests check it.
+BUILTIN_LOCATION_KINDS: List[Dict[str, Any]] = [
+    {"id": "door", "name": "Door", "icon": "\U0001f6aa", "color": "#b07a45", "category": "Openings", "footprintM": {"w": 1, "l": 0.2}},
+    {"id": "window", "name": "Window", "icon": "\U0001fa9f", "color": "#7fb3d5", "category": "Openings", "footprintM": {"w": 1, "l": 0.2}},
+    {"id": "bed", "name": "Bed", "icon": "\U0001f6cf", "color": "#8f7fd1", "category": "Furniture", "footprintM": {"w": 1, "l": 2}},
+    {"id": "table", "name": "Table", "icon": "\U0001f37d", "color": "#a0703c", "category": "Furniture", "footprintM": {"w": 1.5, "l": 1}},
+    {"id": "chair", "name": "Chair", "icon": "\U0001fa91", "color": "#a0703c", "category": "Furniture", "footprintM": {"w": 0.5, "l": 0.5}},
+    {"id": "shelf", "name": "Shelf", "icon": "\U0001f4da", "color": "#8a6d4a", "category": "Furniture", "footprintM": {"w": 1.5, "l": 0.4}},
+    {"id": "cabinet", "name": "Cabinet", "icon": "\U0001f5c4", "color": "#8a6d4a", "category": "Furniture", "footprintM": {"w": 1, "l": 0.5}},
+    {"id": "chest", "name": "Chest", "icon": "\U0001f9f0", "color": "#c9a227", "category": "Containers and loot", "footprintM": {"w": 1, "l": 0.6}},
+    {"id": "barrel", "name": "Barrel", "icon": "\U0001f6e2", "color": "#7a5a3a", "category": "Containers and loot", "footprintM": {"w": 0.7, "l": 0.7}},
+    {"id": "crate", "name": "Crate", "icon": "\U0001f4e6", "color": "#b8925a", "category": "Containers and loot", "footprintM": {"w": 1, "l": 1}},
+    {"id": "loot", "name": "Loot", "icon": "\U0001f4b0", "color": "#e8c547", "category": "Containers and loot"},
+    {"id": "fireplace", "name": "Fireplace", "icon": "\U0001f525", "color": "#e0622b", "category": "Fire and light", "footprintM": {"w": 1.5, "l": 1}},
+    {"id": "campfire", "name": "Campfire", "icon": "\U0001f3d5", "color": "#f08a3c", "category": "Fire and light", "footprintM": {"w": 1, "l": 1}},
+    {"id": "light", "name": "Light source", "icon": "\U0001f56f", "color": "#f2c94c", "category": "Fire and light"},
+    {"id": "well", "name": "Well", "icon": "\U0001faa3", "color": "#5b8fc7", "category": "Features", "footprintM": {"w": 1.5, "l": 1.5}},
+    {"id": "statue", "name": "Statue", "icon": "\U0001f5ff", "color": "#9a9a9a", "category": "Features", "footprintM": {"w": 1, "l": 1}},
+    {"id": "sign", "name": "Sign", "icon": "\U0001faa7", "color": "#b8925a", "category": "Features"},
+    {"id": "lever", "name": "Lever", "icon": "\U0001f39a", "color": "#a8a8b8", "category": "Features"},
+    {"id": "spawn", "name": "Spawn point", "icon": "\u2733", "color": "#e05fa8", "category": "Characters"},
+    {"id": "npc", "name": "NPC", "icon": "\U0001f9d1", "color": "#e8a547", "category": "Characters"},
+]
+
+
+@dataclass(frozen=True)
+class Location:
+    """
+    A prop location: a spot where a game may put something. ``kind`` is the object's type as
+    written (compare it without regard to case; empty: a plain point). ``x``, ``y`` are its
+    centre in map pixels, ``world`` the same in world meters (None if the map isn't placed).
+    ``facing``: degrees clockwise from up the map (north), 0-360. ``footprint``: width across
+    the facing and length along it, in meters (None for a point, or a map without a scale);
+    ``footprint_px`` the same in map pixels. ``chance``: how likely it's used, 0-1. ``group``:
+    the group it's chosen with ('' for none). ``properties``: its other custom properties.
+    """
+    id: int
+    map: str
+    layer: str
+    name: str
+    kind: str
+    x: float
+    y: float
+    world: Optional[Point]
+    facing: float
+    footprint: Optional[Tuple[float, float]]
+    footprint_px: Optional[Tuple[float, float]]
+    chance: float
+    group: str
+    properties: Dict[str, Any]
+
+
+@dataclass(frozen=True)
+class GroupRule:
+    """How many of a group's locations are used: between ``min`` and ``max``."""
+    min: int
+    max: int
+
+
+#: A group with no rule of its own uses exactly one of its locations.
+DEFAULT_GROUP_RULE = GroupRule(1, 1)
+
+
+def _first_prop(obj: dict, name: str):
+    for p in obj.get("properties") or []:
+        if isinstance(p, dict) and p.get("name") == name:
+            return p.get("value")
+    return None
+
+
+def _is_number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _object_kind(obj: dict) -> str:
+    kind = obj.get("type")
+    if kind is None:
+        kind = obj.get("class")
+    return kind if isinstance(kind, str) else ""
+
+
+def is_location(obj: dict) -> bool:
+    """
+    Whether a map object is a prop location: a point, or a rectangle with an area, that the
+    editor gives no other meaning (not a spot height, water body, world origin, contour or
+    ceiling; not a polygon, line, ellipse, tile or text).
+    """
+    if _object_kind(obj) in _NOT_LOCATION_TYPES:
+        return False
+    if obj.get("polygon") is not None or obj.get("polyline") is not None or obj.get("ellipse") or "gid" in obj or "text" in obj:
+        return False
+    w, h = float(obj.get("width") or 0), float(obj.get("height") or 0)
+    return bool(obj.get("point")) or (w == 0 and h == 0) or (w > 0 and h > 0)
+
+
+def read_group_rules(map_data: dict) -> Dict[str, GroupRule]:
+    """A map's group rules (its ``locationGroups`` property); damaged ones are left out."""
+    raw = _first_prop(map_data, LOCATION_GROUPS_PROPERTY)
+    if not isinstance(raw, str):
+        return {}
+    try:
+        parsed = json.loads(raw)
+    except ValueError:
+        return {}
+    if not isinstance(parsed, dict):
+        return {}
+    out: Dict[str, GroupRule] = {}
+    for name, rule in parsed.items():
+        if not isinstance(rule, dict):
+            continue
+        lo, hi = rule.get("min"), rule.get("max")
+        if _is_number(lo) and _is_number(hi) and lo >= 0 and hi >= lo:
+            out[name] = GroupRule(math.floor(lo), math.floor(hi))
+    return out
+
+
+def fnv1a32(text: str) -> int:
+    """32-bit FNV-1a hash of a text's UTF-8 bytes."""
+    h = 0x811C9DC5
+    for byte in text.encode("utf-8"):
+        h = ((h ^ byte) * 0x01000193) & 0xFFFFFFFF
+    return h
+
+
+class Mulberry32:
+    """The default chooser's random numbers: Mulberry32, ``next()`` in [0, 1)."""
+
+    def __init__(self, seed: int) -> None:
+        self.state = seed & 0xFFFFFFFF
+
+    def next(self) -> float:
+        m = 0xFFFFFFFF
+        self.state = (self.state + 0x6D2B79F5) & m
+        t = self.state
+        t = ((t ^ (t >> 15)) * (t | 1)) & m
+        t ^= (t + ((t ^ (t >> 7)) * (t | 61))) & m
+        return ((t ^ (t >> 14)) & m) / 4294967296
+
+
+def location_random(seed: Union[str, int], map_name: str) -> Mulberry32:
+    """The random numbers for one map's choice: seeded from ``<seed>/<map name>``."""
+    return Mulberry32(fnv1a32(f"{seed}/{map_name}"))
+
+
+def choose_locations(locations: List[Location], rules: Dict[str, GroupRule], seed: Union[str, int],
+                     map_name: str) -> List[Location]:
+    """
+    The default chooser: which locations a game uses, the same for the same seed in every
+    client and in the editor (see "The default chooser" in docs/file-format.md). ``seed``:
+    text, or a whole number (as its decimal digits). Returns the used ones in ID order.
+    """
+    rnd = location_random(seed, map_name)
+    ordered = sorted(locations, key=lambda l: l.id)
+    used = set()
+    groups: Dict[str, List[Location]] = {}
+    for loc in ordered:
+        if loc.group:
+            groups.setdefault(loc.group, []).append(loc)
+        elif rnd.next() < loc.chance:
+            used.add(loc.id)
+    for group, members in groups.items():
+        left = [l for l in members if l.chance > 0]
+        rule = rules.get(group, DEFAULT_GROUP_RULE)
+        lo, hi = min(rule.min, len(left)), min(rule.max, len(left))
+        count = lo + math.floor(rnd.next() * (hi - lo + 1))
+        for _ in range(count):
+            total = 0.0
+            for l in left:
+                total += l.chance
+            target = rnd.next() * total
+            run, pick = 0.0, len(left) - 1
+            for i, l in enumerate(left):
+                run += l.chance
+                if target < run:
+                    pick = i
+                    break
+            used.add(left.pop(pick).id)
+    return [l for l in ordered if l.id in used]
+
+
 def _prop(data: dict, name: str):
     for p in data.get("properties") or []:
         if isinstance(p, dict) and p.get("name") == name:
@@ -569,6 +759,65 @@ class WorldSet:
         """Whether world point (x, y), seen from map ``name``, is in the region (any case)."""
         key = region_key(region)
         return any(region_key(r.name) == key for r in self.regions_at(name, x, y) or [])
+
+    # Prop locations
+    def location_kinds(self) -> List[Dict[str, Any]]:
+        """The kinds of prop location in force: the world set's own (``locationKinds``), else the built-in ones."""
+        own = self.data.get("locationKinds")
+        return own if isinstance(own, list) and own else BUILTIN_LOCATION_KINDS
+
+    def pixels_per_meter(self, name: str) -> Optional[float]:
+        """Map pixels per meter on map ``name`` (the mean of its cells' pitch across and down), or None without a scale."""
+        geo, size = self.geometry(name), self.cell_size(name)
+        if geo is None or not size:
+            return None
+        return ((abs(geo._px) + abs(geo._py)) / 2) / size
+
+    def locations(self, name: str) -> List[Location]:
+        """
+        A map's prop locations, in layer order then object order. Every object layer counts,
+        shown or hidden in the editor.
+        """
+        data = self.map_data(name)
+        ppm = self.pixels_per_meter(name)
+        out: List[Location] = []
+        for layer in (data or {}).get("layers") or []:
+            if not isinstance(layer, dict) or layer.get("type") != "objectgroup":
+                continue
+            for obj in layer.get("objects") or []:
+                if isinstance(obj, dict) and is_location(obj):
+                    out.append(self._location(name, str(layer.get("name") or ""), obj, ppm))
+        return out
+
+    def _location(self, name: str, layer: str, obj: dict, ppm: Optional[float]) -> Location:
+        facing = float(obj.get("rotation") or 0) % 360
+        w, h = float(obj.get("width") or 0), float(obj.get("height") or 0)
+        rect = not obj.get("point") and not (w == 0 and h == 0)
+        x, y = float(obj.get("x") or 0), float(obj.get("y") or 0)
+        if rect:
+            # Tiled turns a rectangle about its top-left corner: its centre turns with it
+            a = math.radians(facing)
+            x += (w / 2) * math.cos(a) - (h / 2) * math.sin(a)
+            y += (w / 2) * math.sin(a) + (h / 2) * math.cos(a)
+        chance = _first_prop(obj, CHANCE_PROPERTY)
+        group = _first_prop(obj, GROUP_PROPERTY)
+        props = {p["name"]: p.get("value") for p in obj.get("properties") or []
+                 if isinstance(p, dict) and isinstance(p.get("name"), str) and p["name"] not in (CHANCE_PROPERTY, GROUP_PROPERTY)}
+        return Location(
+            id=int(obj.get("id") or 0), map=name, layer=layer, name=str(obj.get("name") or ""), kind=_object_kind(obj),
+            x=x, y=y, world=self.pixel_to_world(name, x, y), facing=facing,
+            footprint=(w / ppm, h / ppm) if rect and ppm else None, footprint_px=(w, h) if rect else None,
+            chance=min(1.0, max(0.0, float(chance))) if _is_number(chance) else 1.0,
+            group=group.strip() if isinstance(group, str) else "", properties=props,
+        )
+
+    def group_rules(self, name: str) -> Dict[str, GroupRule]:
+        """How many of each group's locations map ``name`` uses; a group not listed uses exactly one."""
+        return read_group_rules(self.map_data(name) or {})
+
+    def choose_locations(self, name: str, seed: Union[str, int]) -> List[Location]:
+        """The locations of map ``name`` a game uses, by the default chooser (see choose_locations)."""
+        return choose_locations(self.locations(name), self.group_rules(name), seed, name)
 
     # Heights
     def world_heights(self, root: str) -> Optional[WorldHeights]:

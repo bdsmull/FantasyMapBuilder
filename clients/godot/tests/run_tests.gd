@@ -28,6 +28,11 @@ func _init() -> void:
 	else:
 		_run_heights(ws, expected_heights)
 	_check_scales(conformance.path_join("../../frontend/src/data/mapScales.json").simplify_path())
+	var expected_locations = JSON.parse_string(FileAccess.get_file_as_string(conformance.path_join("expected_locations.json")))
+	if typeof(expected_locations) != TYPE_DICTIONARY:
+		_check(false, "can't read expected_locations.json")
+	else:
+		_run_locations(ws, expected_locations)
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -153,3 +158,66 @@ func _run_heights(ws: WorldSetCoords, expected: Dictionary) -> void:
 		var want = c["height"]
 		var ok: bool = (want == null and got == null) or (want != null and got != null and absf(got - float(want)) <= TOL)
 		_check(ok, "world_height %s %s: got %s, want %s" % [c["root"], c["world"], str(got), str(want)])
+
+
+static func _same(a: Variant, b: Variant) -> bool:
+	return JSON.stringify(a, "", true) == JSON.stringify(b, "", true)
+
+
+func _pair(got: Variant, want: Variant, what: String) -> void:
+	if want == null:
+		_check(got == null, "%s: got %s, want null" % [what, str(got)])
+		return
+	var ok: bool = got != null and absf(float(got[0]) - float(want[0])) <= TOL and absf(float(got[1]) - float(want[1])) <= TOL
+	_check(ok, "%s: got %s, want %s" % [what, str(got), str(want)])
+
+
+## Prop locations and the default chooser (clients/conformance/expected_locations.json).
+func _run_locations(ws: WorldSetCoords, expected: Dictionary) -> void:
+	for c in expected["hashes"]:
+		_check(WorldSetCoords.fnv1a32(c["text"]) == int(c["fnv1a32"]), "fnv1a32 '%s'" % c["text"])
+	for c in expected["draws"]:
+		var rnd := WorldSetCoords.location_random(c["seed"], c["map"])
+		for v in c["values"]:
+			var got := rnd.next()
+			_check(got == float(v), "draw for %s/%s: got %s, want %s" % [c["seed"], c["map"], var_to_str(got), var_to_str(float(v))])
+	_check(_same(WorldSetCoords.BUILTIN_LOCATION_KINDS, expected["builtinKinds"]), "built-in kinds match the editor's")
+	_check(_same(ws.location_kinds(), expected["builtinKinds"]), "location_kinds falls back to the built-in ones")
+	for map_name in expected["maps"]:
+		var want: Dictionary = expected["maps"][map_name]
+		_check(absf(ws.pixels_per_meter(map_name) - float(want["pixelsPerMeter"])) <= TOL, "pixels_per_meter %s" % map_name)
+		var got := ws.locations(map_name)
+		_check(got.size() == want["locations"].size(), "%s: %d locations, want %d" % [map_name, got.size(), want["locations"].size()])
+		for i in mini(got.size(), want["locations"].size()):
+			var g: Dictionary = got[i]
+			var w: Dictionary = want["locations"][i]
+			var what := "%s location %d" % [map_name, int(w["id"])]
+			_check(g.id == int(w["id"]) and g.layer == w["layer"] and g.name == w["name"] and g.kind == w["kind"] and g.group == w["group"],
+				"%s: got %s" % [what, str([g.id, g.layer, g.name, g.kind, g.group])])
+			_check(_same(g.properties, w["properties"]), "%s properties: got %s, want %s" % [what, str(g.properties), str(w["properties"])])
+			_pair([g.x, g.y], w["pixel"], what + " pixel")
+			_pair(null if g.world == null else [g.world.x, g.world.y], w["world"], what + " world")
+			_pair(g.footprint, w["footprint"], what + " footprint")
+			_check(absf(g.facing - float(w["facing"])) <= TOL, "%s facing %s" % [what, str(g.facing)])
+			_check(absf(g.chance - float(w["chance"])) <= 1e-12, "%s chance %s" % [what, str(g.chance)])
+		var rules := ws.group_rules(map_name)
+		var want_rules := {}
+		for g in want["groupRules"]:
+			want_rules[g] = {"min": int(want["groupRules"][g]["min"]), "max": int(want["groupRules"][g]["max"])}
+		_check(_same(rules, want_rules), "%s group rules: got %s, want %s" % [map_name, str(rules), str(want["groupRules"])])
+		for c in want["choices"]:
+			var ids := []
+			for l in ws.choose_locations(map_name, c["seed"]):
+				ids.append(l.id)
+			var want_ids := []
+			for id in c["used"]:
+				want_ids.append(int(id))
+			_check(ids == want_ids, "%s choice for seed '%s': got %s, want %s" % [map_name, c["seed"], str(ids), str(want_ids)])
+	var as_int := []
+	for l in ws.choose_locations("cellar", 42):
+		as_int.append(l.id)
+	var as_text := []
+	for l in ws.choose_locations("cellar", "42"):
+		as_text.append(l.id)
+	_check(as_int == as_text, "a number seed is its digits")
+	_check(ws.locations("world").is_empty() and ws.choose_locations("world", 1).is_empty(), "a map without locations")

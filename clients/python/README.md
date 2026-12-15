@@ -20,7 +20,16 @@ ws.world_rect("nauram-town")                     # {"west", "east", "south", "no
 ws.world_height(ws.roots[0], x, y)               # ground height in meters, or None
 ws.regions_at("nauram-town", x, y)               # [Region(name, map, id)], innermost first
 ws.in_region("nauram-town", x, y, "The Bowl")    # any case
+ws.locations("nauram-inn")                       # [Location(...)]: doors, chests, spawn points...
+ws.choose_locations("nauram-inn", 42)            # the ones used, by the default chooser
 ```
+
+`locations` reads a map's prop locations: kind (the object type), centre (`x`, `y` in map
+pixels; `world` in meters), `facing` (degrees clockwise from north), `footprint` (meters),
+`chance`, `group` and `properties`. `choose_locations(map, seed)` picks the ones a game uses by
+the default chooser: the same seed gives the same result here, in the Godot addon and in the
+editor. To choose from a list you've filtered, call the module's
+`choose_locations(locations, ws.group_rules(map), seed, map)`.
 
 `world_height` reads the world's height raster (`world_heights/<root>.r32`), which the editor's
 server builds and keeps up to date. It's `None` when the root map has no heights, or off the

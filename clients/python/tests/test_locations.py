@@ -1,0 +1,92 @@
+"""
+Prop locations and the default chooser against the shared test suite
+(clients/conformance/expected_locations.json, written by the editor's reference implementation).
+"""
+import json
+from pathlib import Path
+
+import pytest
+
+from worldset_coords import (
+    BUILTIN_LOCATION_KINDS, DEFAULT_GROUP_RULE, GroupRule, WorldSet, choose_locations, fnv1a32, location_random,
+)
+
+CONFORMANCE = Path(__file__).resolve().parents[2] / "conformance"
+EXPECTED = json.loads((CONFORMANCE / "expected_locations.json").read_text(encoding="utf-8"))
+TOL = 1e-6
+
+
+@pytest.fixture(scope="module")
+def ws() -> WorldSet:
+    return WorldSet.load(CONFORMANCE / "Conformance")
+
+
+def _pair(got, want):
+    if want is None:
+        assert got is None
+    else:
+        assert got is not None
+        assert got[0] == pytest.approx(want[0], abs=TOL)
+        assert got[1] == pytest.approx(want[1], abs=TOL)
+
+
+def test_hash_and_random_numbers():
+    for case in EXPECTED["hashes"]:
+        assert fnv1a32(case["text"]) == case["fnv1a32"]
+    for case in EXPECTED["draws"]:
+        rnd = location_random(case["seed"], case["map"])
+        assert [rnd.next() for _ in case["values"]] == case["values"]  # exactly
+
+
+def test_builtin_kinds_match_the_editor():
+    assert BUILTIN_LOCATION_KINDS == EXPECTED["builtinKinds"]
+
+
+def test_location_kinds_fall_back_to_the_builtin_ones(ws):
+    assert ws.location_kinds() == BUILTIN_LOCATION_KINDS
+
+
+@pytest.mark.parametrize("name", sorted(EXPECTED["maps"]))
+def test_locations(ws, name):
+    want = EXPECTED["maps"][name]
+    assert ws.pixels_per_meter(name) == pytest.approx(want["pixelsPerMeter"], abs=TOL)
+    got = ws.locations(name)
+    assert [l.id for l in got] == [l["id"] for l in want["locations"]]
+    for g, w in zip(got, want["locations"]):
+        assert (g.map, g.layer, g.name, g.kind, g.group, g.properties) == (name, w["layer"], w["name"], w["kind"], w["group"], w["properties"])
+        _pair((g.x, g.y), w["pixel"])
+        _pair(g.world, w["world"])
+        _pair(g.footprint, w["footprint"])
+        assert g.facing == pytest.approx(w["facing"], abs=TOL)
+        assert g.chance == pytest.approx(w["chance"], abs=1e-12)
+
+
+@pytest.mark.parametrize("name", sorted(EXPECTED["maps"]))
+def test_group_rules(ws, name):
+    want = EXPECTED["maps"][name]["groupRules"]
+    assert ws.group_rules(name) == {g: GroupRule(r["min"], r["max"]) for g, r in want.items()}
+
+
+@pytest.mark.parametrize("name", sorted(EXPECTED["maps"]))
+def test_choices(ws, name):
+    for case in EXPECTED["maps"][name]["choices"]:
+        assert [l.id for l in ws.choose_locations(name, case["seed"])] == case["used"], case["seed"]
+
+
+def test_a_number_seed_is_its_digits(ws):
+    assert ws.choose_locations("cellar", 42) == ws.choose_locations("cellar", "42")
+
+
+def test_the_chooser_takes_any_list(ws):
+    # A game can filter or add locations first: the rules apply to what it passes
+    locs = [l for l in ws.locations("cellar") if l.group == "Patrons"]
+    used = choose_locations(locs, {}, "x", "cellar")
+    assert len(used) == 1 and DEFAULT_GROUP_RULE == GroupRule(1, 1)
+    assert choose_locations(locs, {"Patrons": GroupRule(2, 3)}, "x", "cellar") != []
+    assert len(choose_locations(locs, {"Patrons": GroupRule(5, 9)}, "x", "cellar")) == 3  # capped at what there is
+
+
+def test_maps_without_locations(ws):
+    assert ws.locations("world") == []
+    assert ws.choose_locations("world", 1) == []
+    assert ws.locations("no-such-map") == []

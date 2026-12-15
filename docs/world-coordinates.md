@@ -9,7 +9,7 @@ alone. Three implementations follow it and are checked against each other:
 |---|---|---|
 | **Godot 4 addon** (GDScript) | `clients/godot/addons/worldset_coords/` | Any Godot 4 project, every export platform |
 | **Python package** | `clients/python/worldset_coords/` | Scripts, servers (no dependencies) |
-| **Editor** (TypeScript, the reference) | `frontend/src/utils/worldCoords.ts`, `regions.ts` | The status bar and Inspect card |
+| **Editor** (TypeScript, the reference) | `frontend/src/utils/worldCoords.ts`, `regions.ts`, `locations.ts`, `locationChoice.ts` | The status bar and Inspect card |
 
 Another language only needs to follow the steps below and pass the shared test suite
 ([Conformance](#conformance)).
@@ -240,6 +240,15 @@ parent, its grandparent and so on up to the root:
 The result is innermost first, the map's own regions before those of the maps above. A map
 that isn't placed has no answer (null / `None`).
 
+## 8. Prop locations
+
+A map's [prop locations](props.md) (doors, chests, spawn points…) are read as
+[File Format](file-format.md#prop-locations) describes: kind, centre, facing, footprint,
+chance, group and properties. Their world position is their centre's (pixel to world, as above),
+and their facing is clockwise from north, as maps aren't turned. Which ones a game uses is up to
+it; the libraries offer the [default chooser](file-format.md#the-default-chooser), which gives
+the same answer in every implementation for the same seed.
+
 ---
 
 ## Using the libraries
@@ -259,6 +268,8 @@ that isn't placed has no answer (null / `None`).
     var h = ws.world_height(ws.roots()[0], w.x, w.y)     # ground height in meters, or null
     for r in ws.regions_at("nauram-town", w.x, w.y):    # [{name, map, id}], innermost first
         print(r.name, " (drawn on ", r.map, ")")
+    for l in ws.choose_locations("nauram-inn", 42):     # the prop locations used, seed 42
+        print(l.kind, " at ", l.world, " facing ", l.facing)
     ```
 
 === "Python"
@@ -277,6 +288,8 @@ that isn't placed has no answer (null / `None`).
     ws.world_height(ws.roots[0], x, y)         # ground height in meters, or None
     [r.name for r in ws.regions_at("nauram-town", x, y)]   # innermost first
     ws.in_region("nauram-town", x, y, "the bowl")          # any case
+    for l in ws.choose_locations("nauram-inn", 42):         # the prop locations used, seed 42
+        print(l.kind, l.world, l.facing, l.footprint)
     ```
 
 Both offer: `cell_size`, `roots`, `frame`, `pixel_to_world`, `cell_to_world`, `world_to_pixel`,
@@ -294,6 +307,14 @@ map it's drawn on and its object ID. For a cell, pass `cell_to_world(map, col, r
 in the world", pass the first of `maps_at`. `in_region(map, x, y, name)` asks about one region,
 ignoring case, and `regions(map)` gives a map's own regions with their corners.
 
+`locations(map)` gives a map's [prop locations](#8-prop-locations): `id`, `layer`, `name`,
+`kind`, `x`, `y` (map pixels), `world`, `facing`, `footprint` (meters; `footprint_px` in pixels),
+`chance`, `group` and `properties`. `group_rules(map)` gives how many of each group are used,
+and `location_kinds()` the world set's kinds (or the built-in ones). `choose_locations(map, seed)`
+runs the [default chooser](file-format.md#the-default-chooser); to choose from a list you've
+filtered, Python has `choose_locations(locations, rules, seed, map)` and Godot
+`WorldSetCoords.choose_among(locations, rules, seed, map)`.
+
 ---
 
 ## Conformance
@@ -310,6 +331,11 @@ both read. The libraries embed copies so they work on their own, and the table
 [above](#1-cell-size) is another. Tests fail if any of them differs from the source. To change a
 scale, edit the source, then update those three.
 
+Prop locations have theirs in `expected_locations.json`, from props on the `cellar` (every
+reading rule, groups, damaged rules) and `province` (a hex map) maps: each location as read,
+the group rules, the hashes and first draws of the generator, and the default chooser's answers
+for several seeds. It also holds the built-in kinds, which the libraries embed and check.
+
 World heights have their own answers, `expected_heights.json`, and rasters in
 `Conformance/world_heights/`, made by the reference (`frontend/src/utils/worldHeights.ts`) from
 heights given by a formula to some of the maps. The server's builder is checked against those
@@ -319,7 +345,7 @@ After changing the reference, regenerate the answers:
 
 ```bash
 cd frontend
-UPDATE_CONFORMANCE=1 npx vitest run src/__tests__/worldCoords.test.ts src/__tests__/worldHeights.test.ts   # PowerShell: $env:UPDATE_CONFORMANCE=1
+UPDATE_CONFORMANCE=1 npx vitest run src/__tests__/worldCoords.test.ts src/__tests__/worldHeights.test.ts src/__tests__/locationConformance.test.ts   # PowerShell: $env:UPDATE_CONFORMANCE=1
 ```
 
 Run the Godot tests locally with:

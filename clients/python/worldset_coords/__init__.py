@@ -9,11 +9,18 @@ World coordinates for Fantasy Map Builder world sets (meters, x east, y north).
     ws.maps_at(ws.roots[0], x, y)               # most detailed map first
     ws.world_height(ws.roots[0], x, y)          # ground height in meters, or None
     ws.regions_at("nauram-town", x, y)          # named regions there, innermost first
+    ws.locations("nauram-inn")                  # prop locations: doors, chests, spawn points...
+    ws.choose_locations("nauram-inn", seed=42)  # the ones used, by the default chooser
 
 See docs/world-coordinates.md in the Fantasy Map Builder repository for the algorithm.
 """
 
 from .core import (
+    BUILTIN_LOCATION_KINDS,
+    DEFAULT_GROUP_RULE,
+    GroupRule,
+    Location,
+    Mulberry32,
     SCALES,
     WORLD_HEIGHTS_DIR,
     WORLD_ORIGIN_TYPE,
@@ -25,11 +32,21 @@ from .core import (
     WorldHeights,
     WorldSet,
     child_top_left,
+    choose_locations,
+    fnv1a32,
+    is_location,
+    location_random,
+    read_group_rules,
     region_key,
     wrap_delta,
 )
 
 __all__ = [
+    "BUILTIN_LOCATION_KINDS",
+    "DEFAULT_GROUP_RULE",
+    "GroupRule",
+    "Location",
+    "Mulberry32",
     "SCALES",
     "WORLD_HEIGHTS_DIR",
     "WORLD_ORIGIN_TYPE",
@@ -41,8 +58,13 @@ __all__ = [
     "WorldHeights",
     "WorldSet",
     "child_top_left",
+    "choose_locations",
+    "fnv1a32",
+    "is_location",
+    "location_random",
+    "read_group_rules",
     "region_key",
     "wrap_delta",
 ]
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"

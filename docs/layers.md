@@ -31,6 +31,24 @@ settings saved with the map.
 
 Hidden layers can still be edited: tools act on the selected layer whether it's visible or not.
 
+### Picking a tool picks a layer
+
+When you pick a tool, or open a map, the selected layer changes to one the tool works on, unless
+the selected layer already suits it. Each tool returns to the layer you last used it on in that
+map, for as long as the editor stays open.
+
+| Tool | Suits | Otherwise selects |
+|---|---|---|
+| **Terrain** | Any tile layer | `Ground`, else the bottom tile layer |
+| **Points** | Any object layer except those kept for roads, regions, water, spot heights, contours, ceilings and the world origin | `Objects` or `Places`, else the top object layer |
+| **Roads** | `Roads and rivers`, or an object layer with roads or rivers on it | `Roads and rivers`, else the top such layer |
+| **Shapes** | `Shapes`, or an object layer with shapes on it | `Shapes` or `Buildings`, else the top such layer |
+| **Regions**, **Water** | `Regions` / `Water` | That layer, if the map has one |
+| **Inspect**, **Height** | — | Nothing: they don't use the selected layer |
+
+If no layer suits the tool, the selection stays. Regions, water, and (from a tile layer) roads
+and shapes then make their layer when you draw the first one.
+
 ### Roads and rivers
 
 A layer's lines (roads and rivers) also follow **Show → This map → Roads & rivers**: hiding

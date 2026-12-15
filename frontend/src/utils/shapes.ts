@@ -23,6 +23,9 @@ export interface FreeShape {
 }
 
 /** Whether an object is a free shape: a polygon the editor gives no meaning of its own. */
+/** The layer new shapes go on when no other layer suits them. */
+export const SHAPE_LAYER = 'Shapes';
+
 export function isFreeShape(o: TmjObject): boolean {
   return !!o.polygon && o.polygon.length >= 3
     && o.type !== CONTOUR_TYPE && o.type !== CEILING_TYPE && o.type !== WORLD_ORIGIN_TYPE && !isRegion(o);

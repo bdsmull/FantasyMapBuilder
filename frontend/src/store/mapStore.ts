@@ -33,7 +33,8 @@ import { useWorldSetStore } from './worldSetStore';
 import { blendSeam, joinSeam, onOwnTurn, withWrap, wrapPixelX, wrapProblem, wrapsX } from '../utils/worldWrap';
 
 /** Object layer new lines go into when the active layer isn't an object layer. */
-export const LINE_LAYER = 'Roads and rivers';
+export { LINE_LAYER } from '../utils/lines';
+import { LINE_LAYER } from '../utils/lines';
 
 /** One changed height sample, for undo/redo. */
 export interface HeightChange {
@@ -396,7 +397,23 @@ type StoreSet = (partial: Partial<MapStore> | ((state: MapStore) => Partial<MapS
 /** Apply a layer structure change as one undo step. */
 /** The map's layers with a named object layer on top (added if missing), and that layer's index. */
 /** The layer new shapes go into when the active layer isn't an object layer. */
-const SHAPE_LAYER = 'Shapes';
+import { SHAPE_LAYER } from '../utils/shapes';
+import { layerForTool, layerSuitsTool } from '../utils/toolLayers';
+
+/** The layer (by ID) each tool was last used on, per map: `<world set>\0<map>\0<tool>` → layer ID. For this session only. */
+const _toolLayers = new Map<string, number>();
+const _toolLayerKey = (worldSet: string, map: string, tool: ToolName) => `${worldSet}\u0000${map}\u0000${tool}`;
+
+/** Remember the layer the selected tool is on in the open map, if it suits the tool. */
+function _rememberToolLayer(s: Pick<MapStore, 'mapData' | 'mapName' | 'mapWorldSet' | 'selectedTool' | 'activeLayerIndex'>): void {
+  const layer = s.mapData?.layers[s.activeLayerIndex];
+  if (layer?.id !== undefined && layerSuitsTool(s.selectedTool, layer)) _toolLayers.set(_toolLayerKey(s.mapWorldSet, s.mapName, s.selectedTool), layer.id);
+}
+
+/** The layer to select for `tool` in `map`, starting from `active`: see layerForTool. */
+function _toolLayerIn(map: TmjMap, worldSet: string, name: string, tool: ToolName, active: number): number {
+  return layerForTool(map, tool, active, _toolLayers.get(_toolLayerKey(worldSet, name, tool))) ?? active;
+}
 
 function _topObjectLayer(mapData: TmjMap, name: string, color: string): { layers: TmjLayer[]; index: number; nextlayerid: number } {
   const index = mapData.layers.findIndex((l) => isObjectLayer(l) && l.name === name);
@@ -501,13 +518,15 @@ export const useMapStore = create<MapStore>((set, get) => ({
   // ---- Map lifecycle ----
 
   loadMap: (data, name, worldSet) => {
+    // Leave the old map's layer to come back to; open the new one on a layer the tool works on
+    _rememberToolLayer(get());
     set((state) => ({
       mapLoads: state.mapLoads + 1,
       mapData: data,
       mapName: name,
       mapWorldSet: worldSet,
       isDirty: false,
-      activeLayerIndex: 0,
+      activeLayerIndex: _toolLayerIn(data, worldSet, name, state.selectedTool, 0),
       activeGid: 1,
       zoom: 1,
       pan: { x: 0, y: 0 },
@@ -1170,7 +1189,14 @@ export const useMapStore = create<MapStore>((set, get) => ({
 
   setActiveLayer: (index) => set({ activeLayerIndex: index }),
   setActiveGid: (gid) => set({ activeGid: gid }),
-  setTool: (tool) => set({ selectedTool: tool }),
+  setTool: (tool) => {
+    const state = get();
+    const { mapData, mapName, mapWorldSet, selectedTool, activeLayerIndex } = state;
+    if (!mapData || tool === selectedTool) { set({ selectedTool: tool }); return; }
+    // Remember the layer the old tool was on, and move to one that suits the new tool
+    _rememberToolLayer(state);
+    set({ selectedTool: tool, activeLayerIndex: _toolLayerIn(mapData, mapWorldSet, mapName, tool, activeLayerIndex) });
+  },
   setZoom: (zoom) => set({ zoom: Math.max(0.1, Math.min(16, zoom)) }),
   setPan: (pan) => set({ pan }),
   setShowGrid: (show) => set({ showGrid: show }),

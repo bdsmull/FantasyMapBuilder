@@ -77,7 +77,7 @@ FantasyMapBuilder/
 │   │                            # line (roads, rivers), point, region, shape; shapeEditor (closed shapes)
 │   ├── utils/                   # heightGrid, heightBrush, terrainHeights, heightGeneration,
 │   │                            # spotHeights, contours, surfaceFit, water, flow, carve, elevationFit,
-│   │                            # worldSurface, worldHeights, worldSetUtils, worldWrap, ceilings, regions, shapes, locations, heightmap,
+│   │                            # worldSurface, worldHeights, worldSetUtils, worldWrap, ceilings, regions, shapes, locations, toolLayers, heightmap,
 │   │                            # lines, crossScaleLines, terrainMismatch, terrainFill, inspect, importPlan, navigation, …
 │   ├── components/              # MapCanvas, LayerPanel + ShowPanel (left), ToolPanel (right:
 │   │                            # Terrain, HeightPanel, WaterPanel, LineControls, PointControls, RegionControls, ShapeControls, PropertiesEditor), dialogs, hooks

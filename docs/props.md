@@ -77,7 +77,7 @@ set's kinds. Every map in the world set uses its list; maps don't keep a copy.
 
 | Task | How |
 |---|---|
-| Change a kind | Edit its icon (an emoji, or one or two letters), name, category, footprint (blank for a spot with no area) or colour |
+| Change a kind | Edit its icon (an emoji, or one or two letters), name, footprint (blank for a spot with no area) or colour. Pick its **category** from the list's categories, or **New category…** to type a new one |
 | Starting properties | **Properties ▾** on its row: properties new locations of the kind start with, e.g. `deity` for an altar |
 | Reorder | **↑** / **↓**: the Kind menus follow this order, grouped by category |
 | Add a kind | **Add kind**. Its ID follows its name until you type one; the ID can't change once saved |

@@ -43,6 +43,31 @@ const _toKind = (r: Row): LocationKind => {
   return k;
 };
 const _bad = { borderColor: '#c44' };
+const _NEW = '\u0000new';
+
+/**
+ * A kind's category: a menu of the categories in the list, None, and New category…, which
+ * turns the menu into a text box for the new name (Enter or leaving it keeps it; Esc cancels).
+ */
+const CategoryPicker: React.FC<{ value: string; categories: string[]; label: string; onChange: (category: string) => void }> = ({ value, categories, label, onChange }) => {
+  const [typing, setTyping] = useState<string | null>(null);
+  if (typing !== null) {
+    const done = (keep: boolean) => { if (keep && typing.trim()) onChange(typing.trim()); setTyping(null); };
+    return (
+      <input type="text" autoFocus value={typing} aria-label={label} placeholder="New category" style={{ width: 140 }}
+        onChange={(e) => setTyping(e.target.value)} onBlur={() => done(true)}
+        onKeyDown={(e) => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') { e.stopPropagation(); done(false); } }} />
+    );
+  }
+  return (
+    <select value={value} aria-label={label} style={{ width: 146 }}
+      onChange={(e) => (e.target.value === _NEW ? setTyping('') : onChange(e.target.value))}>
+      <option value="">None</option>
+      {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+      <option value={_NEW}>New category…</option>
+    </select>
+  );
+};
 
 /**
  * Edit the active world set's prop location kinds (#85). Saved to the world set file. A
@@ -141,7 +166,6 @@ export const PropKindsDialog: React.FC<{ onClose: () => void }> = ({ onClose }) 
           locations of the kind start with. Removing a kind leaves its locations in place, marked "no such kind".
           {!activeWorldSet.locationKinds && ' This world set uses the built-in kinds; saving a change gives it its own list.'}
         </p>
-        <datalist id="prop-kind-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
         <div style={{ maxHeight: '52vh', overflowY: 'auto' }}>
           <table className="tileset-table">
             <thead>
@@ -159,8 +183,8 @@ export const PropKindsDialog: React.FC<{ onClose: () => void }> = ({ onClose }) 
                       style={{ width: 34, textAlign: 'center', ...(r.icon.trim() ? {} : _bad) }} onChange={(e) => update(r.key, { icon: e.target.value })} /></td>
                     <td><input type="text" value={r.name} aria-label={`Kind ${i + 1} name`}
                       style={{ width: 110, ...(r.name.trim() ? {} : _bad) }} onChange={(e) => update(r.key, { name: e.target.value })} /></td>
-                    <td><input type="text" value={r.category} list="prop-kind-categories" aria-label={`${r.name} category`} placeholder="none"
-                      style={{ width: 140 }} onChange={(e) => update(r.key, { category: e.target.value })} /></td>
+                    <td><CategoryPicker value={r.category.trim()} categories={categories} label={`${r.name} category`}
+                      onChange={(category) => update(r.key, { category })} /></td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <input type="text" value={r.w} aria-label={`${r.name} footprint width`} placeholder="–"
                         style={{ width: 34, ...(_footprintOk(r) ? {} : _bad) }} onChange={(e) => update(r.key, { w: e.target.value })} />

@@ -194,6 +194,10 @@ export const PointControls: React.FC = () => {
       <label className="shape-field" title="The kind new points get: a door, a chest, a spawn point… Its footprint comes with it.">
         <span>New</span>
         <KindSelect value={newKind} kinds={kinds} onChange={setNewKind} label="Kind for new points" />
+        {mapWorldSet && (
+          <button className="btn-secondary btn-small" title="Edit this world set's kinds (Edit → Prop Kinds…)"
+            onClick={(e) => { e.preventDefault(); useViewStore.getState().setPropKindsOpen(true); }}>Edit…</button>
+        )}
       </label>
       <div style={_note}>
         Click the map to place a point on the active object layer; click a point (or inside its footprint) to select it, drag it to move it,

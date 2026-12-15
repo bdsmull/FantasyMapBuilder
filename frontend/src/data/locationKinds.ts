@@ -84,3 +84,41 @@ export function kindsByCategory(kinds: LocationKind[]): Array<{ category: string
   const rest = groups.get(null);
   return [...named, ...(rest ? [[null, rest] as const] : [])].map(([category, ks]) => ({ category, kinds: ks }));
 }
+
+/** A new kind's ID from its name ("Weapon rack" → `weapon-rack`), unique among `kinds` ignoring case. */
+export function newKindId(name: string, kinds: LocationKind[]): string {
+  const base = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'kind';
+  const taken = new Set(kinds.map((k) => k.id.toLowerCase()));
+  if (!taken.has(base)) return base;
+  for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`;
+}
+
+/** The kinds of `from` whose IDs `kinds` lacks (ignoring case), in `from`'s order. */
+export function kindsMissing(kinds: LocationKind[], from: LocationKind[]): LocationKind[] {
+  const have = new Set(kinds.map((k) => k.id.toLowerCase()));
+  return from.filter((k) => !have.has(k.id.toLowerCase()));
+}
+
+/**
+ * `kinds` with `added` put in: each after the last kind of its category (so menus keep it with
+ * its own), or at the end when the list has no kind of that category.
+ */
+export function withKindsAdded(kinds: LocationKind[], added: LocationKind[]): LocationKind[] {
+  const out = [...kinds];
+  for (const k of added) {
+    const c = k.category?.trim().toLowerCase();
+    let at = -1;
+    if (c) out.forEach((o, i) => { if (o.category?.trim().toLowerCase() === c) at = i; });
+    out.splice(at >= 0 ? at + 1 : out.length, 0, k);
+  }
+  return out;
+}
+
+/** Whether two kind lists are the same (order included): a world set whose list equals the built-ins stores none. */
+export function sameKinds(a: LocationKind[], b: LocationKind[]): boolean {
+  const norm = (ks: LocationKind[]) => JSON.stringify(ks.map((k) => ({
+    id: k.id, name: k.name, icon: k.icon, color: k.color.toLowerCase(), category: k.category?.trim() || undefined,
+    footprintM: k.footprintM, properties: k.properties?.length ? k.properties : undefined,
+  })));
+  return norm(a) === norm(b);
+}

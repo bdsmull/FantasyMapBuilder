@@ -70,11 +70,36 @@ Each has an icon, a colour and (for things that take up room) a footprint, e.g. 
 whose spawn point it is, or whether an NPC is friendly, can be a property such as `for` or
 `hostile`, which the game reads.
 
-A world set can have its own list instead
-(`locationKinds` in the [world set file](file-format.md#world-set-file)).
+### Editing a world set's kinds
 
-A location whose type isn't a kind still works: it's drawn in a neutral colour, and the panel
-shows its type as "(no such kind)".
+**Edit → Prop Kinds…** (or **Edit…** beside the Points panel's **New** list) edits the open world
+set's kinds. Every map in the world set uses its list; maps don't keep a copy.
+
+| Task | How |
+|---|---|
+| Change a kind | Edit its icon (an emoji, or one or two letters), name, category, footprint (blank for a spot with no area) or colour |
+| Starting properties | **Properties ▾** on its row: properties new locations of the kind start with, e.g. `deity` for an altar |
+| Reorder | **↑** / **↓**: the Kind menus follow this order, grouped by category |
+| Add a kind | **Add kind**. Its ID follows its name until you type one; the ID can't change once saved |
+| Remove a kind | **×** |
+| Bring back built-in kinds | **Add missing built-ins** adds the built-in kinds the list lacks, each after the others of its category. The kinds you have stay as they are |
+| Start over | **Reset to built-in** |
+| Copy from another world set | **Copy from world set…**: add the kinds it has that this list lacks, or use its whole list |
+
+Nothing changes until **Save**. What a change reaches:
+
+- A kind's name, icon, colour and category show on every map at once: locations store only
+  the kind's ID (as their type).
+- Its footprint and properties are what *new* locations start with; locations already placed
+  keep theirs.
+- Removing a kind leaves its locations in place: they're drawn in a neutral colour, and the
+  panel shows their type as "(no such kind)". Add the kind back (same ID) and they pick it up
+  again.
+
+Until you save a change, a world set has no list of its own and uses the built-in kinds, so
+kinds added to the editor later appear in it. Once it has its own list (`locationKinds` in the
+[world set file](file-format.md#world-set-file)), use **Add missing built-ins** to pick up new
+ones. Saving a list that's the same as the built-in one removes it again.
 
 ## For game clients
 

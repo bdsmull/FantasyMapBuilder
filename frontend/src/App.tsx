@@ -32,6 +32,7 @@ import { waterKey } from './tools/waterMode';
 import { pointKey } from './tools/pointTool';
 import { keepsKeys } from './utils/keyboard';
 import { LineClassesDialog } from './components/dialogs/LineClassesDialog';
+import { PropKindsDialog } from './components/dialogs/PropKindsDialog';
 
 type Dialog = 'new' | 'open' | 'tilesets' | 'worldSets' | 'mapProperties' | null;
 
@@ -47,7 +48,7 @@ export const App: React.FC = () => {
   const [worldSetDialogKey, setWorldSetDialogKey] = useState<number>(0);
   const { mapData, undo, redo, setTool, setShowGrid, showGrid, saveMapToServer } = useMapStore();
   useHeightsLoader();
-  const { showPalette, setShowPalette, showToolbar, showLeftPanel, showStatusBar, lineClassesOpen, setLineClassesOpen } = useViewStore();
+  const { showPalette, setShowPalette, showToolbar, showLeftPanel, showStatusBar, lineClassesOpen, setLineClassesOpen, propKindsOpen, setPropKindsOpen } = useViewStore();
   useWorldSurface();
   useCrossScaleLines();
   useTerrainChecks();
@@ -220,6 +221,7 @@ export const App: React.FC = () => {
         />
       )}
       {lineClassesOpen && <LineClassesDialog onClose={() => setLineClassesOpen(false)} />}
+      {propKindsOpen && <PropKindsDialog onClose={() => setPropKindsOpen(false)} />}
       {activeDialog === 'mapProperties' && mapData && (
         <MapPropertiesDialog onClose={() => setActiveDialog(null)} />
       )}

@@ -12,6 +12,7 @@
 import { create } from 'zustand';
 import type { WorldSet, WorldSetNode } from '../types/worldSet';
 import type { LineClass } from '../data/lineClasses';
+import type { LocationKind } from '../data/locationKinds';
 import {
   getWorldSet as apiGetWorldSet,
   saveWorldSet as apiSaveWorldSet,
@@ -54,6 +55,8 @@ export interface WorldSetStore {
   setGeneration: (generation: { seed: number; featureSizeM: number; roughness?: number }) => void;
   /** Set the world set's road and river classes (null = back to the built-in set). */
   setLineClasses: (classes: LineClass[] | null) => void;
+  /** Set the world set's prop location kinds (#85); null: none of its own, use the built-in ones. In memory: call saveWorldSet. */
+  setLocationKinds: (kinds: LocationKind[] | null) => void;
 
   // ---- Computed helpers ----
   childrenOf: (mapName: string) => WorldSetNode[];
@@ -245,6 +248,13 @@ export const useWorldSetStore = create<WorldSetStore>((set, get) => ({
     if (!activeWorldSet) return;
     const { lineClasses: _old, ...rest } = activeWorldSet;
     set({ activeWorldSet: classes ? { ...rest, lineClasses: classes } : rest });
+  },
+
+  setLocationKinds: (kinds) => {
+    const { activeWorldSet } = get();
+    if (!activeWorldSet) return;
+    const { locationKinds: _old, ...rest } = activeWorldSet;
+    set({ activeWorldSet: kinds ? { ...rest, locationKinds: kinds } : rest });
   },
 
   setGeneration: (generation) => {

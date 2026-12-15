@@ -198,6 +198,13 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onNew, onOpen, onManageTileset
             >
               Road &amp; River Classes…
             </li>
+            <li
+              onClick={() => { close(); useViewStore.getState().setPropKindsOpen(true); }}
+              className={!activeWorldSetName ? 'disabled' : ''}
+              title={activeWorldSetName ? "The active world set's prop location kinds: doors, chests, beds…" : 'Open a world set first (File → World Sets…)'}
+            >
+              Prop Kinds…
+            </li>
           </ul>
         )}
       </div>

@@ -711,3 +711,7 @@ button { cursor: pointer; }
     max-width: 80px;
   }
 }
+
+/* Prop Kinds dialog: a compact table */
+.prop-kinds-dialog .tileset-table th, .prop-kinds-dialog .tileset-table td { padding: 3px 4px; }
+.prop-kinds-dialog .tileset-table td .btn-small + .btn-small { margin-left: 2px; }

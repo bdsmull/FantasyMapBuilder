@@ -214,6 +214,9 @@ export interface ViewStore {
   /** The road and river classes dialog is open. */
   lineClassesOpen: boolean;
   setLineClassesOpen: (open: boolean) => void;
+  /** The prop kinds dialog is open (#85). */
+  propKindsOpen: boolean;
+  setPropKindsOpen: (open: boolean) => void;
 }
 
 export const useViewStore = create<ViewStore>((set) => ({
@@ -319,6 +322,8 @@ export const useViewStore = create<ViewStore>((set) => ({
   requestOpenMap: (name) => set({ openMapRequest: name }),
   lineClassesOpen: false,
   setLineClassesOpen: (open) => set({ lineClassesOpen: open }),
+  propKindsOpen: false,
+  setPropKindsOpen: (open) => set({ propKindsOpen: open }),
 }));
 
 /** What the Show panel's settings draw from other maps, after its group checkboxes (#82). */

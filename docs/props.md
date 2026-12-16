@@ -108,6 +108,8 @@ location's kind is its object type, its position is the centre of its footprint 
 and its facing is the object's `rotation`. `chance` and `group` are custom properties, and the
 map's `locationGroups` property holds the group rules.
 
-The rules say which choices are valid; how a client picks among them (and with what random seed)
-is up to the client. For the same place to be furnished the same way every time, a client can
-seed its choice from the map and location IDs.
+The rules say which choices are valid; how a game picks among them is up to it. The client
+libraries for Godot and Python ([Using the libraries](world-coordinates.md#using-the-libraries))
+read a map's locations and offer a **default chooser**: give it a seed (e.g. a save game's, or a
+day number) and it picks the locations used, the same way every time for that seed and map, in
+every library. A game can also filter the locations first, or use its own rules.

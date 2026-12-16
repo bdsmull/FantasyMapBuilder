@@ -22,6 +22,28 @@ ws.regions_at("nauram-town", x, y)               # [Region(name, map, id)], inne
 ws.in_region("nauram-town", x, y, "The Bowl")    # any case
 ```
 
+### Prop locations
+
+```python
+from worldset_coords import choose_among
+
+for l in ws.locations("nauram-inn"):              # every prop location on the map
+    print(l.kind, l.world, l.facing, l.footprint, l.chance, l.group)
+ws.group_rules("nauram-inn")                      # {"Loot": GroupRule(min=1, max=2)}
+for l in ws.choose_locations("nauram-inn", 42):   # the ones used, seed 42
+    print(l.kind, "at", l.world)
+friendly = [l for l in ws.locations("nauram-inn") if not l.properties.get("hostile")]
+choose_among(friendly, ws.group_rules("nauram-inn"), 42, "nauram-inn")   # choose from your own list
+```
+
+`locations(map)` reads a map's prop locations: `kind` (the object type), centre (`x`, `y` in map
+pixels; `world` in meters), `facing` (degrees clockwise from north), `footprint` (meters;
+`footprint_px` in pixels), `chance`, `group` and `properties`. `choose_locations(map, seed)` picks
+the ones a game uses by the default chooser, and `choose_among(locations, rules, seed, map)`
+does the same for a list you've filtered. The same seed (text, or a whole number) gives the same
+result here, in the Godot addon and in the editor. `location_kinds()` gives the world set's own
+kinds, or `None` when it uses the editor's built-in ones.
+
 `world_height` reads the world's height raster (`world_heights/<root>.r32`), which the editor's
 server builds and keeps up to date. It's `None` when the root map has no heights, or off the
 raster.

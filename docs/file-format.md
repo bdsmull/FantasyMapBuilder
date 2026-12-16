@@ -62,22 +62,52 @@ small and readable.
 
 ### Prop locations
 
-A prop location ([Prop locations](props.md)) is a point or a rectangle on an object layer, other
-than a spot height, water body or the world origin. Read it as:
+A prop location ([Prop locations](props.md)) is a point (`"point": true`, or a width and
+height of 0) or a rectangle (width and height above 0) on an object layer, shown or hidden. These
+don't count: objects of type `spot height`, `water`, `world-origin`, `contour` or `ceiling`, and
+polygons, polylines, ellipses, tile objects (`gid`) and text objects. Read it as:
 
-- **Kind:** the object's `type` (empty: a plain point).
+- **Kind:** the object's `type` (Tiled 1.9's `class` too; empty: a plain point). Kinds match
+  their IDs without regard to case.
 - **Facing:** `rotation`, degrees clockwise; 0 faces up the map (towards −y). Absent = 0.
 - **Footprint:** a rectangle's `width` (across the facing) and `height` (along it), in map
   pixels. A point has none.
 - **Position:** a point's `x`, `y`; a rectangle's centre. Tiled turns a rectangle about its
   top-left corner, so its centre is `x + (w/2)·cos r − (h/2)·sin r`, `y + (w/2)·sin r + (h/2)·cos r`
   for rotation `r`.
-- **Chance** and **group:** the `chance` and `group` properties (above).
+- **Chance:** the `chance` property when it's a number, kept within 0–1; otherwise (absent,
+  text) 1.
+- **Group:** the `group` property when it's text, trimmed; otherwise none.
+- **Group rules:** the map's `locationGroups` property. A rule counts when its `min` and `max`
+  are finite numbers with 0 ≤ `min` ≤ `max` (rounded down); a group without one uses exactly one.
+- **Footprint in meters:** divide by the map's pixels per meter: the mean of the cell pitch
+  across and down (the distance between cell centres, in pixels), divided by the
+  [cell size](world-coordinates.md#1-cell-size).
 
 **What the rules mean.** A location not in a group is used with probability `chance`. For each
 group, a client uses between `min` and `max` of its locations (at most as many as it has), and
-picks which with `chance` as each one's weight; a location with chance 0 is never used. The
-choosing algorithm, and its random seed, are up to the client.
+picks which with `chance` as each one's weight; a location with chance 0 is never used.
+
+#### The default chooser
+
+Games may choose however they like. The client libraries and the editor share a default that
+gives the same answer everywhere for the same seed and map:
+
+1. **Random numbers:** Mulberry32 (32-bit), seeded with the 32-bit FNV-1a hash of the UTF-8 text
+   `<seed>/<map name>`, e.g. `42/nauram-inn`. A seed is text; a whole number is written as its
+   decimal digits. Each draw is the generator's 32-bit output divided by 2³², in [0, 1).
+2. Take the map's locations in order of object ID.
+3. Each location **not in a group**, in that order: one draw. It's used if the draw is below its
+   chance.
+4. Then each **group**, in the order its first location comes: its candidates are its locations
+   with a chance above 0, in ID order. Cap the rule's `min` and `max` at the number of
+   candidates; one draw gives how many are used: `min + floor(draw × (max − min + 1))`. Then for
+   each one used: add up the candidates' chances (in order), make one draw, multiply it by the
+   total, and take the first candidate whose running total of chances is above that. Remove it
+   from the candidates.
+
+The reference is `frontend/src/utils/locationChoice.ts`; `clients/conformance/expected_locations.json`
+gives hashes, draws and choices to test against.
 
 On a map with `wrapX`, a line or shape across the seam is one object: its `x` is on the map, and its
 points carry on past the edge (below 0, or beyond the map's width) without jumping back.

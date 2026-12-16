@@ -220,7 +220,45 @@ func _run_locations(ws: WorldSetCoords, expected: Dictionary) -> void:
 		as_text.append(l.id)
 	_check(as_int == as_text, "a number seed is its digits")
 	_check(ws.locations("world").is_empty() and ws.choose_locations("world", 1).is_empty(), "a map without locations")
+	# A roller: successive rolls of one map from one seed
+	for c in expected["rolls"]:
+		var roller := ws.location_roller(c["seed"])
+		for i in c["rolls"].size():
+			var ids := []
+			for l in roller.choose_locations(c["map"]):
+				ids.append(l.id)
+			var want := []
+			for id in c["rolls"][i]:
+				want.append(int(id))
+			_check(ids == want, "roll %d of %s with seed '%s': got %s, want %s" % [i + 1, c["map"], c["seed"], str(ids), str(want)])
+	var alone := ws.location_roller("tavern")
+	var mixed := ws.location_roller("tavern")
+	var alone_ids := []
+	var mixed_ids := []
+	for i in 4:
+		alone_ids.append(_ids(alone.choose_locations("cellar")))
+		mixed.choose_locations("province")
+		mixed_ids.append(_ids(mixed.choose_locations("cellar")))
+	_check(alone_ids[0] == _ids(ws.choose_locations("cellar", "tavern")), "a roller's first roll is choose_locations")
+	_check(mixed_ids == alone_ids, "rolls of other maps in between change nothing")
+	# A roller on a game's own list: different picks on different rolls
+	var own := WorldSetCoords.LocationRoller.new("x")
+	var own_list := []
+	for l in ws.locations("cellar"):
+		if l.group == "Patrons":
+			own_list.append(l)
+	var picks := {}
+	for i in 12:
+		picks[own.choose_among(own_list, {}, "cellar")[0].id] = true
+	_check(picks.size() > 1, "a roller on a game's own list picks differently on different rolls")
 	# A game can filter or add locations first: the rules apply to what it passes
 	var patrons := ws.locations("cellar").filter(func(l): return l.group == "Patrons")
 	_check(WorldSetCoords.choose_among(patrons, {}, "x", "cellar").size() == 1, "choose_among: no rule, exactly one")
 	_check(WorldSetCoords.choose_among(patrons, {"Patrons": {"min": 5, "max": 9}}, "x", "cellar").size() == 3, "choose_among: capped at what there is")
+
+
+func _ids(locs: Array) -> Array:
+	var out := []
+	for l in locs:
+		out.append(int(l.id))
+	return out

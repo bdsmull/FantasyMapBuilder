@@ -355,7 +355,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     const ppm = pixelsPerMeter(map, resolveMetersPerUnit(map, defaultUnits));
     const locationKinds = resolveLocationKinds(store.mapWorldSet === activeWorldSetName ? worldSetStore.activeWorldSet?.locationKinds : undefined);
     // Sample roll (Points tool): the locations this seed doesn't use are drawn faded
-    const unused = sampleRoll.on && store.selectedTool === 'point' ? unusedLocations(store.mapData, store.mapName, sampleRoll.seed) : undefined;
+    const unused = sampleRoll.on && store.selectedTool === 'point' ? unusedLocations(store.mapData, store.mapName, sampleRoll.seed, sampleRoll.roll) : undefined;
     const openRect = mapExtent(map);
     const worldTurnPx = worldTurn(map, related);
     // Roads and rivers: the shown maps' above and below (faded), then this map's on shown

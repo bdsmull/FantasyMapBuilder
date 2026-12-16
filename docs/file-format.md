@@ -105,6 +105,10 @@ gives the same answer everywhere for the same seed and map:
    each one used: add up the candidates' chances (in order), make one draw, multiply it by the
    total, and take the first candidate whose running total of chances is above that. Remove it
    from the candidates.
+5. **Rolling again** from the same seed (a *roller*): a map's next roll carries on drawing from
+   that map's numbers where its last roll stopped, from step 2. Each map has its own numbers,
+   started on its first roll, so rolls of other maps in between change nothing. A roller's
+   first roll of a map is the same as a single choice with that seed.
 
 The reference is `frontend/src/utils/locationChoice.ts`; `clients/conformance/expected_locations.json`
 gives hashes, draws and choices to test against.

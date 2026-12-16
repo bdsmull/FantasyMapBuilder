@@ -52,11 +52,28 @@ describe('sample roll', () => {
     expect(Math.max(...alphas)).toBe(1);
   });
 
-  it('the seed is remembered; the roll starts off', () => {
-    expect(useViewStore.getState().sampleRoll.on).toBe(false);
-    useViewStore.getState().setSampleRoll({ on: true, seed: 'tavern' });
-    expect(useViewStore.getState().sampleRoll).toEqual({ on: true, seed: 'tavern' });
-    useViewStore.getState().setSampleRoll({ on: false });
-    expect(useViewStore.getState().sampleRoll.seed).toBe('tavern');
+  it('the roll starts off; Roll again steps through the seed; turning it on or a new seed starts over', () => {
+    const v = () => useViewStore.getState();
+    expect(v().sampleRoll.on).toBe(false);
+    v().setSampleRoll({ on: true, seed: 'tavern' });
+    expect(v().sampleRoll).toEqual({ on: true, seed: 'tavern', roll: 1 });
+    v().setSampleRoll({ roll: 2 });
+    v().setSampleRoll({ roll: 3 });
+    expect(v().sampleRoll.roll).toBe(3);
+    v().setSampleRoll({ on: false });
+    expect(v().sampleRoll).toEqual({ on: false, seed: 'tavern', roll: 3 });
+    v().setSampleRoll({ on: true });
+    expect(v().sampleRoll.roll).toBe(1); // the same sequence again
+    v().setSampleRoll({ roll: 4 });
+    v().setSampleRoll({ seed: 'inn' });
+    expect(v().sampleRoll.roll).toBe(1);
+    v().setSampleRoll({ roll: 0 });
+    expect(v().sampleRoll.roll).toBe(1);
+  });
+
+  it("roll n is the roller's nth roll of the map", () => {
+    const rolls = [1, 2, 3, 4].map((n) => [...unusedLocations(map, 'inn', 'tavern', n)].join());
+    expect(new Set(rolls).size).toBeGreaterThan(1);
+    expect(rolls[0]).toBe([...unusedLocations(map, 'inn', 'tavern')].join());
   });
 });

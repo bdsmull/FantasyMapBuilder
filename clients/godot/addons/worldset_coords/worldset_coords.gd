@@ -795,9 +795,44 @@ static func location_random(seed: Variant, map_name: String) -> Mulberry32:
 
 ## The locations of a map a game uses, by the default chooser: the same for the same seed in
 ## every client and in the editor (see "The default chooser" in docs/file-format.md).
-## seed: a String, or an int (as its decimal digits). Returns the used ones in ID order.
+## seed: a String, or an int (as its decimal digits). Returns the used ones in ID order: the
+## seed's first roll. For more rolls of one seed (many copies of one floor plan), use
+## location_roller(seed).
 func choose_locations(map_name: String, seed: Variant) -> Array:
 	return choose_among(locations(map_name), group_rules(map_name), seed, map_name)
+
+
+## A roller for this world set's maps: each choose_locations(map) gives the map's next roll.
+func location_roller(seed: Variant) -> LocationRoller:
+	return LocationRoller.new(seed, self)
+
+
+## Rolls from one seed: each call for a map gives that map's next roll, carrying on from where
+## its last one stopped, so the same floor plan used for thirty houses gets thirty
+## furnishings. Each map has its own numbers, so rolls of other maps in between change
+## nothing. The first roll of a map is choose_among / choose_locations with the seed. Results
+## repeat when the rolls for each map come in the same order.
+class LocationRoller:
+	var seed: Variant
+	var world_set: WorldSetCoords
+	var _streams := {}
+
+	func _init(roll_seed: Variant, ws: WorldSetCoords = null) -> void:
+		seed = roll_seed
+		world_set = ws
+
+	## The next roll of a map, over any list of its locations (e.g. one a game filtered).
+	func choose_among(locs: Array, rules: Dictionary, map_name: String) -> Array:
+		if not _streams.has(map_name):
+			_streams[map_name] = WorldSetCoords.location_random(seed, map_name)
+		return WorldSetCoords._roll_with(_streams[map_name], locs, rules)
+
+	## The next roll of a map of the world set the roller came from (location_roller).
+	func choose_locations(map_name: String) -> Array:
+		if world_set == null:
+			push_error("LocationRoller: no world set; use choose_among, or WorldSetCoords.location_roller")
+			return []
+		return choose_among(world_set.locations(map_name), world_set.group_rules(map_name), map_name)
 
 
 static func _by_id(a: Dictionary, b: Dictionary) -> bool:
@@ -806,9 +841,14 @@ static func _by_id(a: Dictionary, b: Dictionary) -> bool:
 
 ## The default chooser on any list of locations (e.g. one a game has filtered) and group
 ## rules: which of them a game uses. map_name seeds the numbers with the seed. Returns the used
-## ones in ID order.
+## ones in ID order. It's a new roller's first roll; for more rolls of one seed, use a
+## LocationRoller.
 static func choose_among(locs: Array, rules: Dictionary, seed: Variant, map_name: String) -> Array:
-	var rnd := location_random(seed, map_name)
+	return _roll_with(location_random(seed, map_name), locs, rules)
+
+
+## One roll, drawing from rnd: the locations used, in ID order.
+static func _roll_with(rnd: Mulberry32, locs: Array, rules: Dictionary) -> Array:
 	var ordered := locs.duplicate()
 	ordered.sort_custom(_by_id)
 	var used := {}

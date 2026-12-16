@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from worldset_coords import (
-    DEFAULT_GROUP_RULE, GroupRule, WorldSet, choose_among, fnv1a32, location_random,
+    DEFAULT_GROUP_RULE, GroupRule, LocationRoller, WorldSet, choose_among, fnv1a32, location_random,
 )
 
 CONFORMANCE = Path(__file__).resolve().parents[2] / "conformance"
@@ -88,3 +88,30 @@ def test_maps_without_locations(ws):
     assert ws.locations("world") == []
     assert ws.choose_locations("world", 1) == []
     assert ws.locations("no-such-map") == []
+
+
+def test_rolls(ws):
+    for case in EXPECTED["rolls"]:
+        roller = ws.location_roller(case["seed"])
+        got = [[l.id for l in roller.choose_locations(case["map"])] for _ in case["rolls"]]
+        assert got == case["rolls"], (case["seed"], case["map"])
+
+
+def test_a_rollers_first_roll_and_other_maps(ws):
+    alone, mixed = ws.location_roller("tavern"), ws.location_roller("tavern")
+    rolls = [alone.choose_locations("cellar") for _ in range(4)]
+    assert rolls[0] == ws.choose_locations("cellar", "tavern")
+    interleaved = []
+    for _ in range(4):
+        mixed.choose_locations("province")
+        interleaved.append(mixed.choose_locations("cellar"))
+    assert interleaved == rolls  # each map has its own numbers
+
+
+def test_a_roller_on_your_own_list(ws):
+    roller = LocationRoller("x")
+    patrons = [l for l in ws.locations("cellar") if l.group == "Patrons"]
+    picks = [roller.choose_among(patrons, {}, "cellar")[0].id for _ in range(12)]
+    assert len(set(picks)) > 1  # different patrons on different rolls
+    with pytest.raises(ValueError):
+        roller.choose_locations("cellar")  # no world set

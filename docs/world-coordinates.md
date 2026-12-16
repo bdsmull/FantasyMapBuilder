@@ -313,7 +313,11 @@ ignoring case, and `regions(map)` gives a map's own regions with their corners.
 `choose_locations(map, seed)` runs the [default chooser](file-format.md#the-default-chooser) on a
 map; `choose_among(locations, rules, seed, map)` runs it on a list you've filtered (Python:
 `from worldset_coords import choose_among`; Godot: `WorldSetCoords.choose_among`).
-`location_kinds()` gives the world set's own kinds, or `null` / `None` when it uses the editor's
+The same seed always gives the same choice. For different choices from one seed (a town of
+thirty houses on one floor plan), ask a roller: `location_roller(seed)` gives one, and each
+`roller.choose_locations(map)` is that map's next roll (`roller.choose_among(locations, rules,
+map)` for your own list). A game can keep one seed per save, and the houses come out the same
+each time it rolls them in the same order. `location_kinds()` gives the world set's own kinds, or `null` / `None` when it uses the editor's
 built-in ones: the libraries don't carry a copy of those, as a location's `kind` (its ID) is
 what a game needs.
 

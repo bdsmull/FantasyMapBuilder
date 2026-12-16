@@ -161,12 +161,10 @@ const Groups: React.FC<{ map: TmjMap; locations: Location[] }> = ({ map, locatio
   );
 };
 
-/** A new seed for the sample roll: a number people can read out and type back. */
-const _newSeed = () => String(Math.floor(Math.random() * 900000) + 100000);
-
 /**
- * Sample roll (#85): one possible furnishing by the default chooser, the one the client
- * libraries give for the same seed. The map fades the locations it doesn't use.
+ * Sample roll (#85): one possible furnishing by the default chooser, as the client libraries
+ * give it. The map fades the locations it doesn't use. Roll steps through the seed's rolls
+ * (as a game rolling the same map again gets them); turning it off and on starts over.
  */
 const SampleRoll: React.FC<{ mapName: string; total: number; unused: number }> = ({ mapName, total, unused }) => {
   const roll = useViewStore((s) => s.sampleRoll);
@@ -183,13 +181,22 @@ const SampleRoll: React.FC<{ mapName: string; total: number; unused: number }> =
           <div className="shape-field">
             <span>Seed</span>
             <input type="text" value={roll.seed} aria-label="Roll seed" style={{ width: 90 }}
-              title="Any text or number. The same seed gives the same roll here and in games using the client libraries"
+              title="Any text or number. The same seed gives the same rolls here and in games using the client libraries"
               onChange={(e) => setRoll({ seed: e.target.value })} />
-            <button className="btn-secondary btn-small" title="Roll again with a new seed" onClick={() => setRoll({ seed: _newSeed() })}>🎲 Roll</button>
+          </div>
+          <div className="shape-field">
+            <span>Roll</span>
+            <button className="btn-secondary btn-small" disabled={roll.roll <= 1} title="The previous roll of this seed"
+              onClick={() => setRoll({ roll: roll.roll - 1 })}>◀</button>
+            <span style={{ minWidth: 24, textAlign: 'center', width: 'auto' }} aria-label="Roll number">{roll.roll}</span>
+            <button className="btn-secondary btn-small" title="The next roll of this seed" onClick={() => setRoll({ roll: roll.roll + 1 })}>🎲 Roll again</button>
           </div>
           <div style={_note}>
             {total === 0 ? 'No locations to roll on this map.' : `Uses ${total - unused} of ${total} locations; the others are faded.`}
-            {' '}A game using the client libraries' default chooser gets the same with seed "{roll.seed}" on map "{mapName}".
+            {' '}A game gets the same from the client libraries with{' '}
+            {roll.roll === 1
+              ? <code>choose_locations("{mapName}", "{roll.seed}")</code>
+              : <>roll {roll.roll} of <code>location_roller("{roll.seed}").choose_locations("{mapName}")</code></>}.
           </div>
         </>
       )}
@@ -213,7 +220,7 @@ export const PointControls: React.FC = () => {
   const roll = useViewStore((s) => s.sampleRoll);
   if (!mapData) return null;
   const kinds = locationKindsFor({ mapWorldSet });
-  const unused = roll.on ? unusedLocations(mapData, mapName, roll.seed) : null;
+  const unused = roll.on ? unusedLocations(mapData, mapName, roll.seed, roll.roll) : null;
   const layer = mapData.layers[activeLayerIndex];
   const all = listPoints(mapData);
   const shown = readLocations(mapData);

@@ -11,6 +11,8 @@ World coordinates for Fantasy Map Builder world sets (meters, x east, y north).
     ws.regions_at("nauram-town", x, y)          # named regions there, innermost first
     ws.locations("nauram-inn")                  # prop locations: doors, chests, spawn points...
     ws.choose_locations("nauram-inn", 42)       # the ones used, by the default chooser
+    roller = ws.location_roller(42)             # many copies of one floor plan:
+    roller.choose_locations("house")            #   each call gives the next roll
 
 See docs/world-coordinates.md in the Fantasy Map Builder repository for the algorithm.
 """
@@ -19,6 +21,7 @@ from .core import (
     DEFAULT_GROUP_RULE,
     GroupRule,
     Location,
+    LocationRoller,
     Mulberry32,
     SCALES,
     WORLD_HEIGHTS_DIR,
@@ -44,6 +47,7 @@ __all__ = [
     "DEFAULT_GROUP_RULE",
     "GroupRule",
     "Location",
+    "LocationRoller",
     "Mulberry32",
     "SCALES",
     "WORLD_HEIGHTS_DIR",

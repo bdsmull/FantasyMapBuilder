@@ -40,6 +40,11 @@ for l in ws.choose_locations("nauram-inn", 42):           # the ones used, seed 
 	print(l.kind, " at ", l.world)
 var friendly := ws.locations("nauram-inn").filter(func(l): return not l.properties.get("hostile", false))
 WorldSetCoords.choose_among(friendly, rules, 42, "nauram-inn")   # choose from your own list
+
+var roller := ws.location_roller(42)                      # one seed, many rolls (thirty houses, one floor plan):
+for house in 30:
+	var props := roller.choose_locations("house")         #   each call gives the map's next roll
+roller.choose_among(friendly, rules, "nauram-inn")        # …on your own list
 ```
 
 `locations(map)` reads a map's prop locations, as dictionaries: `kind` (the object type), centre
@@ -47,7 +52,12 @@ WorldSetCoords.choose_among(friendly, rules, 42, "nauram-inn")   # choose from y
 (meters; `footprint_px` in pixels), `chance`, `group` and `properties`. `choose_locations(map,
 seed)` picks the ones a game uses by the default chooser, and `choose_among(locations, rules,
 seed, map)` does the same for a list you've filtered. The same seed (a `String`, or an `int`)
-gives the same result here, in the Python package and in the editor. `location_kinds()` gives
+gives the same result here, in the Python package and in the editor, every time. For different
+results from one seed, use a roller: `location_roller(seed)` (or
+`WorldSetCoords.LocationRoller.new(seed)` for `choose_among` only) carries on through each map's
+random numbers, so successive rolls of a map differ; rolls of other maps in between don't change
+them. Its first roll of a map is `choose_locations(map, seed)`, and roll *n* matches roll *n* in
+the editor's sample roll. `location_kinds()` gives
 the world set's own kinds, or `null` when it uses the editor's built-in ones. JSON numbers come
 back as floats, so an `int` property reads as `3.0`.
 

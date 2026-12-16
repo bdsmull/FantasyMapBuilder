@@ -14,13 +14,16 @@
  *    one draw picks among the candidates left, weighted by chance: the first whose running
  *    total of chances (in ID order) is above draw × the total.
  *
+ * 5. Rolling again from the same seed (a roller): the next roll of a map carries on drawing
+ *    from that map's numbers, so it comes out differently; each map has its own numbers.
+ *
  * Games are free to choose differently: this is the default, and what the editor's sample
  * roll shows.
  */
 
 import type { TmjMap } from '../types/tmj';
 import { groupRule, readGroupRules, readLocations } from './locations';
-import type { Location } from './locations';
+import type { GroupRule, Location } from './locations';
 
 /** 32-bit FNV-1a hash of a text's UTF-8 bytes. */
 export function fnv1a32(text: string): number {
@@ -50,14 +53,12 @@ export function locationRandom(seed: string, mapName: string): Mulberry32 {
   return new Mulberry32(fnv1a32(`${seed}/${mapName}`));
 }
 
-/** The IDs of the locations used, in ID order. */
-export function chooseLocations(map: TmjMap, mapName: string, seed: string): number[] {
-  const locations = readLocations(map, false).sort((a, b) => a.id - b.id);
-  const rules = readGroupRules(map);
-  const rnd = locationRandom(seed, mapName);
+/** One roll: the IDs of the locations used, in ID order, drawing from `rnd` (steps 2-4 above). */
+function rollWith(rnd: Mulberry32, locations: Location[], rules: Record<string, GroupRule>): number[] {
+  const ordered = [...locations].sort((a, b) => a.id - b.id);
   const used = new Set<number>();
   const groups = new Map<string, Location[]>();
-  for (const l of locations) {
+  for (const l of ordered) {
     if (l.group) { groups.set(l.group, [...(groups.get(l.group) ?? []), l]); continue; }
     if (rnd.next() < l.chance) used.add(l.id);
   }
@@ -78,11 +79,40 @@ export function chooseLocations(map: TmjMap, mapName: string, seed: string): num
       left.splice(pick, 1);
     }
   }
-  return locations.filter((l) => used.has(l.id)).map((l) => l.id);
+  return ordered.filter((l) => used.has(l.id)).map((l) => l.id);
+}
+
+/**
+ * Rolls from one seed (5. above): each map has its own random numbers, seeded once, and each
+ * roll for a map carries on from where its last one stopped. So successive rolls of one map
+ * differ (thirty houses on one floor plan, thirty furnishings), while rolls of other maps in
+ * between change nothing. A roller's first roll of a map is chooseLocations(map, name, seed).
+ */
+export class LocationRoller {
+  private readonly streams = new Map<string, Mulberry32>();
+  constructor(readonly seed: string) {}
+  /** The next roll of map `mapName`, over `locations` (any list: e.g. one a game filtered). */
+  rollAmong(locations: Location[], rules: Record<string, GroupRule>, mapName: string): number[] {
+    let rnd = this.streams.get(mapName);
+    if (!rnd) { rnd = locationRandom(this.seed, mapName); this.streams.set(mapName, rnd); }
+    return rollWith(rnd, locations, rules);
+  }
+  /** The next roll of a map: the IDs of its locations used, in ID order. */
+  roll(map: TmjMap, mapName: string): number[] {
+    return this.rollAmong(readLocations(map, false), readGroupRules(map), mapName);
+  }
+}
+
+/** Roll number `roll` (1 = the first) of a map from a seed: the IDs of the locations used, in ID order. */
+export function chooseLocations(map: TmjMap, mapName: string, seed: string, roll = 1): number[] {
+  const roller = new LocationRoller(seed);
+  let used: number[] = [];
+  for (let n = 0; n < Math.max(1, roll); n++) used = roller.roll(map, mapName);
+  return used;
 }
 
 /** The locations a roll doesn't use (IDs): for the editor's sample roll, which fades them. */
-export function unusedLocations(map: TmjMap, mapName: string, seed: string): Set<number> {
-  const used = new Set(chooseLocations(map, mapName, seed));
+export function unusedLocations(map: TmjMap, mapName: string, seed: string, roll = 1): Set<number> {
+  const used = new Set(chooseLocations(map, mapName, seed, roll));
   return new Set(readLocations(map, false).map((l) => l.id).filter((id) => !used.has(id)));
 }

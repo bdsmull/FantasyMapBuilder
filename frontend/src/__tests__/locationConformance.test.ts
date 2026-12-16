@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { cellSizeMeters, mapFrame, pixelToWorld } from '../utils/worldCoords';
 import type { WorldMapSource } from '../utils/worldCoords';
 import { groupsInUse, ownProperties, readGroupRules, readLocations } from '../utils/locations';
-import { chooseLocations, fnv1a32, locationRandom } from '../utils/locationChoice';
+import { chooseLocations, fnv1a32, locationRandom, LocationRoller } from '../utils/locationChoice';
 import { pixelsPerMeter } from '../utils/lines';
 import { mapFromFile } from '../api/tmjFile';
 import type { TmjMap } from '../types/tmj';
@@ -51,6 +51,11 @@ function computeExpected() {
       return { seed, map, values: Array.from({ length: 6 }, () => rnd.next()) };
     }),
     maps: {} as Record<string, unknown>,
+    // A roller: successive rolls of one map from one seed (each map has its own numbers)
+    rolls: [['tavern', 'cellar'], ['1', 'cellar'], ['7', 'province']].map(([seed, name]) => {
+      const roller = new LocationRoller(seed);
+      return { seed, map: name, rolls: Array.from({ length: 5 }, () => roller.roll(maps.get(name)!, name)) };
+    }),
   };
   for (const name of ['cellar', 'province']) {
     const map = maps.get(name)!;
@@ -113,6 +118,18 @@ describe('prop location conformance (clients/conformance/expected_locations.json
     expect([...counts.get('Candles')!].sort()).toEqual([0, 1, 2, 3]);
     // The same seed, the same choice; another map name, another stream
     expect(chooseLocations(map, 'cellar', 'x')).toEqual(chooseLocations(map, 'cellar', 'x'));
+  });
+
+  it("a roller's rolls of a map differ, start with chooseLocations, and ignore other maps' rolls", () => {
+    const cellar = maps.get('cellar')!, province = maps.get('province')!;
+    const alone = new LocationRoller('tavern');
+    const mixed = new LocationRoller('tavern');
+    const rolls = Array.from({ length: 6 }, () => alone.roll(cellar, 'cellar'));
+    expect(rolls[0]).toEqual(chooseLocations(cellar, 'cellar', 'tavern'));
+    expect(rolls[3]).toEqual(chooseLocations(cellar, 'cellar', 'tavern', 4));
+    expect(new Set(rolls.map((r) => r.join())).size).toBeGreaterThan(1);
+    const interleaved = rolls.map(() => { mixed.roll(province, 'province'); return mixed.roll(cellar, 'cellar'); });
+    expect(interleaved).toEqual(rolls);
   });
 
   it('the hash and generator give known values', () => {

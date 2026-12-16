@@ -11,6 +11,7 @@ import type { Location } from '../utils/locations';
 import { kindFor, kindsByCategory } from '../data/locationKinds';
 import type { LocationKind } from '../data/locationKinds';
 import { groupColor } from '../canvas/locationRenderer';
+import { unusedLocations } from '../utils/locationChoice';
 import { ValueField } from './SpotHeightControls';
 import { PropertiesEditor } from './PropertiesEditor';
 import { ChoiceField } from './ChoiceField';
@@ -160,6 +161,42 @@ const Groups: React.FC<{ map: TmjMap; locations: Location[] }> = ({ map, locatio
   );
 };
 
+/** A new seed for the sample roll: a number people can read out and type back. */
+const _newSeed = () => String(Math.floor(Math.random() * 900000) + 100000);
+
+/**
+ * Sample roll (#85): one possible furnishing by the default chooser, the one the client
+ * libraries give for the same seed. The map fades the locations it doesn't use.
+ */
+const SampleRoll: React.FC<{ mapName: string; total: number; unused: number }> = ({ mapName, total, unused }) => {
+  const roll = useViewStore((s) => s.sampleRoll);
+  const setRoll = useViewStore((s) => s.setSampleRoll);
+  return (
+    <div style={_section}>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#aaa', marginBottom: 4 }}
+        title="Show which locations a game using the default chooser would use with this seed">
+        <input type="checkbox" checked={roll.on} onChange={(e) => setRoll({ on: e.target.checked })} />
+        Sample roll
+      </label>
+      {roll.on && (
+        <>
+          <div className="shape-field">
+            <span>Seed</span>
+            <input type="text" value={roll.seed} aria-label="Roll seed" style={{ width: 90 }}
+              title="Any text or number. The same seed gives the same roll here and in games using the client libraries"
+              onChange={(e) => setRoll({ seed: e.target.value })} />
+            <button className="btn-secondary btn-small" title="Roll again with a new seed" onClick={() => setRoll({ seed: _newSeed() })}>🎲 Roll</button>
+          </div>
+          <div style={_note}>
+            {total === 0 ? 'No locations to roll on this map.' : `Uses ${total - unused} of ${total} locations; the others are faded.`}
+            {' '}A game using the client libraries' default chooser gets the same with seed "{roll.seed}" on map "{mapName}".
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
 /**
  * The Points tool's panel (#85): the kind for new points, the selected point or location,
  * the world origin on a root map, the map's groups, and its points by kind (click one to
@@ -173,8 +210,10 @@ export const PointControls: React.FC = () => {
   const setSelectedId = useViewStore((s) => s.setSelectedObjectId);
   const newKind = useViewStore((s) => s.newLocationKind);
   const setNewKind = useViewStore((s) => s.setNewLocationKind);
+  const roll = useViewStore((s) => s.sampleRoll);
   if (!mapData) return null;
   const kinds = locationKindsFor({ mapWorldSet });
+  const unused = roll.on ? unusedLocations(mapData, mapName, roll.seed) : null;
   const layer = mapData.layers[activeLayerIndex];
   const all = listPoints(mapData);
   const shown = readLocations(mapData);
@@ -225,6 +264,7 @@ export const PointControls: React.FC = () => {
         </div>
       )}
       <Groups map={mapData} locations={all.map((p) => p.location)} />
+      <SampleRoll mapName={mapName} total={all.length} unused={unused?.size ?? 0} />
       <div style={_section}>
         <div style={{ color: '#aaa', marginBottom: 2 }}>On this map</div>
         {all.length === 0 && <div style={_note}>No points yet.</div>}
@@ -237,11 +277,13 @@ export const PointControls: React.FC = () => {
                 <button key={l.id} className="layer-item"
                   style={{
                     display: 'flex', alignItems: 'center', gap: 6, width: '100%', border: 'none', color: 'inherit', textAlign: 'left',
-                    cursor: 'pointer', padding: '2px 4px', background: l.id === selectedId ? '#3a3a20' : 'transparent', opacity: visible ? 1 : 0.5,
+                    cursor: 'pointer', padding: '2px 4px', background: l.id === selectedId ? '#3a3a20' : 'transparent',
+                    opacity: visible && !unused?.has(l.id) ? 1 : 0.45,
                   }}
                   title={visible ? `Select it and centre the map on it (on the "${layerName}" layer)` : `Hidden: on the "${layerName}" layer. Click to centre the map on it.`}
                   onClick={() => { if (visible) setSelectedId(l.id); useViewStore.getState().requestCentre({ x: l.x, y: l.y }); }}>
                   <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{locationLabel(l, kindFor(l.type, kinds))}</span>
+                  {unused?.has(l.id) && <span style={{ color: '#888', fontSize: 11 }} title="Not used in this sample roll">unused</span>}
                   {l.chance < 1 && <span style={{ color: '#888', fontSize: 11 }}>{Math.round(l.chance * 100)}%</span>}
                   {l.group && <><GroupSwatch group={l.group} /><span style={{ color: '#888', fontSize: 11 }}>{l.group}</span></>}
                 </button>

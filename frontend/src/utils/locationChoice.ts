@@ -80,3 +80,9 @@ export function chooseLocations(map: TmjMap, mapName: string, seed: string): num
   }
   return locations.filter((l) => used.has(l.id)).map((l) => l.id);
 }
+
+/** The locations a roll doesn't use (IDs): for the editor's sample roll, which fades them. */
+export function unusedLocations(map: TmjMap, mapName: string, seed: string): Set<number> {
+  const used = new Set(chooseLocations(map, mapName, seed));
+  return new Set(readLocations(map, false).map((l) => l.id).filter((id) => !used.has(id)));
+}

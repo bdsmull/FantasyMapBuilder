@@ -39,6 +39,8 @@ export interface RenderOptions {
   lineStyle?: LineStyleFn;
   /** The prop location kinds in force (#85); the built-in ones when not given. */
   locationKinds?: LocationKind[];
+  /** Sample roll (#85): the locations it doesn't use, drawn faded. */
+  unusedLocations?: ReadonlySet<number>;
   /**
    * Draw only part of the map, without clearing the canvas: the tile layers, or what goes
    * over them (the hook, object layers and grid). For a world that wraps, drawn once per
@@ -79,7 +81,7 @@ export function renderTileMap(
       if (isTileLayer(layer)) {
         drawTileLayer(ctx, map, layer, view, onImageLoad, !!showSymbols);
       } else if (isObjectLayer(layer)) {
-        drawObjectLayer(ctx, layer, map.tilewidth, zoom, kinds, lineStyle);
+        drawObjectLayer(ctx, layer, map.tilewidth, zoom, kinds, lineStyle, options.unusedLocations);
       }
       ctx.globalAlpha = 1;
     }
@@ -163,6 +165,7 @@ function drawObjectLayer(
   zoom: number,
   kinds: LocationKind[],
   lineStyle?: LineStyleFn,
+  unused?: ReadonlySet<number>,
 ): void {
   for (const obj of layer.objects) {
     if (!obj.visible || isEditorDrawn(obj)) continue;
@@ -171,19 +174,26 @@ function drawObjectLayer(
       if (style) drawLine(ctx, obj, zoom, style.cls, style.pixelsPerMeter, { exclude: style.exclude });
       continue;
     }
-    if (drawIfLocation(ctx, obj, kinds, zoom)) continue;
+    if (drawIfLocation(ctx, obj, kinds, zoom, unused?.has(obj.id))) continue;
     drawObjectShape(ctx, obj, Math.max(4, tileW / 4), zoom);
   }
   drawObjectNames(ctx, layer.objects, zoom, kinds);
 }
 
+/** How faded a location a sample roll doesn't use is drawn. */
+const _UNUSED_ALPHA = 0.2;
+
 /**
  * Draws a prop location (#85) and returns true; false for other objects and for plain
- * points with nothing set, which draw as before (drawObjectShape).
+ * points with nothing set, which draw as before (drawObjectShape). `faded`: one a sample roll
+ * doesn't use. (Plain points have chance 1 and no group, so every roll uses them.)
  */
-export function drawIfLocation(ctx: CanvasRenderingContext2D, obj: TmjObjectLayer['objects'][0], kinds: LocationKind[], zoom: number): boolean {
+export function drawIfLocation(ctx: CanvasRenderingContext2D, obj: TmjObjectLayer['objects'][0], kinds: LocationKind[], zoom: number, faded = false): boolean {
   if (!drawsAsLocation(obj, kinds)) return false;
+  ctx.save();
+  if (faded) ctx.globalAlpha *= _UNUSED_ALPHA;
   drawLocation(ctx, readLocation(obj, 0), kindFor(obj.type, kinds), zoom);
+  ctx.restore();
   return true;
 }
 

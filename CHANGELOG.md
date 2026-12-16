@@ -21,6 +21,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - **Edit** its name, type and properties in the panel. They apply as you type, with one undo
     step per visit to a field. Delete corners or the whole shape. Every change can be undone.
   - Stored as plain Tiled polygons. Regions, contours and ceilings keep their own tools.
+- **Sample roll** (Points panel, issue #85): see one possible furnishing of a map. The locations
+  a seed's roll doesn't use are faded on the map and marked in the list. Type a seed or press
+  **🎲 Roll**; a game using the client libraries' default chooser gets the same result for that
+  seed.
 - **Prop locations in the client libraries** (issue #85; Python package and Godot addon 0.4.0):
   `locations(map)` reads a map's prop locations (kind, position in pixels and world meters,
   facing, footprint in meters, chance, group, properties), `group_rules(map)` its group rules and

@@ -37,31 +37,6 @@ const _NOT_LOCATION_TYPES := ["spot height", "water", WORLD_ORIGIN_TYPE, "contou
 ## A group with no rule of its own uses exactly one of its locations.
 const DEFAULT_GROUP_RULE := {"min": 1, "max": 1}
 
-## The editor's built-in kinds of prop location, used when a world set has none of its own
-## ("locationKinds"). A copy of frontend/src/data/locationKinds.ts; the tests check it.
-const BUILTIN_LOCATION_KINDS := [
-	{"id": "door", "name": "Door", "icon": "🚪", "color": "#b07a45", "category": "Openings", "footprintM": {"w": 1.0, "l": 0.2}},
-	{"id": "window", "name": "Window", "icon": "🪟", "color": "#7fb3d5", "category": "Openings", "footprintM": {"w": 1.0, "l": 0.2}},
-	{"id": "bed", "name": "Bed", "icon": "🛏", "color": "#8f7fd1", "category": "Furniture", "footprintM": {"w": 1.0, "l": 2.0}},
-	{"id": "table", "name": "Table", "icon": "🍽", "color": "#a0703c", "category": "Furniture", "footprintM": {"w": 1.5, "l": 1.0}},
-	{"id": "chair", "name": "Chair", "icon": "🪑", "color": "#a0703c", "category": "Furniture", "footprintM": {"w": 0.5, "l": 0.5}},
-	{"id": "shelf", "name": "Shelf", "icon": "📚", "color": "#8a6d4a", "category": "Furniture", "footprintM": {"w": 1.5, "l": 0.4}},
-	{"id": "cabinet", "name": "Cabinet", "icon": "🗄", "color": "#8a6d4a", "category": "Furniture", "footprintM": {"w": 1.0, "l": 0.5}},
-	{"id": "chest", "name": "Chest", "icon": "🧰", "color": "#c9a227", "category": "Containers and loot", "footprintM": {"w": 1.0, "l": 0.6}},
-	{"id": "barrel", "name": "Barrel", "icon": "🛢", "color": "#7a5a3a", "category": "Containers and loot", "footprintM": {"w": 0.7, "l": 0.7}},
-	{"id": "crate", "name": "Crate", "icon": "📦", "color": "#b8925a", "category": "Containers and loot", "footprintM": {"w": 1.0, "l": 1.0}},
-	{"id": "loot", "name": "Loot", "icon": "💰", "color": "#e8c547", "category": "Containers and loot"},
-	{"id": "fireplace", "name": "Fireplace", "icon": "🔥", "color": "#e0622b", "category": "Fire and light", "footprintM": {"w": 1.5, "l": 1.0}},
-	{"id": "campfire", "name": "Campfire", "icon": "🏕", "color": "#f08a3c", "category": "Fire and light", "footprintM": {"w": 1.0, "l": 1.0}},
-	{"id": "light", "name": "Light source", "icon": "🕯", "color": "#f2c94c", "category": "Fire and light"},
-	{"id": "well", "name": "Well", "icon": "🪣", "color": "#5b8fc7", "category": "Features", "footprintM": {"w": 1.5, "l": 1.5}},
-	{"id": "statue", "name": "Statue", "icon": "🗿", "color": "#9a9a9a", "category": "Features", "footprintM": {"w": 1.0, "l": 1.0}},
-	{"id": "sign", "name": "Sign", "icon": "🪧", "color": "#b8925a", "category": "Features"},
-	{"id": "lever", "name": "Lever", "icon": "🎚", "color": "#a8a8b8", "category": "Features"},
-	{"id": "spawn", "name": "Spawn point", "icon": "✳", "color": "#e05fa8", "category": "Characters"},
-	{"id": "npc", "name": "NPC", "icon": "🧑", "color": "#e8a547", "category": "Characters"},
-]
-
 const _METERS_PER_FOOT := 0.3048
 const _FEET_PER_MILE := 5280.0
 const _WHOLE_CELL_TOLERANCE := 1e-9
@@ -659,10 +634,12 @@ func in_region(map_name: String, x: float, y: float, region_name: String) -> boo
 # Prop locations: spots a game may fill (a door, a chest, a spawn point)
 # ---------------------------------------------------------------------------
 
-## The kinds of prop location in force: the world set's own ("locationKinds"), else the built-in ones.
-func location_kinds() -> Array:
+## The world set's own kinds of prop location ("locationKinds": id, name, icon, color,
+## category, footprintM, properties), or null when it uses the editor's built-in ones.
+## A location's kind is a kind's ID either way.
+func location_kinds() -> Variant:
 	var own = data.get("locationKinds")
-	return own if typeof(own) == TYPE_ARRAY and not own.is_empty() else BUILTIN_LOCATION_KINDS
+	return own if typeof(own) == TYPE_ARRAY and not own.is_empty() else null
 
 
 ## Map pixels per meter on a map (the mean of its cells' pitch across and down); -1 without a scale.
@@ -827,7 +804,9 @@ static func _by_id(a: Dictionary, b: Dictionary) -> bool:
 	return a.id < b.id
 
 
-## The default chooser on any list of locations (e.g. one a game has filtered) and group rules.
+## The default chooser on any list of locations (e.g. one a game has filtered) and group
+## rules: which of them a game uses. map_name seeds the numbers with the seed. Returns the used
+## ones in ID order.
 static func choose_among(locs: Array, rules: Dictionary, seed: Variant, map_name: String) -> Array:
 	var rnd := location_random(seed, map_name)
 	var ordered := locs.duplicate()

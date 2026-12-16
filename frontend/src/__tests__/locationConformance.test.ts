@@ -3,7 +3,6 @@ import { cellSizeMeters, mapFrame, pixelToWorld } from '../utils/worldCoords';
 import type { WorldMapSource } from '../utils/worldCoords';
 import { groupsInUse, ownProperties, readGroupRules, readLocations } from '../utils/locations';
 import { chooseLocations, fnv1a32, locationRandom } from '../utils/locationChoice';
-import { BUILTIN_LOCATION_KINDS } from '../data/locationKinds';
 import { pixelsPerMeter } from '../utils/lines';
 import { mapFromFile } from '../api/tmjFile';
 import type { TmjMap } from '../types/tmj';
@@ -51,7 +50,6 @@ function computeExpected() {
       const rnd = locationRandom(seed, map);
       return { seed, map, values: Array.from({ length: 6 }, () => rnd.next()) };
     }),
-    builtinKinds: BUILTIN_LOCATION_KINDS,
     maps: {} as Record<string, unknown>,
   };
   for (const name of ['cellar', 'province']) {

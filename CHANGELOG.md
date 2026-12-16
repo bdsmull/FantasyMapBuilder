@@ -24,9 +24,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Prop locations in the client libraries** (issue #85; Python package and Godot addon 0.4.0):
   `locations(map)` reads a map's prop locations (kind, position in pixels and world meters,
   facing, footprint in meters, chance, group, properties), `group_rules(map)` its group rules and
-  `location_kinds()` the world set's kinds. `choose_locations(map, seed)` picks the ones a game
-  uses by a **default chooser** that gives the same answer in Python, Godot and the editor for
-  the same seed. Specified in File Format and checked by a new shared test file,
+  `location_kinds()` the world set's own kinds. `choose_locations(map, seed)` picks the ones a
+  game uses by a **default chooser** that gives the same answer in Python, Godot and the editor
+  for the same seed; `choose_among(locations, rules, seed, map)` runs it on a list you've
+  filtered. Specified in File Format and checked by a new shared test file,
   `expected_locations.json`.
 - **Prop Kinds dialog** (Edit → Prop Kinds…, or **Edit…** in the Points panel; issue #85): edit
   the world set's kinds of prop location: icon, name, category, footprint, colour, starting

@@ -319,32 +319,6 @@ def _area(points: List[Point]) -> float:
 # Prop locations: spots a game may fill (a door, a chest, a spawn point)
 # ---------------------------------------------------------------------------
 
-#: The editor's built-in kinds of prop location, used when a world set has none of its own
-#: (``locationKinds``). A copy of frontend/src/data/locationKinds.ts; the tests check it.
-BUILTIN_LOCATION_KINDS: List[Dict[str, Any]] = [
-    {"id": "door", "name": "Door", "icon": "\U0001f6aa", "color": "#b07a45", "category": "Openings", "footprintM": {"w": 1, "l": 0.2}},
-    {"id": "window", "name": "Window", "icon": "\U0001fa9f", "color": "#7fb3d5", "category": "Openings", "footprintM": {"w": 1, "l": 0.2}},
-    {"id": "bed", "name": "Bed", "icon": "\U0001f6cf", "color": "#8f7fd1", "category": "Furniture", "footprintM": {"w": 1, "l": 2}},
-    {"id": "table", "name": "Table", "icon": "\U0001f37d", "color": "#a0703c", "category": "Furniture", "footprintM": {"w": 1.5, "l": 1}},
-    {"id": "chair", "name": "Chair", "icon": "\U0001fa91", "color": "#a0703c", "category": "Furniture", "footprintM": {"w": 0.5, "l": 0.5}},
-    {"id": "shelf", "name": "Shelf", "icon": "\U0001f4da", "color": "#8a6d4a", "category": "Furniture", "footprintM": {"w": 1.5, "l": 0.4}},
-    {"id": "cabinet", "name": "Cabinet", "icon": "\U0001f5c4", "color": "#8a6d4a", "category": "Furniture", "footprintM": {"w": 1, "l": 0.5}},
-    {"id": "chest", "name": "Chest", "icon": "\U0001f9f0", "color": "#c9a227", "category": "Containers and loot", "footprintM": {"w": 1, "l": 0.6}},
-    {"id": "barrel", "name": "Barrel", "icon": "\U0001f6e2", "color": "#7a5a3a", "category": "Containers and loot", "footprintM": {"w": 0.7, "l": 0.7}},
-    {"id": "crate", "name": "Crate", "icon": "\U0001f4e6", "color": "#b8925a", "category": "Containers and loot", "footprintM": {"w": 1, "l": 1}},
-    {"id": "loot", "name": "Loot", "icon": "\U0001f4b0", "color": "#e8c547", "category": "Containers and loot"},
-    {"id": "fireplace", "name": "Fireplace", "icon": "\U0001f525", "color": "#e0622b", "category": "Fire and light", "footprintM": {"w": 1.5, "l": 1}},
-    {"id": "campfire", "name": "Campfire", "icon": "\U0001f3d5", "color": "#f08a3c", "category": "Fire and light", "footprintM": {"w": 1, "l": 1}},
-    {"id": "light", "name": "Light source", "icon": "\U0001f56f", "color": "#f2c94c", "category": "Fire and light"},
-    {"id": "well", "name": "Well", "icon": "\U0001faa3", "color": "#5b8fc7", "category": "Features", "footprintM": {"w": 1.5, "l": 1.5}},
-    {"id": "statue", "name": "Statue", "icon": "\U0001f5ff", "color": "#9a9a9a", "category": "Features", "footprintM": {"w": 1, "l": 1}},
-    {"id": "sign", "name": "Sign", "icon": "\U0001faa7", "color": "#b8925a", "category": "Features"},
-    {"id": "lever", "name": "Lever", "icon": "\U0001f39a", "color": "#a8a8b8", "category": "Features"},
-    {"id": "spawn", "name": "Spawn point", "icon": "\u2733", "color": "#e05fa8", "category": "Characters"},
-    {"id": "npc", "name": "NPC", "icon": "\U0001f9d1", "color": "#e8a547", "category": "Characters"},
-]
-
-
 @dataclass(frozen=True)
 class Location:
     """
@@ -464,12 +438,14 @@ def location_random(seed: Union[str, int], map_name: str) -> Mulberry32:
     return Mulberry32(fnv1a32(f"{seed}/{map_name}"))
 
 
-def choose_locations(locations: List[Location], rules: Dict[str, GroupRule], seed: Union[str, int],
-                     map_name: str) -> List[Location]:
+def choose_among(locations: List[Location], rules: Dict[str, GroupRule], seed: Union[str, int],
+                 map_name: str) -> List[Location]:
     """
-    The default chooser: which locations a game uses, the same for the same seed in every
-    client and in the editor (see "The default chooser" in docs/file-format.md). ``seed``:
-    text, or a whole number (as its decimal digits). Returns the used ones in ID order.
+    The default chooser on any list of locations (e.g. one a game has filtered) and group
+    rules: which of them a game uses, the same for the same seed in every client and in the
+    editor (see "The default chooser" in docs/file-format.md). ``seed``: text, or a whole
+    number (as its decimal digits). ``map_name`` seeds the numbers with the seed. Returns the
+    used ones in ID order.
     """
     rnd = location_random(seed, map_name)
     ordered = sorted(locations, key=lambda l: l.id)
@@ -761,10 +737,14 @@ class WorldSet:
         return any(region_key(r.name) == key for r in self.regions_at(name, x, y) or [])
 
     # Prop locations
-    def location_kinds(self) -> List[Dict[str, Any]]:
-        """The kinds of prop location in force: the world set's own (``locationKinds``), else the built-in ones."""
+    def location_kinds(self) -> Optional[List[Dict[str, Any]]]:
+        """
+        The world set's own kinds of prop location (``locationKinds``: id, name, icon, color,
+        category, footprintM, properties), or None when it uses the editor's built-in ones.
+        A location's ``kind`` is a kind's ID either way.
+        """
         own = self.data.get("locationKinds")
-        return own if isinstance(own, list) and own else BUILTIN_LOCATION_KINDS
+        return own if isinstance(own, list) and own else None
 
     def pixels_per_meter(self, name: str) -> Optional[float]:
         """Map pixels per meter on map ``name`` (the mean of its cells' pitch across and down), or None without a scale."""
@@ -816,8 +796,8 @@ class WorldSet:
         return read_group_rules(self.map_data(name) or {})
 
     def choose_locations(self, name: str, seed: Union[str, int]) -> List[Location]:
-        """The locations of map ``name`` a game uses, by the default chooser (see choose_locations)."""
-        return choose_locations(self.locations(name), self.group_rules(name), seed, name)
+        """The locations of map ``name`` a game uses, by the default chooser (see choose_among)."""
+        return choose_among(self.locations(name), self.group_rules(name), seed, name)
 
     # Heights
     def world_heights(self, root: str) -> Optional[WorldHeights]:

@@ -28,16 +28,27 @@ var h = ws.world_height(ws.roots()[0], w.x, w.y)          # ground height in met
 for r in ws.regions_at("nauram-town", w.x, w.y):           # {name, map, id}, innermost first
 	print(r.name)
 var inside := ws.in_region("nauram-town", w.x, w.y, "The Bowl")   # any case
-for l in ws.choose_locations("nauram-inn", 42):           # prop locations used, seed 42
-	print(l.kind, " at ", l.world, " facing ", l.facing)
 ```
 
-`locations` reads a map's prop locations as dictionaries: `kind` (the object type), centre
-(`x`, `y` in map pixels; `world` in meters), `facing` (degrees clockwise from north),
-`footprint` (meters), `chance`, `group` and `properties`. `choose_locations(map, seed)` picks the
-ones a game uses by the default chooser: the same seed (a `String`, or an `int`) gives the same
-result here, in the Python package and in the editor. To choose from a list you've filtered,
-call `WorldSetCoords.choose_among(locations, ws.group_rules(map), seed, map)`. JSON numbers come
+### Prop locations
+
+```gdscript
+for l in ws.locations("nauram-inn"):                      # every prop location on the map
+	print(l.kind, " ", l.world, " ", l.facing, " ", l.footprint, " ", l.chance, " ", l.group)
+var rules := ws.group_rules("nauram-inn")                 # {"Loot": {min: 1, max: 2}}
+for l in ws.choose_locations("nauram-inn", 42):           # the ones used, seed 42
+	print(l.kind, " at ", l.world)
+var friendly := ws.locations("nauram-inn").filter(func(l): return not l.properties.get("hostile", false))
+WorldSetCoords.choose_among(friendly, rules, 42, "nauram-inn")   # choose from your own list
+```
+
+`locations(map)` reads a map's prop locations, as dictionaries: `kind` (the object type), centre
+(`x`, `y` in map pixels; `world` in meters), `facing` (degrees clockwise from north), `footprint`
+(meters; `footprint_px` in pixels), `chance`, `group` and `properties`. `choose_locations(map,
+seed)` picks the ones a game uses by the default chooser, and `choose_among(locations, rules,
+seed, map)` does the same for a list you've filtered. The same seed (a `String`, or an `int`)
+gives the same result here, in the Python package and in the editor. `location_kinds()` gives
+the world set's own kinds, or `null` when it uses the editor's built-in ones. JSON numbers come
 back as floats, so an `int` property reads as `3.0`.
 
 `world_height` reads the world's height raster (`world_heights/<root>.r32` and `.json`), which

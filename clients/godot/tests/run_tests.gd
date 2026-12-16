@@ -181,8 +181,7 @@ func _run_locations(ws: WorldSetCoords, expected: Dictionary) -> void:
 		for v in c["values"]:
 			var got := rnd.next()
 			_check(got == float(v), "draw for %s/%s: got %s, want %s" % [c["seed"], c["map"], var_to_str(got), var_to_str(float(v))])
-	_check(_same(WorldSetCoords.BUILTIN_LOCATION_KINDS, expected["builtinKinds"]), "built-in kinds match the editor's")
-	_check(_same(ws.location_kinds(), expected["builtinKinds"]), "location_kinds falls back to the built-in ones")
+	_check(ws.location_kinds() == null, "location_kinds: none of its own, so null")
 	for map_name in expected["maps"]:
 		var want: Dictionary = expected["maps"][map_name]
 		_check(absf(ws.pixels_per_meter(map_name) - float(want["pixelsPerMeter"])) <= TOL, "pixels_per_meter %s" % map_name)
@@ -221,3 +220,7 @@ func _run_locations(ws: WorldSetCoords, expected: Dictionary) -> void:
 		as_text.append(l.id)
 	_check(as_int == as_text, "a number seed is its digits")
 	_check(ws.locations("world").is_empty() and ws.choose_locations("world", 1).is_empty(), "a map without locations")
+	# A game can filter or add locations first: the rules apply to what it passes
+	var patrons := ws.locations("cellar").filter(func(l): return l.group == "Patrons")
+	_check(WorldSetCoords.choose_among(patrons, {}, "x", "cellar").size() == 1, "choose_among: no rule, exactly one")
+	_check(WorldSetCoords.choose_among(patrons, {"Patrons": {"min": 5, "max": 9}}, "x", "cellar").size() == 3, "choose_among: capped at what there is")

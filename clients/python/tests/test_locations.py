@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from worldset_coords import (
-    BUILTIN_LOCATION_KINDS, DEFAULT_GROUP_RULE, GroupRule, WorldSet, choose_locations, fnv1a32, location_random,
+    DEFAULT_GROUP_RULE, GroupRule, WorldSet, choose_among, fnv1a32, location_random,
 )
 
 CONFORMANCE = Path(__file__).resolve().parents[2] / "conformance"
@@ -38,12 +38,10 @@ def test_hash_and_random_numbers():
         assert [rnd.next() for _ in case["values"]] == case["values"]  # exactly
 
 
-def test_builtin_kinds_match_the_editor():
-    assert BUILTIN_LOCATION_KINDS == EXPECTED["builtinKinds"]
-
-
-def test_location_kinds_fall_back_to_the_builtin_ones(ws):
-    assert ws.location_kinds() == BUILTIN_LOCATION_KINDS
+def test_location_kinds_are_the_world_sets_own(ws):
+    assert ws.location_kinds() is None  # it uses the built-in kinds
+    own = WorldSet(ws.folder, {**ws.data, "locationKinds": [{"id": "altar", "name": "Altar", "icon": "A", "color": "#fff"}]})
+    assert [k["id"] for k in own.location_kinds()] == ["altar"]
 
 
 @pytest.mark.parametrize("name", sorted(EXPECTED["maps"]))
@@ -80,10 +78,10 @@ def test_a_number_seed_is_its_digits(ws):
 def test_the_chooser_takes_any_list(ws):
     # A game can filter or add locations first: the rules apply to what it passes
     locs = [l for l in ws.locations("cellar") if l.group == "Patrons"]
-    used = choose_locations(locs, {}, "x", "cellar")
+    used = choose_among(locs, {}, "x", "cellar")
     assert len(used) == 1 and DEFAULT_GROUP_RULE == GroupRule(1, 1)
-    assert choose_locations(locs, {"Patrons": GroupRule(2, 3)}, "x", "cellar") != []
-    assert len(choose_locations(locs, {"Patrons": GroupRule(5, 9)}, "x", "cellar")) == 3  # capped at what there is
+    assert choose_among(locs, {"Patrons": GroupRule(2, 3)}, "x", "cellar") != []
+    assert len(choose_among(locs, {"Patrons": GroupRule(5, 9)}, "x", "cellar")) == 3  # capped at what there is
 
 
 def test_maps_without_locations(ws):

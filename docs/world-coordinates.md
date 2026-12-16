@@ -309,11 +309,13 @@ ignoring case, and `regions(map)` gives a map's own regions with their corners.
 
 `locations(map)` gives a map's [prop locations](#8-prop-locations): `id`, `layer`, `name`,
 `kind`, `x`, `y` (map pixels), `world`, `facing`, `footprint` (meters; `footprint_px` in pixels),
-`chance`, `group` and `properties`. `group_rules(map)` gives how many of each group are used,
-and `location_kinds()` the world set's kinds (or the built-in ones). `choose_locations(map, seed)`
-runs the [default chooser](file-format.md#the-default-chooser); to choose from a list you've
-filtered, Python has `choose_locations(locations, rules, seed, map)` and Godot
-`WorldSetCoords.choose_among(locations, rules, seed, map)`.
+`chance`, `group` and `properties`. `group_rules(map)` gives how many of each group are used.
+`choose_locations(map, seed)` runs the [default chooser](file-format.md#the-default-chooser) on a
+map; `choose_among(locations, rules, seed, map)` runs it on a list you've filtered (Python:
+`from worldset_coords import choose_among`; Godot: `WorldSetCoords.choose_among`).
+`location_kinds()` gives the world set's own kinds, or `null` / `None` when it uses the editor's
+built-in ones: the libraries don't carry a copy of those, as a location's `kind` (its ID) is
+what a game needs.
 
 ---
 
@@ -334,7 +336,7 @@ scale, edit the source, then update those three.
 Prop locations have theirs in `expected_locations.json`, from props on the `cellar` (every
 reading rule, groups, damaged rules) and `province` (a hex map) maps: each location as read,
 the group rules, the hashes and first draws of the generator, and the default chooser's answers
-for several seeds. It also holds the built-in kinds, which the libraries embed and check.
+for several seeds.
 
 World heights have their own answers, `expected_heights.json`, and rasters in
 `Conformance/world_heights/`, made by the reference (`frontend/src/utils/worldHeights.ts`) from

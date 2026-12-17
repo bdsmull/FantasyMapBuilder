@@ -222,7 +222,7 @@ browser.
 
 | Action | Where | Notes |
 |--------|-------|-------|
-| Save | File → Save, `Ctrl+S` | Saves the map, its elevation and any changed tilesets |
+| Save | File → Save, `Ctrl+S` | Saves the map, its elevation and any changed tilesets. If saving fails, a message says why and the map stays marked unsaved (`*`) |
 | Download | File → Download .tmj | The raw Tiled file |
 | Close | File → Close Map, File → Close World Set | Close World Set closes its open map too. With unsaved changes, the editor asks first: **Save & Close**, **Discard Changes** or **Keep Editing** |
 | Export image | File → Export as PNG | The whole map as a picture |
@@ -248,8 +248,9 @@ Tilesets are shared by every map in the world set. See [Tilesets](tilesets.md).
 
 | Key | Action |
 |-----|--------|
-| `Ctrl+N` / `Ctrl+O` / `Ctrl+S` | New map / Open / Save |
-| `Ctrl+Z` / `Ctrl+Y` | Undo / Redo |
+| `Ctrl+N` / `Ctrl+O` | New map / Open |
+| `Ctrl+S` (`Cmd+S` on a Mac) | Save, also while typing in a panel field: what you typed is saved too |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / Redo (in a text field, they undo your typing there instead) |
 | `I`, `1`–`7` | Tools: Inspect, Terrain, Height, Water, Roads, Points, Regions, Shapes |
 | `Shift`+click | Terrain: fill, in any mode |
 | Right-drag | Terrain: erase, in any mode |

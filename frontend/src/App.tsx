@@ -30,7 +30,8 @@ import { regionKey } from './tools/regionTool';
 import { shapeKey } from './tools/shapeTool';
 import { waterKey } from './tools/waterMode';
 import { pointKey } from './tools/pointTool';
-import { keepsKeys } from './utils/keyboard';
+import { keepsKeys, saveKeyAction } from './utils/keyboard';
+import { saveOpenMap } from './utils/saving';
 import { LineClassesDialog } from './components/dialogs/LineClassesDialog';
 import { PropKindsDialog } from './components/dialogs/PropKindsDialog';
 
@@ -46,7 +47,7 @@ export const App: React.FC = () => {
   const leftPanelRef = useRef<HTMLElement>(null);
   const [worldSetDialogArgs, setWorldSetDialogArgs] = useState<OpenWorldSetDialogArgs>({});
   const [worldSetDialogKey, setWorldSetDialogKey] = useState<number>(0);
-  const { mapData, undo, redo, setTool, setShowGrid, showGrid, saveMapToServer } = useMapStore();
+  const { mapData, undo, redo, setTool, setShowGrid, showGrid } = useMapStore();
   useHeightsLoader();
   const { showPalette, setShowPalette, showToolbar, showLeftPanel, showStatusBar, lineClassesOpen, setLineClassesOpen, propKindsOpen, setPropKindsOpen } = useViewStore();
   useWorldSurface();
@@ -87,12 +88,13 @@ export const App: React.FC = () => {
 
   // Global keyboard shortcuts
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
+    // Ctrl+Z / Ctrl+Y in a field stay the field's own (undo its typing); Ctrl+S is handled
+    // before any field sees it (handleSaveKey)
     if (keepsKeys(e.target)) return;
 
     if (e.ctrlKey || e.metaKey) {
       if (e.key === 'z' || e.key === 'Z') { e.preventDefault(); undo(); return; }
       if (e.key === 'y' || e.key === 'Y') { e.preventDefault(); redo(); return; }
-      if (e.key === 's' || e.key === 'S') { e.preventDefault(); saveMapToServer().catch(console.error); return; }
       if (e.key === 'n' || e.key === 'N') { e.preventDefault(); setActiveDialog('new'); return; }
       if (e.key === 'o' || e.key === 'O') { e.preventDefault(); setActiveDialog('open'); return; }
     }
@@ -126,12 +128,26 @@ export const App: React.FC = () => {
       if (e.key === 'g' || e.key === 'G') { setShowGrid(!showGrid); return; }
       if (e.key === 'Escape') { setActiveDialog(null); useViewStore.getState().setInspected(null); return; }
     }
-  }, [undo, redo, setTool, setShowGrid, showGrid, saveMapToServer, setShowPalette]);
+  }, [undo, redo, setTool, setShowGrid, showGrid, setShowPalette]);
 
   useEffect(() => {
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
+
+  // Ctrl+S / Cmd+S (#83), on the way down (capture), so a field that keeps its keys or stops
+  // them can't hide it: it saves from a panel field too, and the browser's own "Save page
+  // as…" never opens, even in a dialog
+  useEffect(() => {
+    const handleSaveKey = (e: KeyboardEvent) => {
+      const save = saveKeyAction(e, !!document.querySelector('.dialog-backdrop'));
+      if (!save) return;
+      e.preventDefault();
+      if (save === 'save' && !e.repeat) void saveOpenMap();
+    };
+    document.addEventListener('keydown', handleSaveKey, true);
+    return () => document.removeEventListener('keydown', handleSaveKey, true);
+  }, []);
 
   useEffect(() => {
     if (!leftPanelOpen) return;

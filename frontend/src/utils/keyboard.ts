@@ -16,3 +16,19 @@ export function keepsKeys(target: EventTarget | null): boolean {
   if (el.tagName !== 'INPUT') return false;
   return !_NOT_TYPED.has(el.type ?? 'text') || !!el.closest?.('.dialog');
 }
+
+/** What Ctrl+S / Cmd+S does (#83): save the map, or (with a dialog open) only stop the browser's own Save. */
+export type SaveKeyAction = 'save' | 'swallow';
+
+/**
+ * Ctrl+S / Cmd+S, wherever focus is (a panel field too): the browser's "Save page as…" never
+ * opens. It saves the map unless a dialog is open, which shouldn't save the map behind it.
+ * Other keys: null.
+ */
+export function saveKeyAction(
+  e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'>,
+  dialogOpen: boolean,
+): SaveKeyAction | null {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || (e.key !== 's' && e.key !== 'S')) return null;
+  return dialogOpen ? 'swallow' : 'save';
+}

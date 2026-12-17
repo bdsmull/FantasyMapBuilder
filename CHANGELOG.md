@@ -76,6 +76,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     on every visit.
 
 ### Fixed
+- **`Ctrl+S` saves wherever focus is** (issue #83). With focus in a panel field (a name, a
+  height, a layer being renamed) it used to do nothing, or open the browser's own "Save page
+  as…" dialog. Now it saves the map, including what you were typing, and the browser's dialog
+  never opens; with a dialog open it does nothing. A failed save now shows a message, from the
+  keyboard as from File → Save.
 - **Fields apply as you type** (names, heights, reaches, water surfaces, headroom, floor
   thickness), in every tool panel and the World Set dialog. They used to apply on `Enter` or
   leaving the field, so a value typed for one object, followed by a click on another on the

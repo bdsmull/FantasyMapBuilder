@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useMapStore } from '../store/mapStore';
+import { saveOpenMap } from '../utils/saving';
 import { useViewStore } from '../store/viewStore';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { closeWorldSet } from '../utils/navigation';
@@ -76,13 +77,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onNew, onOpen, onManageTileset
 
   const handleSave = async () => {
     close();
-    if (!mapData) return;
-    if (!mapName) return; // should not happen — new map creates a name
-    try {
-      await saveMapToServer();
-    } catch (e) {
-      alert(`Save failed: ${e}`);
-    }
+    await saveOpenMap();
   };
 
   const handleDownload = () => {

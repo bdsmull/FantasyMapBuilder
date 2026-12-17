@@ -11,6 +11,7 @@ import { levelTitle } from '../../utils/floorPlans';
 import { navigateToMap } from '../../utils/navigation';
 import { ChoiceField } from '../ChoiceField';
 import { SHAPE_TYPES } from '../ShapeControls';
+import { closeOnBackdrop } from '../../utils/backdrop';
 
 interface Props {
   /** A plan's name to edit it; none for a new plan. */
@@ -94,7 +95,7 @@ export const FloorPlanDialog: React.FC<Props> = ({ plan: editing, onClose }) => 
   };
 
   return (
-    <div className="dialog-backdrop" onClick={onClose}>
+    <div className="dialog-backdrop" {...closeOnBackdrop(onClose)}>
       <div className="dialog" onClick={(e) => e.stopPropagation()}>
         <div className="dialog-title">{editing ? 'Edit Floor Plan' : 'New Floor Plan'}</div>
         <div className="dialog-row">

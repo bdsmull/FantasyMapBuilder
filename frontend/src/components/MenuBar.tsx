@@ -6,6 +6,7 @@ import { useWorldSetStore } from '../store/worldSetStore';
 import { closeWorldSet } from '../utils/navigation';
 import { hexLayout, hexMapPixelSize } from '../canvas/hexGeometry';
 import { useNarrowViewport } from './useNarrowViewport';
+import { closeOnBackdrop } from '../utils/backdrop';
 
 interface MenuBarProps {
   onNew: () => void;
@@ -244,7 +245,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onNew, onOpen, onManageTileset
         )}
       </div>
       {closeGuard && (
-        <div className="dialog-backdrop" onClick={() => setCloseGuard(null)}>
+        <div className="dialog-backdrop" {...closeOnBackdrop(() => setCloseGuard(null))}>
           <div className="dialog" onClick={(e) => e.stopPropagation()}>
             <div className="dialog-title">Unsaved Changes</div>
             <p>"{mapName}" has unsaved changes. Save them before closing {closeGuard === 'map' ? 'it' : 'the world set'}?</p>

@@ -7,6 +7,7 @@ import { builtinTilesetIn, uploadTilesetImage } from '../../api/client';
 import { useWorldSetStore } from '../../store/worldSetStore';
 import { resolveUnits } from '../../data/mapScales';
 import { TerrainHeightsEditor } from './TerrainHeightsEditor';
+import { closeOnBackdrop } from '../../utils/backdrop';
 
 interface Props {
   onClose: () => void;
@@ -119,7 +120,7 @@ export const TilesetDialog: React.FC<Props> = ({ onClose }) => {
   };
 
   return (
-    <div className="dialog-backdrop" onClick={onClose}>
+    <div className="dialog-backdrop" {...closeOnBackdrop(onClose)}>
       <div className="dialog" onClick={(e) => e.stopPropagation()}>
         <div className="dialog-title">Manage Tilesets</div>
 

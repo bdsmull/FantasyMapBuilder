@@ -8,6 +8,7 @@ import { MAP_SCALES, MAP_SCALE_BY_ID, DEFAULT_UNIT_SYSTEM, defaultScaleForShape 
 import type { UnitSystem } from '../../data/mapScales';
 import { UnitsSelect } from './UnitsSelect';
 import { blankMap } from '../../utils/blankMap';
+import { closeOnBackdrop } from '../../utils/backdrop';
 
 interface Props {
   onClose: () => void;
@@ -125,7 +126,7 @@ export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated }) => {
   };
 
   return (
-    <div className="dialog-backdrop" onClick={onClose}>
+    <div className="dialog-backdrop" {...closeOnBackdrop(onClose)}>
       <div className="dialog" onClick={(e) => e.stopPropagation()}>
         <div className="dialog-title">New Map</div>
 

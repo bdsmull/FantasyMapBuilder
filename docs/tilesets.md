@@ -109,7 +109,7 @@ Fine Detail's own types:
 | `cliff` | An edge with teeth on the low side | `X` |
 | `tree` / `rock` | One tree / a boulder | `y` / `k` |
 | `bridge` / `stairs` | Deck with planks / steps | `a` / `U` |
-| `door` / `chest` / `spawn` | Door with a handle / chest / a target | `E` / `x` / `A` |
+| `door` / `chest` / `spawn` | Door with a handle / chest / a target (tiles only in older world sets' copies of Fine Detail) | `E` / `x` / `A` |
 
 Tiles drawn from a sprite sheet (**Add from PNG…**) have their own art and get no symbol.
 
@@ -129,7 +129,7 @@ and hexes work with either. A new map gets the one that suits its scale.
 World sets made before these names keep their tilesets as **Default Tile** (now Fine Detail) and
 **Default Hex** (now Coarse Detail); the tiles are the same.
 
-### "Fine Detail" — Local scale and smaller (32 tiles)
+### "Fine Detail" — Local scale and smaller (29 tiles)
 
 Ground, water, floors, walls and objects for rooms, dungeons and sites. New Town, City and
 Local maps get it after Coarse Detail, for roads, ponds and fields in the landscape.
@@ -165,9 +165,10 @@ Local maps get it after Coarse Detail, for roads, ponds and fields in the landsc
 | 26 | Rock | Object | `k` |
 | 27 | Bridge | Object | `a` |
 | 28 | Stairs | Object | `U` |
-| 29 | Door | Object | `E` |
-| 30 | Chest | Object | `x` |
-| 31 | Spawn | Special | `A` |
+
+Doors, chests and spawn points are [prop locations](props.md) now (the Points tool), not tiles.
+World sets made earlier keep their copy of Fine Detail with them as tiles 29–31 (Door `E`,
+Chest `x`, Spawn `A`), as their maps may use them.
 
 ### "Coarse Detail" — Town scale and larger (28 tiles)
 
@@ -249,8 +250,7 @@ code means one thing in both tilesets:
 | `q` | Mud | `z` / `Z` | Wood floor / wall | `k` | Rock |
 | `b` | Sand | `B` | Brick wall | `a` | Bridge |
 | `G` | Gravel | `K` | Ice wall | `U` | Stairs |
-| `V` | Lava | `E` | Door | `x` | Chest |
-| | | | | `A` | Spawn |
+| `V` | Lava | | | | |
 
 The legend's road symbols (`* = - | .`) are road classes, not tiles: see
 [Roads & Rivers](roads-rivers.md#classes).

@@ -7,12 +7,12 @@
 import { useMapStore } from '../store/mapStore';
 import { useWorldSetStore } from '../store/worldSetStore';
 import {
-  deleteFloorPlan as apiDeleteFloorPlan, deleteMap, getMap, renameFloorPlan as apiRenameFloorPlan,
+  addFloorPlanLevel, deleteFloorPlan as apiDeleteFloorPlan, deleteMap, renameFloorPlan as apiRenameFloorPlan,
   saveFloorPlan, saveMap,
 } from '../api/client';
 import type { TmjMap } from '../types/tmj';
 import type { FloorPlan } from '../types/floorPlan';
-import { blankLevelFrom, levelMapName, nextLevelZ, parseLevelMapName } from './floorPlans';
+import { levelMapName, parseLevelMapName } from './floorPlans';
 
 function activeWorldSet(): string {
   const name = useWorldSetStore.getState().activeWorldSetName;
@@ -40,14 +40,15 @@ export async function createFloorPlan(name: string, type: string, level0: TmjMap
   return levelMapName(name, 0);
 }
 
-/** Add an empty level above or below the plan's levels, like its level 0. Returns its map name. */
-export async function addLevel(planName: string, direction: 'above' | 'below'): Promise<string> {
+/**
+ * Add a level above or below level `nextTo` (levels beyond it move a step away from level 0),
+ * starting with its neighbour's terrain. When one of the plan's levels is open with unsaved
+ * changes, it's saved first, as it may move. Returns the new level's map name.
+ */
+export async function addLevel(planName: string, nextTo: number, side: 'above' | 'below'): Promise<string> {
   const ws = activeWorldSet();
-  const plan = planNamed(planName);
-  const z = nextLevelZ(plan, direction);
-  const like = plan.levels.some((l) => l.z === 0) ? 0 : plan.levels[0]?.z;
-  if (like === undefined) throw new Error(`"${planName}" has no level to copy`);
-  await saveMap(ws, levelMapName(planName, z), blankLevelFrom(await getMap(ws, levelMapName(planName, like))));
+  if (openIs(planName) && useMapStore.getState().isDirty) await useMapStore.getState().saveMapToServer();
+  const z = await addFloorPlanLevel(ws, planName, nextTo, side);
   await reload();
   return levelMapName(planName, z);
 }

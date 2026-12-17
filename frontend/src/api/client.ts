@@ -427,3 +427,16 @@ export async function renameFloorPlan(worldSet: string, name: string, newName: s
   });
   return handleResponse<FloorPlan>(res);
 }
+
+/**
+ * Add a level above or below another; levels beyond it move a step away from level 0. It
+ * starts with the terrain of the level below it (or above, at the bottom). Returns its z.
+ */
+export async function addFloorPlanLevel(worldSet: string, plan: string, nextTo: number, side: 'above' | 'below'): Promise<number> {
+  const res = await fetch(`${floorPlansUrl(worldSet)}/${encodeURIComponent(plan)}/levels`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nextTo, side }),
+  });
+  return (await handleResponse<{ z: number }>(res)).z;
+}

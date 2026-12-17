@@ -208,3 +208,76 @@ async def test_saving_level_0_traces_the_outline_and_other_levels_dont(client):
     # A PUT can't replace it
     r = await client.put(f"{WS}/floorplans/House A", json={"type": "house", "outline": [], "levels": [{"z": 0}]})
     assert r.json()["outline"] == outline
+
+
+# ---------------------------------------------------------------------------
+# Adding a level next to another
+# ---------------------------------------------------------------------------
+
+from server.floorplans import insertion  # noqa: E402
+
+
+@pytest.mark.parametrize("zs,next_to,side,new,moved", [
+    ([0], 0, "above", 1, {}),
+    ([0], 0, "below", -1, {}),
+    ([0, 1, 2], 0, "above", 1, {1: 2, 2: 3}),      # between ground and first floor
+    ([0, 1, 2], 2, "below", 2, {2: 3}),            # between first and second floor
+    ([-2, -1, 0], -1, "above", -1, {-1: -2, -2: -3}),  # between ground and the cellar
+    ([-2, -1, 0], -2, "below", -3, {}),            # under the lowest
+    ([-1, 0, 1], 0, "below", -1, {-1: -2}),
+])
+def test_where_a_new_level_goes(zs, next_to, side, new, moved):
+    assert insertion(zs, next_to, side) == (new, moved)
+
+
+async def _level(client, z, rows, **props):
+    body = _grid(rows, nextlayerid=4, nextobjectid=2, tilesets=[])
+    body["layers"].append({"type": "objectgroup", "name": "Props", "objects": [
+        {"id": 1, "name": "", "type": "chest", "x": 0, "y": 0, "width": 0, "height": 0, "point": True}]})
+    if props.get("heights"):
+        body["properties"] = [{"name": "heights", "type": "file", "value": f"../heights/House A@{z}.tif"}]
+    r = await client.post(f"{WS}/maps/House A@{z}", json=body)
+    assert r.status_code == 200, r.text
+
+
+async def test_a_level_between_others_moves_the_far_ones_with_their_heights_and_labels(client, ws_dir):
+    await _plan(client)
+    await _level(client, 0, ["##"])
+    await _level(client, 1, ["#."], heights=True)
+    await _level(client, 2, [".#"])
+    folder = ws_dir / "floorplans" / "House A"
+    (folder / "heights").mkdir()
+    (folder / "heights" / "1.tif").write_bytes(b"one")
+    await client.put(f"{WS}/floorplans/House A", json={"levels": [{"z": 0, "label": "Ground"}, {"z": 1, "label": "Hall"}, {"z": 2, "label": "Attic"}]})
+
+    r = await client.post(f"{WS}/floorplans/House A/levels", json={"nextTo": 0, "side": "above"})
+    assert r.status_code == 200, r.text
+    got = r.json()
+    assert (got["z"], got["moved"]) == (1, {"1": 2, "2": 3})
+    assert got["plan"]["levels"] == [{"z": 0, "label": "Ground"}, {"z": 1}, {"z": 2, "label": "Hall"}, {"z": 3, "label": "Attic"}]
+    # The old first floor is level 2 now, heights and all
+    hall = (await client.get(f"{WS}/maps/House A@2")).json()
+    assert hall["layers"][0]["data"] == [1, 0]
+    assert [p["value"] for p in hall["properties"] if p["name"] == "heights"] == ["../heights/House A@2.tif"]
+    assert (folder / "heights" / "2.tif").read_bytes() == b"one" and not (folder / "heights" / "1.tif").exists()
+    assert (await client.get(f"{WS}/maps/House A@3")).json()["layers"][0]["data"] == [0, 1]
+    # The new level starts from the terrain below it (the ground floor), without objects or heights
+    new = (await client.get(f"{WS}/maps/House A@1")).json()
+    assert new["layers"][0]["data"] == [1, 1]
+    assert new["layers"][2]["objects"] == [] and not any(p["name"] == "heights" for p in new.get("properties") or [])
+
+
+async def test_a_level_under_the_lowest_starts_from_the_one_above(client):
+    await _plan(client)
+    await _level(client, 0, ["##"])
+    await _level(client, -1, ["#."])
+    r = await client.post(f"{WS}/floorplans/House A/levels", json={"nextTo": -1, "side": "below"})
+    assert (r.json()["z"], r.json()["moved"]) == (-2, {})
+    assert (await client.get(f"{WS}/maps/House A@-2")).json()["layers"][0]["data"] == [1, 0]
+
+
+async def test_adding_next_to_a_missing_level_is_refused(client):
+    await _plan(client)
+    await _level(client, 0, ["#"])
+    assert (await client.post(f"{WS}/floorplans/House A/levels", json={"nextTo": 4, "side": "above"})).status_code == 404
+    assert (await client.post(f"{WS}/floorplans/House A/levels", json={"nextTo": 0, "side": "sideways"})).status_code == 400

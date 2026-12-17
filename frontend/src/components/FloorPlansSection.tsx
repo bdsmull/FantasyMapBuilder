@@ -50,8 +50,10 @@ export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> 
     setMenu(null);
     action().catch((e) => window.alert(e instanceof Error ? e.message : String(e)));
   };
-  const addAndOpen = (plan: string, direction: 'above' | 'below') => run(async () => {
-    const name = await addLevel(plan, direction);
+  // Next to a level, or (from the plan's menu) above its top or below its bottom
+  const addAndOpen = (plan: string, side: 'above' | 'below', nextTo?: number) => run(async () => {
+    const zs = plans.find((p) => p.name === plan)?.levels.map((l) => l.z) ?? [0];
+    const name = await addLevel(plan, nextTo ?? (side === 'above' ? Math.max(...zs) : Math.min(...zs)), side);
     setExpanded((prev) => new Set([...prev, plan]));
     onOpen(name);
   });
@@ -88,7 +90,7 @@ export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> 
                   style={{ paddingLeft: 12 }} onClick={() => toggle(plan.name)}
                   onContextMenu={(e) => { e.preventDefault(); setMenu({ plan: plan.name, z: null, x: e.clientX, y: e.clientY }); }}
                   title="Click to show its levels; right-click for more">
-                  <span className="hierarchy-toggle" aria-hidden>{isExpanded ? '▾' : '▶'}</span>
+                  <span className="hierarchy-toggle" aria-hidden>{isExpanded ? '▾' : '▸'}</span>
                   <span className="layer-name">⌂ {plan.name}</span>
                   {plan.type && <span className="floorplans-type">{plan.type}</span>}
                 </li>
@@ -98,7 +100,7 @@ export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> 
                     <li key={name} className={`hierarchy-node${openName === name ? ' active' : ''}`}
                       style={{ paddingLeft: 'calc(12px + 16px)' }} onClick={() => onOpen(name)}
                       onContextMenu={(e) => { e.preventDefault(); setMenu({ plan: plan.name, z: level.z, x: e.clientX, y: e.clientY }); }}>
-                      <span className="hierarchy-toggle" style={{ visibility: 'hidden' }} aria-hidden>▶</span>
+                      <span className="hierarchy-toggle" style={{ visibility: 'hidden' }} aria-hidden>▸</span>
                       <span className="layer-name">{levelTitle(level)}</span>
                     </li>
                   );
@@ -115,14 +117,16 @@ export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> 
           {menu.z === null ? (
             <>
               <li role="menuitem" onClick={() => { setMenu(null); onOpen(levelMapName(menu.plan, 0)); }}>Open level 0</li>
-              <li role="menuitem" onClick={() => addAndOpen(menu.plan, 'above')}>Add level above</li>
-              <li role="menuitem" onClick={() => addAndOpen(menu.plan, 'below')}>Add level below</li>
+              <li role="menuitem" onClick={() => addAndOpen(menu.plan, 'above')}>Add level on top</li>
+              <li role="menuitem" onClick={() => addAndOpen(menu.plan, 'below')}>Add level at the bottom</li>
               <li role="menuitem" onClick={() => { setMenu(null); setDialog({ plan: menu.plan }); }}>Edit…</li>
               <li role="menuitem" className="danger" onClick={() => removePlan(menu.plan)}>Delete floor plan</li>
             </>
           ) : (
             <>
               <li role="menuitem" onClick={() => { setMenu(null); onOpen(levelMapName(menu.plan, menu.z!)); }}>Open</li>
+              <li role="menuitem" onClick={() => addAndOpen(menu.plan, 'above', menu.z!)}>Add level above</li>
+              <li role="menuitem" onClick={() => addAndOpen(menu.plan, 'below', menu.z!)}>Add level below</li>
               <li role="menuitem" onClick={() => { setMenu(null); setDialog({ plan: menu.plan }); }}>Edit labels…</li>
               {menu.z !== 0 && <li role="menuitem" className="danger" onClick={() => removeLevel(menu.plan, menu.z!)}>Delete level</li>}
             </>

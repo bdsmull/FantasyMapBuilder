@@ -32,11 +32,23 @@ editing, e.g. **⌂ House A · Level 0 (Ground)**.
 
 ### Levels
 
-Right-click a plan to **Add level above** (an upstairs: 1, 2 …) or **Add level below** (a cellar:
-−1, −2 …). A new level has level 0's size, scale, tilesets and layers, empty, and opens to draw
-on. Right-click a level to open it or delete it. Level 0 can't be deleted.
+Right-click a level to **Add level above** or **Add level below** it, or right-click the plan to
+**Add level on top** or **Add level at the bottom**. Level 0 is always the ground floor, so
+adding a level between others moves the levels beyond it one step further from the ground,
+with their labels and heights: adding a level above the ground floor of a house with levels 0,
+1 and 2 makes the old 1 and 2 into 2 and 3.
+
+A new level starts as a copy of the **terrain** of the level below it (or the level above it,
+for a new lowest level), without its objects or heights, and opens to draw on. Right-click a
+level to open it or delete it. Level 0 can't be deleted.
 
 Every tool works on a level as on any map, including heights. Each level is centred on level 0.
+
+!!! note "Every level is level 0's size"
+    New levels copy their neighbour, so every level of a plan has level 0's size, and maps
+    can't be resized yet. For upper floors that overhang the ground floor, or a cellar that
+    reaches further, make level 0 big enough for all of them: only its filled cells make the
+    outline, so empty cells around the building cost nothing.
 
 ### Editing, renaming and deleting
 
@@ -55,7 +67,7 @@ A floor plan's **outline** is the shape its copies will show on maps: level 0's 
 only where it stands. A courtyard becomes a hole, and a separate outbuilding a second piece. The
 outline is worked out again each time level 0 is saved, so it always matches the building.
 
-Upper levels may overhang level 0; the outline still follows level 0.
+Upper levels may overhang level 0 (inside its size: see the note above); the outline still follows level 0.
 
 ---
 

@@ -244,3 +244,39 @@ def rename_plan(world_set_dir: Path, plan: str, new_name: str) -> dict:
     if moved.exists():
         moved.unlink()
     return write_manifest(world_set_dir, new_name, data)
+
+
+# ---------------------------------------------------------------------------
+# Inserting a level
+# ---------------------------------------------------------------------------
+
+def insertion(zs: list[int], next_to: int, side: str) -> tuple[int, dict[int, int]]:
+    """
+    Where a level added ``side`` ("above" / "below") of level ``next_to`` goes: ``(its z,
+    {old z: new z} for the levels that move)``. Level 0 stays the ground, so the levels beyond
+    the new one, away from 0, move one step further out.
+    """
+    if next_to not in zs:
+        raise HTTPException(status_code=404, detail=f"No level {next_to}")
+    if side == "above":
+        new, moved = (next_to + 1, [z for z in zs if z > next_to]) if next_to >= 0 else (next_to, [z for z in zs if z <= next_to])
+    elif side == "below":
+        new, moved = (next_to - 1, [z for z in zs if z < next_to]) if next_to <= 0 else (next_to, [z for z in zs if z >= next_to])
+    else:
+        raise HTTPException(status_code=400, detail="side must be 'above' or 'below'")
+    step = 1 if new > 0 else -1
+    shifts = {z: z + step for z in moved}
+    if any(z not in _Z_RANGE for z in [new, *shifts.values()]):
+        raise HTTPException(status_code=400, detail="Too many levels")
+    return new, shifts
+
+
+def new_level_from(map_data: dict) -> dict:
+    """A new level's map from its neighbour (as stored): the same terrain, without objects or heights."""
+    return {
+        **map_data,
+        "nextobjectid": 1,
+        "properties": [p for p in map_data.get("properties") or [] if not (isinstance(p, dict) and p.get("name") == _HEIGHTS_PROPERTY)],
+        "layers": [{**l, "objects": []} if isinstance(l, dict) and l.get("type") == "objectgroup" else l
+                   for l in map_data.get("layers") or []],
+    }

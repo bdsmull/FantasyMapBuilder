@@ -1,0 +1,210 @@
+"""
+Floor plan library (#86): <ws>/floorplans/<plan>/ holds a manifest and one map per level,
+named <plan>@<z> in the map and heights routes.
+"""
+import array
+import json
+import sys
+
+import pytest
+
+pytestmark = pytest.mark.asyncio
+
+WS = "/api/world_sets/ws"
+
+
+@pytest.fixture(autouse=True)
+def _world_set(patch_maps_dir):
+    return patch_maps_dir
+
+
+@pytest.fixture
+def ws_dir(patch_maps_dir):
+    return patch_maps_dir.parent
+
+
+async def _plan(client, name="House A", **extra):
+    r = await client.put(f"{WS}/floorplans/{name}", json={"type": "house", **extra})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def test_a_new_plan_has_no_levels_until_one_is_saved(client, sample_tmj, ws_dir):
+    made = await _plan(client)
+    assert made == {"name": "House A", "version": 1, "type": "house", "levels": []}
+    r = await client.post(f"{WS}/maps/House A@0", json=sample_tmj)
+    assert r.status_code == 200 and r.json()["saved"] == "House A@0"
+    assert (ws_dir / "floorplans" / "House A" / "levels" / "0.tmj").is_file()
+    await client.post(f"{WS}/maps/House A@-1", json=sample_tmj)
+    plan = (await client.get(f"{WS}/floorplans/House A")).json()
+    assert plan["levels"] == [{"z": -1}, {"z": 0}]
+    # Levels are not maps of the world set
+    assert (await client.get(f"{WS}/maps")).json() == []
+
+
+async def test_a_level_reads_back_as_saved(client, sample_tmj):
+    await _plan(client)
+    await client.post(f"{WS}/maps/House A@0", json=sample_tmj)
+    got = (await client.get(f"{WS}/maps/House A@0")).json()
+    assert got["width"] == sample_tmj["width"] and got["layers"][0]["name"] == sample_tmj["layers"][0]["name"]
+
+
+async def test_a_level_of_a_missing_plan_is_refused(client, sample_tmj):
+    assert (await client.post(f"{WS}/maps/Nowhere@0", json=sample_tmj)).status_code == 404
+    assert (await client.get(f"{WS}/maps/Nowhere@0")).status_code == 404
+
+
+async def test_bad_level_names_are_refused(client, sample_tmj, ws_dir):
+    await _plan(client)
+    for bad in ["House A@x", "House A@1000", "../x@0", "House A@0@1"]:
+        r = await client.post(f"{WS}/maps/{bad}", json=sample_tmj)
+        assert r.status_code >= 400, (bad, r.status_code)
+    assert not (ws_dir / "floorplans" / "House A" / "levels").exists()
+
+
+async def test_paths_in_a_level_are_relative_to_its_own_folder(client, sample_tmj, ws_dir):
+    """Tiled can open a level directly; the editor gets the maps/ form back."""
+    await _plan(client)
+    tileset = {"firstgid": 1, "name": "Ground", "tilewidth": 32, "tileheight": 32, "tilecount": 1,
+               "columns": 1, "tiles": [{"id": 0, "type": "grass"}]}
+    body = {**sample_tmj, "tilesets": [tileset],
+            "properties": [{"name": "heights", "type": "file", "value": "../heights/House A@0.tif"}]}
+    r = await client.post(f"{WS}/maps/House A@0", json=body)
+    source = r.json()["tilesets"][0]["source"]
+    assert source.startswith("../tilesets/")
+    on_disk = json.loads((ws_dir / "floorplans" / "House A" / "levels" / "0.tmj").read_text())
+    assert on_disk["tilesets"][0]["source"] == "../../../" + source.removeprefix("../")
+    assert (ws_dir / "floorplans" / "House A" / "levels" / on_disk["tilesets"][0]["source"]).resolve().is_file()
+    assert on_disk["properties"][0]["value"] == "../heights/0.tif"
+    back = (await client.get(f"{WS}/maps/House A@0")).json()
+    assert back["tilesets"][0]["name"] == "Ground"  # inlined from the shared file
+    assert [p["value"] for p in back["properties"] if p["name"] == "heights"] == ["../heights/House A@0.tif"]
+
+
+async def test_a_levels_heights_live_in_its_plan(client, sample_tmj, ws_dir):
+    await _plan(client)
+    await client.post(f"{WS}/maps/House A@1", json=sample_tmj)
+    values = array.array("i", range(30))
+    if sys.byteorder == "big":
+        values.byteswap()
+    headers = {"X-Height-Cols": "6", "X-Height-Rows": "5", "Content-Type": "application/octet-stream"}
+    r = await client.put(f"{WS}/heights/House A@1", content=values.tobytes() + bytes(30), headers=headers)
+    assert r.status_code == 200, r.text
+    assert (ws_dir / "floorplans" / "House A" / "heights" / "1.tif").is_file()
+    assert not (ws_dir / "heights").exists()
+    assert (await client.get(f"{WS}/heights/House A@1")).status_code == 200
+    # Deleting the level removes its heights and its entry
+    assert (await client.delete(f"{WS}/maps/House A@1")).json() == {"deleted": "House A@1"}
+    assert not (ws_dir / "floorplans" / "House A" / "heights" / "1.tif").exists()
+    assert (await client.get(f"{WS}/floorplans/House A")).json()["levels"] == []
+
+
+async def test_the_manifest_keeps_type_and_labels_and_drops_levels_without_maps(client, sample_tmj):
+    await _plan(client)
+    await client.post(f"{WS}/maps/House A@0", json=sample_tmj)
+    r = await client.put(f"{WS}/floorplans/House A", json={
+        "type": "shop", "levels": [{"z": 0, "label": " Ground "}, {"z": 3, "label": "Ghost"}],
+    })
+    got = r.json()
+    assert (got["type"], got["levels"]) == ("shop", [{"z": 0, "label": "Ground"}])
+    assert "outline" in got  # traced from level 0, kept
+    assert (await client.get(f"{WS}/floorplans")).json() == [got]
+
+
+async def test_rename_and_delete(client, sample_tmj, ws_dir):
+    await _plan(client)
+    await _plan(client, "Shop")
+    await client.post(f"{WS}/maps/House A@0", json=sample_tmj)
+    assert (await client.post(f"{WS}/floorplans/House A/rename", json={"name": "Shop"})).status_code == 409
+    r = await client.post(f"{WS}/floorplans/House A/rename", json={"name": "Cottage"})
+    assert r.json()["name"] == "Cottage" and r.json()["levels"] == [{"z": 0}]
+    folder = ws_dir / "floorplans" / "Cottage"
+    assert sorted(p.name for p in folder.iterdir()) == ["Cottage.floorplan.json", "levels"]
+    assert (await client.get(f"{WS}/maps/Cottage@0")).status_code == 200
+    assert [p["name"] for p in (await client.get(f"{WS}/floorplans")).json()] == ["Cottage", "Shop"]
+    assert (await client.delete(f"{WS}/floorplans/Cottage")).status_code == 200
+    assert not folder.exists()
+    assert (await client.delete(f"{WS}/floorplans/Cottage")).status_code == 404
+
+
+async def test_a_plan_name_must_be_safe(client):
+    assert (await client.put(f"{WS}/floorplans/..", json={})).status_code in (400, 404, 405)
+    assert (await client.put(f"{WS}/floorplans/.hidden", json={})).status_code == 400
+
+
+# ---------------------------------------------------------------------------
+# The outline (server/floorplan_outline.py), traced when level 0 is saved
+# ---------------------------------------------------------------------------
+
+from server.floorplan_outline import trace_outline  # noqa: E402
+
+
+def _grid(rows, **extra):
+    """A square map from rows of '#' (a tile) and '.' (none), with an empty second layer."""
+    width, height = len(rows[0]), len(rows)
+    return {
+        "orientation": "orthogonal", "width": width, "height": height, "tilewidth": 32, "tileheight": 32,
+        "layers": [
+            {"type": "tilelayer", "name": "Floor", "width": width, "height": height,
+             "data": [1 if ch == "#" else 0 for ch in "".join(rows)]},
+            {"type": "tilelayer", "name": "Walls", "visible": False, "width": width, "height": height,
+             "data": [0] * (width * height)},
+        ],
+        **extra,
+    }
+
+
+def _area(ring):
+    return sum(ring[i][0] * ring[(i + 1) % len(ring)][1] - ring[(i + 1) % len(ring)][0] * ring[i][1] for i in range(len(ring))) / 2
+
+
+def test_a_rectangle_is_one_piece_in_meters_from_the_centre():
+    pieces = trace_outline(_grid(["####", "####"]), 2)
+    assert len(pieces) == 1 and pieces[0]["holes"] == []
+    assert sorted(map(tuple, pieces[0]["outer"])) == [(-4, -2), (-4, 2), (4, -2), (4, 2)]
+    assert _area(pieces[0]["outer"]) == 32  # counter-clockwise, x east and y north
+
+
+def test_empty_cells_are_left_out_and_an_l_keeps_its_corner():
+    pieces = trace_outline(_grid([".....", ".##..", ".###.", "....."]), 1)
+    assert len(pieces) == 1 and len(pieces[0]["outer"]) == 6 and _area(pieces[0]["outer"]) == 5
+
+
+def test_a_courtyard_is_a_hole_and_an_outbuilding_another_piece():
+    pieces = trace_outline(_grid([
+        "#####...",
+        "#...#.##",
+        "#.#.#.##",
+        "#...#...",
+        "#####...",
+    ]), 1)
+    assert [_area(p["outer"]) for p in pieces] == [25, 4, 1]  # the building, the outbuilding, the well
+    assert [_area(h) for h in pieces[0]["holes"]] == [-9]      # clockwise
+    assert pieces[1]["holes"] == [] and pieces[2]["holes"] == []
+
+
+def test_cells_touching_at_a_corner_are_separate():
+    pieces = trace_outline(_grid(["#.", ".#"]), 1)
+    assert [_area(p["outer"]) for p in pieces] == [1, 1]
+
+
+def test_hidden_layers_count_and_empty_or_hex_maps_have_none():
+    m = _grid(["..", ".."])
+    assert trace_outline(m, 1) == []
+    m["layers"][1]["data"][0] = 7
+    assert len(trace_outline(m, 1)) == 1
+    assert trace_outline({**_grid(["##"]), "orientation": "hexagonal"}, 1) == []
+
+
+async def test_saving_level_0_traces_the_outline_and_other_levels_dont(client):
+    await _plan(client)
+    level0 = _grid(["....", ".##.", ".##."], scale="battle")  # battle scale: 2 m cells
+    level0.update({"nextlayerid": 3, "nextobjectid": 1, "tilesets": []})
+    await client.post(f"{WS}/maps/House A@0", json=level0)
+    outline = (await client.get(f"{WS}/floorplans/House A")).json()["outline"]
+    assert sorted(map(tuple, outline[0]["outer"])) == [(-2, -3), (-2, 1), (2, -3), (2, 1)]
+    await client.post(f"{WS}/maps/House A@1", json=_grid(["####"] * 3, nextlayerid=3, nextobjectid=1, tilesets=[]))
+    assert (await client.get(f"{WS}/floorplans/House A")).json()["outline"] == outline
+    # A PUT can't replace it
+    r = await client.put(f"{WS}/floorplans/House A", json={"type": "house", "outline": [], "levels": [{"z": 0}]})
+    assert r.json()["outline"] == outline

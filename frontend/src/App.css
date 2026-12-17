@@ -576,6 +576,11 @@ button { cursor: pointer; }
 }
 .panel-resize-handle:hover { background: #444; }
 
+.floorplans-section { border-top: 1px solid #333; margin-top: 4px; }
+.floorplans-header .btn-small { white-space: nowrap; flex: 0 0 auto; text-transform: none; letter-spacing: normal; font-weight: normal; }
+.floorplans-count { color: #666; margin-left: 6px; }
+.floorplans-type { color: #888; font-size: 11px; margin-left: auto; padding-right: 8px; }
+
 .hierarchy-ctx-menu {
   position: fixed;
   background: #2d2d2d;

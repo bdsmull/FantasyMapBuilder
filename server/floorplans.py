@@ -1,0 +1,246 @@
+"""
+Floor plans (#86): a library of buildings in the world set, placed on maps as copies.
+
+On disk::
+
+    <world set>/floorplans/<plan>/<plan>.floorplan.json   manifest
+    <world set>/floorplans/<plan>/levels/<z>.tmj           one map per level (0 = ground)
+    <world set>/floorplans/<plan>/heights/<z>.tif          a level's heights (and .mask.png)
+
+The editor and the API name a level ``<plan>@<z>`` (``House A@0``, ``House A@-1``) wherever
+they name a map: ``@`` never appears in a map name, so the map and heights routes serve
+levels too. A level map's file references are relative to its own folder (tilesets are
+``../../../tilesets/…``, heights ``../heights/<z>.tif``), so Tiled opens it directly; the
+server rewrites them to the maps/ form the editor uses (``../tilesets/…``,
+``../heights/<plan>@<z>.tif``) when reading, and back when writing.
+
+Manifest::
+
+    {"name": "House A", "type": "house", "version": 1,
+     "levels": [{"z": 0, "label": "Ground"}, {"z": 1}],
+     "outline": [{"outer": [[x, y], …], "holes": [[[x, y], …]]}]}
+
+The server keeps ``levels`` (a level is added when its map is first saved, removed when it's
+deleted) and ``outline``: level 0's filled cells, in meters from the centre of level 0, x east
+and y north, traced whenever level 0 is saved (server/floorplan_outline.py).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+from pathlib import Path
+from typing import Any, Optional
+
+from fastapi import HTTPException
+
+from server import data_dir as dd
+from server.floorplan_outline import meters_per_cell, trace_outline
+
+FLOORPLANS_DIR = "floorplans"
+LEVELS_DIR = "levels"
+MANIFEST_SUFFIX = ".floorplan.json"
+LEVEL_SEP = "@"
+_FORMAT_VERSION = 1
+_LEVEL_RE = re.compile(r"^(.+)@(-?\d{1,3})$")
+_Z_RANGE = range(-99, 100)
+
+# Relative paths in a level map, against the same paths in a map in maps/
+_TILESETS_FROM_MAPS = "../tilesets/"
+_TILESETS_FROM_LEVEL = "../../../tilesets/"
+_HEIGHTS_PROPERTY = "heights"
+
+
+def split_level(name: str) -> Optional[tuple[str, int]]:
+    """``(plan, z)`` for a level's name (``House A@0``), or None for a map's name."""
+    if LEVEL_SEP not in name:
+        return None
+    m = _LEVEL_RE.match(name)
+    if not m or int(m.group(2)) not in _Z_RANGE:
+        raise HTTPException(status_code=400, detail=f"Invalid floor plan level '{name}'")
+    return dd.check_name(m.group(1), "floor plan"), int(m.group(2))
+
+
+def level_name(plan: str, z: int) -> str:
+    """A level's name, as the editor and the API use it."""
+    return f"{plan}{LEVEL_SEP}{z}"
+
+
+def plans_dir(world_set_dir: Path) -> Path:
+    """The world set's floorplans/ folder (may not exist)."""
+    return world_set_dir / FLOORPLANS_DIR
+
+
+def plan_dir(world_set_dir: Path, plan: str) -> Path:
+    """A floor plan's folder (may not exist)."""
+    return plans_dir(world_set_dir) / dd.check_name(plan, "floor plan")
+
+
+def manifest_path(world_set_dir: Path, plan: str) -> Path:
+    folder = plan_dir(world_set_dir, plan)
+    return folder / f"{folder.name}{MANIFEST_SUFFIX}"
+
+
+def map_file(world_set_dir: Path, name: str) -> Path:
+    """The .tmj file of a map (``maps/<name>.tmj``) or of a floor plan level."""
+    level = split_level(name.removesuffix(".tmj"))
+    if level is None:
+        return world_set_dir / "maps" / f"{dd.check_name(name.removesuffix('.tmj'), 'map')}.tmj"
+    plan, z = level
+    return plan_dir(world_set_dir, plan) / LEVELS_DIR / f"{z}.tmj"
+
+
+def heights_base(world_set_dir: Path, name: str) -> Path:
+    """Where a map's heights go, without extension: ``heights/<map>`` or a level's ``heights/<z>``."""
+    level = split_level(name)
+    if level is None:
+        return world_set_dir / "heights" / dd.check_name(name, "map")
+    plan, z = level
+    return plan_dir(world_set_dir, plan) / "heights" / str(z)
+
+
+# ---------------------------------------------------------------------------
+# Relative paths in a level map
+# ---------------------------------------------------------------------------
+
+def _rewrite(map_data: dict, name: str, tilesets: tuple[str, str], heights: tuple[str, str]) -> dict:
+    out = dict(map_data)
+    out["tilesets"] = [
+        {**t, "source": tilesets[1] + t["source"][len(tilesets[0]):]}
+        if isinstance(t, dict) and isinstance(t.get("source"), str) and t["source"].startswith(tilesets[0]) else t
+        for t in map_data.get("tilesets") or []
+    ]
+    props = map_data.get("properties")
+    if isinstance(props, list):
+        out["properties"] = [
+            {**p, "value": heights[1]} if isinstance(p, dict) and p.get("name") == _HEIGHTS_PROPERTY and p.get("value") == heights[0] else p
+            for p in props
+        ]
+    return out
+
+
+def level_to_disk(map_data: dict, name: str) -> dict:
+    """A level map as the editor saves it, with paths made relative to the level's own folder."""
+    level = split_level(name)
+    if level is None:
+        return map_data
+    return _rewrite(map_data, name, (_TILESETS_FROM_MAPS, _TILESETS_FROM_LEVEL),
+                    (f"../heights/{name}.tif", f"../heights/{level[1]}.tif"))
+
+
+def level_from_disk(map_data: dict, name: str) -> dict:
+    """A level map as stored, with paths in the maps/ form the editor uses."""
+    level = split_level(name)
+    if level is None:
+        return map_data
+    return _rewrite(map_data, name, (_TILESETS_FROM_LEVEL, _TILESETS_FROM_MAPS),
+                    (f"../heights/{level[1]}.tif", f"../heights/{name}.tif"))
+
+
+# ---------------------------------------------------------------------------
+# Manifests
+# ---------------------------------------------------------------------------
+
+def _clean_levels(levels: Any) -> list[dict]:
+    out: dict[int, dict] = {}
+    for lv in levels if isinstance(levels, list) else []:
+        if isinstance(lv, dict) and isinstance(lv.get("z"), int) and lv["z"] in _Z_RANGE:
+            entry: dict = {"z": lv["z"]}
+            if isinstance(lv.get("label"), str) and lv["label"].strip():
+                entry["label"] = lv["label"].strip()
+            out[lv["z"]] = entry
+    return [out[z] for z in sorted(out)]
+
+
+def read_manifest(world_set_dir: Path, plan: str) -> Optional[dict]:
+    """A floor plan's manifest, or None if there's no such plan."""
+    path = manifest_path(world_set_dir, plan)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    data["name"] = plan_dir(world_set_dir, plan).name
+    data["levels"] = _clean_levels(data.get("levels"))
+    return data
+
+
+def existing_manifest(world_set_dir: Path, plan: str) -> dict:
+    data = read_manifest(world_set_dir, plan)
+    if data is None:
+        raise HTTPException(status_code=404, detail=f"Floor plan '{plan}' not found")
+    return data
+
+
+def write_manifest(world_set_dir: Path, plan: str, data: dict) -> dict:
+    """Store a manifest (creating the plan's folder). Levels are tidied; returns what was written."""
+    clean = {k: v for k, v in data.items() if k not in ("name", "levels", "version")}
+    out = {"name": plan_dir(world_set_dir, plan).name, "version": _FORMAT_VERSION, **clean,
+           "levels": _clean_levels(data.get("levels"))}
+    path = manifest_path(world_set_dir, plan)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return out
+
+
+def list_plans(world_set_dir: Path) -> list[dict]:
+    """Every floor plan's manifest, by name."""
+    folder = plans_dir(world_set_dir)
+    if not folder.is_dir():
+        return []
+    plans = []
+    for sub in sorted(folder.iterdir(), key=lambda p: p.name.lower()):
+        if sub.is_dir() and not sub.name.startswith("."):
+            data = read_manifest(world_set_dir, sub.name)
+            if data is not None:
+                plans.append(data)
+    return plans
+
+
+def note_level_saved(world_set_dir: Path, name: str, map_data: dict) -> None:
+    """
+    After a level's map is saved: list the level in its plan's manifest, and when it's level 0
+    trace the plan's outline from it (``map_data``, as saved: with its cell size stamped).
+    """
+    level = split_level(name)
+    if level is None:
+        return
+    plan, z = level
+    data = existing_manifest(world_set_dir, plan)
+    if not any(lv["z"] == z for lv in data["levels"]):
+        data = {**data, "levels": [*data["levels"], {"z": z}]}
+    if z == 0:
+        data = {**data, "outline": trace_outline(map_data, meters_per_cell(map_data))}
+    write_manifest(world_set_dir, plan, data)
+
+
+def note_level_deleted(world_set_dir: Path, name: str) -> None:
+    """After a level's map is deleted: drop it from the manifest."""
+    level = split_level(name)
+    if level is None:
+        return
+    plan, z = level
+    data = read_manifest(world_set_dir, plan)
+    if data is not None:
+        write_manifest(world_set_dir, plan, {**data, "levels": [lv for lv in data["levels"] if lv["z"] != z]})
+
+
+def delete_plan(world_set_dir: Path, plan: str) -> None:
+    existing_manifest(world_set_dir, plan)
+    shutil.rmtree(plan_dir(world_set_dir, plan))
+
+
+def rename_plan(world_set_dir: Path, plan: str, new_name: str) -> dict:
+    """Rename a plan: its folder and manifest. Its levels keep their files."""
+    data = existing_manifest(world_set_dir, plan)
+    old_dir, new_dir = plan_dir(world_set_dir, plan), plan_dir(world_set_dir, new_name)
+    if new_dir.exists() and new_dir.resolve() != old_dir.resolve():
+        raise HTTPException(status_code=409, detail=f"Floor plan '{new_name}' already exists")
+    old_manifest = manifest_path(world_set_dir, plan)
+    old_dir.rename(new_dir)
+    moved = new_dir / old_manifest.name
+    if moved.exists():
+        moved.unlink()
+    return write_manifest(world_set_dir, new_name, data)

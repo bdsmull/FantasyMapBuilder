@@ -7,7 +7,7 @@ import { useWorldSetStore } from '../../store/worldSetStore';
 import { MAP_SCALES, MAP_SCALE_BY_ID, DEFAULT_UNIT_SYSTEM, defaultScaleForShape } from '../../data/mapScales';
 import type { UnitSystem } from '../../data/mapScales';
 import { UnitsSelect } from './UnitsSelect';
-import { regularHexTileSize } from '../../canvas/hexGeometry';
+import { blankMap } from '../../utils/blankMap';
 
 interface Props {
   onClose: () => void;
@@ -73,53 +73,7 @@ export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated }) => {
         tilesets.push({ ...ts, firstgid: last ? last.firstgid + last.tilecount : 1 });
       }
     }
-    const mapData: TmjMap = {
-      scale,
-      ...(units ? { units } : {}),
-      tiledversion: '1.10.0',
-      version: '1.10',
-      type: 'map',
-      orientation: isHex ? 'hexagonal' : 'orthogonal',
-      renderorder: 'right-down',
-      width,
-      height,
-      // Hex maps: Tiled's tile size is the hex's bounding box, derived from the side length.
-      ...(isHex ? regularHexTileSize(hexSize, 'x') : { tilewidth: tileW, tileheight: tileH }),
-      infinite: false,
-      nextlayerid: 3,
-      nextobjectid: 1,
-      ...(isHex ? {
-        staggeraxis: 'x',
-        staggerindex: 'odd',
-        hexsidelength: hexSize,
-      } : {}),
-      tilesets,
-      layers: [
-        {
-          type: 'tilelayer',
-          id: 1,
-          name: 'Ground',
-          width,
-          height,
-          visible: true,
-          opacity: 1,
-          offsetx: 0,
-          offsety: 0,
-          data: new Array(width * height).fill(0),
-        },
-        {
-          type: 'objectgroup',
-          id: 2,
-          name: 'Objects',
-          visible: true,
-          opacity: 1,
-          offsetx: 0,
-          offsety: 0,
-          color: '#a0a0a0',
-          objects: [],
-        },
-      ],
-    };
+    const mapData = blankMap({ scale, units, hex: isHex, width, height, tileW, tileH, hexSize, tilesets });
 
     const mapName = name.trim();
     try {

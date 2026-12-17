@@ -9,6 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Floor plans** (issue #86, phase 1): a library of buildings in each world set, under the
+  map tree in the left panel. A floor plan has one or more levels (ground, upstairs, cellars),
+  each a map edited with every tool. Create one with **+ New** (name, type, scale, size); add
+  levels above or below, label them, rename and delete from its right-click menu. Its
+  **outline**, level 0's filled cells with courtyards as holes, is traced whenever level 0 is
+  saved, for its copies on maps (next phase). Stored as `floorplans/<plan>/` in the world set
+  folder; Tiled opens each level directly.
 - **Hide child maps' footprints** (issue #69): **Show → Maps below → Footprints**. Off, footprints
   are neither drawn nor clicked, so painting, filling and every other tool work on the parent's
   cells under a child map. Children still open from the hierarchy panel or Inspect's card.

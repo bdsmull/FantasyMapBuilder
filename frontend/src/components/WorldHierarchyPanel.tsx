@@ -17,6 +17,7 @@ import { useRefinementChecks } from './useRefinementChecks';
 import { useTerrainCheckStore } from '../store/terrainCheckStore';
 import { surfaceKey } from '../store/worldSurfaceStore';
 import { CursorTooltip } from './CursorTooltip';
+import { FloorPlansSection } from './FloorPlansSection';
 
 export interface OpenWorldSetDialogArgs {
   initialView?: 'list' | 'nodes' | 'configure';
@@ -313,6 +314,7 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, col
           {roots.map((root) => renderNode(root, 0))}
         </ul>
       )}
+      {!sectionCollapsed && <FloorPlansSection onOpen={handleNodeClick} />}
 
       {contextMenu && (
         <ul

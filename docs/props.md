@@ -52,6 +52,21 @@ it on every location in it.
 Groups belong to one map. Rules across maps ("at most three taverns in this town") aren't
 supported yet.
 
+## Sample roll
+
+To see how a room could come out, tick **Sample roll** in the Points panel. The locations that
+roll doesn't use are faded on the map and marked "unused" in the panel's list; the panel says how
+many are used. Type any **Seed** (text or a number), then press **🎲 Roll again** to step through
+that seed's rolls (**◀** goes back). The panel shows which roll you're on. Turning the sample
+roll off and on, or changing the seed, starts again at roll 1, so you see the same sequence
+again. The seed is remembered in this browser; the roll shows only with the Points tool.
+
+A roll doesn't change the map. It uses the [default chooser](file-format.md#the-default-chooser),
+the same one the client libraries offer, and a game gets exactly the locations shown: roll 1 is
+`choose_locations(map, seed)`, and roll *n* is the *n*th `choose_locations(map)` of a
+`location_roller(seed)`. So a town of identical houses can share one seed: each house is the
+next roll.
+
 ## Kinds
 
 The built-in kinds, as the **Kind** menus list them:

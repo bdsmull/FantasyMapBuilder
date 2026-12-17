@@ -445,9 +445,42 @@ def choose_among(locations: List[Location], rules: Dict[str, GroupRule], seed: U
     rules: which of them a game uses, the same for the same seed in every client and in the
     editor (see "The default chooser" in docs/file-format.md). ``seed``: text, or a whole
     number (as its decimal digits). ``map_name`` seeds the numbers with the seed. Returns the
-    used ones in ID order.
+    used ones in ID order. It's a new roller's first roll; for more rolls of one seed, use a
+    LocationRoller.
     """
-    rnd = location_random(seed, map_name)
+    return _roll_with(location_random(seed, map_name), locations, rules)
+
+
+class LocationRoller:
+    """
+    Rolls from one seed: each call for a map gives that map's next roll, carrying on from where
+    its last one stopped, so the same floor plan used for thirty houses gets thirty
+    furnishings. Each map has its own numbers, so rolls of other maps in between change
+    nothing. The first roll of a map is ``choose_among`` / ``choose_locations`` with the seed.
+    Results repeat when the rolls for each map come in the same order.
+    """
+
+    def __init__(self, seed: Union[str, int], world_set: Optional["WorldSet"] = None) -> None:
+        self.seed = seed
+        self.world_set = world_set
+        self._streams: Dict[str, Mulberry32] = {}
+
+    def choose_among(self, locations: List[Location], rules: Dict[str, GroupRule], map_name: str) -> List[Location]:
+        """The next roll of map ``map_name``, over ``locations`` (any list, e.g. one a game filtered)."""
+        rnd = self._streams.get(map_name)
+        if rnd is None:
+            rnd = self._streams[map_name] = location_random(self.seed, map_name)
+        return _roll_with(rnd, locations, rules)
+
+    def choose_locations(self, map_name: str) -> List[Location]:
+        """The next roll of a map of the world set the roller came from (WorldSet.location_roller)."""
+        if self.world_set is None:
+            raise ValueError("This roller has no world set: use choose_among, or WorldSet.location_roller")
+        return self.choose_among(self.world_set.locations(map_name), self.world_set.group_rules(map_name), map_name)
+
+
+def _roll_with(rnd: Mulberry32, locations: List[Location], rules: Dict[str, GroupRule]) -> List[Location]:
+    """One roll, drawing from ``rnd``: the locations used, in ID order."""
     ordered = sorted(locations, key=lambda l: l.id)
     used = set()
     groups: Dict[str, List[Location]] = {}
@@ -796,8 +829,16 @@ class WorldSet:
         return read_group_rules(self.map_data(name) or {})
 
     def choose_locations(self, name: str, seed: Union[str, int]) -> List[Location]:
-        """The locations of map ``name`` a game uses, by the default chooser (see choose_among)."""
+        """
+        The locations of map ``name`` a game uses, by the default chooser (see choose_among):
+        the first roll of the seed. For more rolls of one seed (many copies of one floor
+        plan), use ``location_roller(seed)``.
+        """
         return choose_among(self.locations(name), self.group_rules(name), seed, name)
+
+    def location_roller(self, seed: Union[str, int]) -> LocationRoller:
+        """A roller for this world set's maps: each ``choose_locations(map)`` gives the map's next roll."""
+        return LocationRoller(seed, self)
 
     # Heights
     def world_heights(self, root: str) -> Optional[WorldHeights]:

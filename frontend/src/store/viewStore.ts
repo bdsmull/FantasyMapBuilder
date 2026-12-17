@@ -40,6 +40,7 @@ export type ShapeMode = 'select' | 'polygon' | 'rectangle';
 
 const _SHAPE_TYPE_KEY = 'newShapeType';
 const _LOCATION_KIND_KEY = 'newLocationKind';
+const _ROLL_SEED_KEY = 'sampleRollSeed';
 
 /** A remembered text setting, or `fallback` when none is stored. */
 function _storedText(key: string, fallback: string): string {
@@ -129,6 +130,14 @@ export interface ViewStore {
   /** Points tool (#85): the kind new points get ('' for a plain point). Remembered in this browser. */
   newLocationKind: string;
   setNewLocationKind: (kind: string) => void;
+  /**
+   * Points tool (#85): a sample roll, one possible furnishing by the default chooser. When on,
+   * the locations it doesn't use are drawn faded. `roll`: which roll of the seed (1 = the
+   * first); turning it on or changing the seed starts again at 1. The seed is remembered in
+   * this browser.
+   */
+  sampleRoll: { on: boolean; seed: string; roll: number };
+  setSampleRoll: (change: Partial<{ on: boolean; seed: string; roll: number }>) => void;
   /**
    * Height tool, Contour mode: the selected contour (its point is `selectedPoint`). The
    * contour being drawn and a point being dragged use `draftLine` and `dragPoints`.
@@ -252,6 +261,19 @@ export const useViewStore = create<ViewStore>((set) => ({
   pointDrag: null,
   setPointDrag: (drag) => set({ pointDrag: drag }),
   newLocationKind: _storedText(_LOCATION_KIND_KEY, ''),
+  sampleRoll: { on: false, seed: _storedText(_ROLL_SEED_KEY, '1'), roll: 1 },
+  setSampleRoll: (change) => {
+    if (change.seed !== undefined) {
+      try { if (typeof localStorage !== 'undefined') localStorage.setItem(_ROLL_SEED_KEY, change.seed); } catch { /* not stored */ }
+    }
+    set((s) => {
+      const next = { ...s.sampleRoll, ...change };
+      // Turning it on, or a new seed, starts the seed's rolls again
+      if (change.on === true || (change.seed !== undefined && change.seed !== s.sampleRoll.seed)) next.roll = 1;
+      next.roll = Math.max(1, Math.floor(next.roll));
+      return { sampleRoll: next };
+    });
+  },
   setNewLocationKind: (kind) => {
     try { if (typeof localStorage !== 'undefined') localStorage.setItem(_LOCATION_KIND_KEY, kind); } catch { /* not stored */ }
     set({ newLocationKind: kind });

@@ -49,6 +49,8 @@ export interface HexRenderOptions {
   lineStyle?: LineStyleFn;
   /** The prop location kinds in force (#85); the built-in ones when not given. */
   locationKinds?: LocationKind[];
+  /** Sample roll (#85): the locations it doesn't use, drawn faded. */
+  unusedLocations?: ReadonlySet<number>;
   /** Draw only part of the map, without clearing the canvas (see RenderOptions in tileRenderer.ts). */
   part?: 'ground' | 'objects';
 }
@@ -134,7 +136,7 @@ export function renderHexMap(
       if (isTileLayer(layer)) {
         drawHexTileLayer(ctx, map, layer, layout, zoom, onImageLoad, vis, !!showSymbols);
       } else if (isObjectLayer(layer)) {
-        drawHexObjectLayer(ctx, layer, zoom, kinds, lineStyle);
+        drawHexObjectLayer(ctx, layer, zoom, kinds, lineStyle, options.unusedLocations);
       }
       ctx.globalAlpha = 1;
     }
@@ -252,6 +254,7 @@ function drawHexObjectLayer(
   zoom: number,
   kinds: LocationKind[],
   lineStyle?: LineStyleFn,
+  unused?: ReadonlySet<number>,
 ): void {
   for (const obj of layer.objects) {
     if (!obj.visible || isEditorDrawn(obj)) continue;
@@ -260,7 +263,7 @@ function drawHexObjectLayer(
       if (style) drawLine(ctx, obj, zoom, style.cls, style.pixelsPerMeter, { exclude: style.exclude });
       continue;
     }
-    if (drawIfLocation(ctx, obj, kinds, zoom)) continue;
+    if (drawIfLocation(ctx, obj, kinds, zoom, unused?.has(obj.id))) continue;
     drawObjectShape(ctx, obj, 6, zoom);
   }
   drawObjectNames(ctx, layer.objects, zoom, kinds);

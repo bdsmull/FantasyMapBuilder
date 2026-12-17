@@ -34,6 +34,11 @@ for l in ws.choose_locations("nauram-inn", 42):   # the ones used, seed 42
     print(l.kind, "at", l.world)
 friendly = [l for l in ws.locations("nauram-inn") if not l.properties.get("hostile")]
 choose_among(friendly, ws.group_rules("nauram-inn"), 42, "nauram-inn")   # choose from your own list
+
+roller = ws.location_roller(42)                   # one seed, many rolls (thirty houses, one floor plan):
+for house in range(30):
+    props = roller.choose_locations("house")      #   each call gives the map's next roll
+roller.choose_among(friendly, ws.group_rules("nauram-inn"), "nauram-inn")   # …on your own list
 ```
 
 `locations(map)` reads a map's prop locations: `kind` (the object type), centre (`x`, `y` in map
@@ -41,7 +46,11 @@ pixels; `world` in meters), `facing` (degrees clockwise from north), `footprint`
 `footprint_px` in pixels), `chance`, `group` and `properties`. `choose_locations(map, seed)` picks
 the ones a game uses by the default chooser, and `choose_among(locations, rules, seed, map)`
 does the same for a list you've filtered. The same seed (text, or a whole number) gives the same
-result here, in the Godot addon and in the editor. `location_kinds()` gives the world set's own
+result here, in the Godot addon and in the editor, every time. For different results from one
+seed, use a roller: `location_roller(seed)` (or `LocationRoller(seed)` for `choose_among` only)
+carries on through each map's random numbers, so successive rolls of a map differ; rolls of other
+maps in between don't change them. Its first roll of a map is `choose_locations(map, seed)`, and
+roll *n* matches roll *n* in the editor's sample roll. `location_kinds()` gives the world set's own
 kinds, or `None` when it uses the editor's built-in ones.
 
 `world_height` reads the world's height raster (`world_heights/<root>.r32`), which the editor's

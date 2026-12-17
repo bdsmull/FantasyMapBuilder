@@ -23,6 +23,7 @@ import { terrainTool } from '../tools/terrainTool';
 import { FACING_HANDLE_PX, pointTool, worldOriginMarker, withPointAt } from '../tools/pointTool';
 import { facingPoint, footprintCorners, readLocations } from '../utils/locations';
 import { resolveLocationKinds } from '../data/locationKinds';
+import { unusedLocations } from '../utils/locationChoice';
 import { LOCATION_MARKER_PX } from '../canvas/locationRenderer';
 import { heightTool } from '../tools/heightTool';
 import { inspectTool } from '../tools/inspectTool';
@@ -156,7 +157,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
   const selectedObjectId = useViewStore((s) => s.selectedObjectId);
   // Lakes, the sea, and (when shown) streams and hollows
   const waterView = useWaterView();
-  const { selectedLineId, selectedContourId, selectedCeilingId, selectedRegionId, showRegions, selectedPoint, draftLine, dragPoints, selectedGhost, showLines, showSymbols, openMapRequest, originDrag, pointDrag, selectedShapeId, shapeDrag, shapeMode } = useViewStore();
+  const { selectedLineId, selectedContourId, selectedCeilingId, selectedRegionId, showRegions, selectedPoint, draftLine, dragPoints, selectedGhost, showLines, showSymbols, openMapRequest, originDrag, pointDrag, selectedShapeId, shapeDrag, shapeMode, sampleRoll } = useViewStore();
   // What the Show panel draws from the maps above and below (#82), after its group checkboxes
   const overlays = shownOverlays(useViewStore());
   const { above: linesAbove, below: linesBelow } = overlays.lines;
@@ -353,6 +354,8 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     const lineClasses = resolveLineClasses(store.mapWorldSet === activeWorldSetName ? worldSetStore.activeWorldSet?.lineClasses : undefined);
     const ppm = pixelsPerMeter(map, resolveMetersPerUnit(map, defaultUnits));
     const locationKinds = resolveLocationKinds(store.mapWorldSet === activeWorldSetName ? worldSetStore.activeWorldSet?.locationKinds : undefined);
+    // Sample roll (Points tool): the locations this seed doesn't use are drawn faded
+    const unused = sampleRoll.on && store.selectedTool === 'point' ? unusedLocations(store.mapData, store.mapName, sampleRoll.seed, sampleRoll.roll) : undefined;
     const openRect = mapExtent(map);
     const worldTurnPx = worldTurn(map, related);
     // Roads and rivers: the shown maps' above and below (faded), then this map's on shown
@@ -383,6 +386,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
         view,
         part,
         locationKinds,
+        unusedLocations: unused,
         showGrid: store.showGrid,
         showSymbols,
         onImageLoad: () => { clearHexTileCache(); requestAnimationFrame(render); },
@@ -896,7 +900,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     }
     for (const k of wrap.marks) drawMarks(turn(k));
     ctx.restore();
-  }, [originDrag, pointDrag, refinementChecks, terrainMismatches, showLines, footprintsShown, childHeightsShown, showSymbols, ghosts, related, refIndex, selectedGhost, inspected, selectedSpotId, selectedWaterId, selectedObjectId, waterMode, waterView, hoverRiver, selectedLineId, selectedContourId, contourMode, selectedCeilingId, ceilingMode, selectedRegionId, regionsMode, showRegions, selectedShapeId, shapeDrag, shapesMode, shapeMode, headroom, selectedPoint, draftLine, dragPoints, cursorPos, activeWorldSetName, store.mapData, store.selectedTool, store.zoom, store.pan, store.showGrid, store.heights, store.heightsRev, store.elevationView, surfaceOverrides, defaultUnits, hoveredFootprint, worldSetStore, mapName, footprintMap]);
+  }, [sampleRoll, originDrag, pointDrag, refinementChecks, terrainMismatches, showLines, footprintsShown, childHeightsShown, showSymbols, ghosts, related, refIndex, selectedGhost, inspected, selectedSpotId, selectedWaterId, selectedObjectId, waterMode, waterView, hoverRiver, selectedLineId, selectedContourId, contourMode, selectedCeilingId, ceilingMode, selectedRegionId, regionsMode, showRegions, selectedShapeId, shapeDrag, shapesMode, shapeMode, headroom, selectedPoint, draftLine, dragPoints, cursorPos, activeWorldSetName, store.mapData, store.selectedTool, store.zoom, store.pan, store.showGrid, store.heights, store.heightsRev, store.elevationView, surfaceOverrides, defaultUnits, hoveredFootprint, worldSetStore, mapName, footprintMap]);
 
   // Fetch child map data and pre-compute footprints whenever the children or
   // parent's cell size changes. Results are cached so navigation doesn't re-fetch.

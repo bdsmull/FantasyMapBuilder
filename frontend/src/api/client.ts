@@ -428,15 +428,26 @@ export async function renameFloorPlan(worldSet: string, name: string, newName: s
   return handleResponse<FloorPlan>(res);
 }
 
+/** Levels that were renumbered: old z → new z. */
+export type LevelMoves = Record<string, number>;
+
+/** Delete a level; the levels beyond it move a step towards level 0. Returns those that moved. */
+export async function deleteFloorPlanLevel(worldSet: string, levelName: string): Promise<LevelMoves> {
+  return (await handleResponse<{ moved: LevelMoves }>(await fetch(mapUrl(worldSet, levelName), { method: 'DELETE' }))).moved;
+}
+
 /**
  * Add a level above or below another; levels beyond it move a step away from level 0. It
- * starts with the terrain of the level below it (or above, at the bottom). Returns its z.
+ * starts with the terrain of the level below it (or above, at the bottom). Returns its z,
+ * and the levels that moved.
  */
-export async function addFloorPlanLevel(worldSet: string, plan: string, nextTo: number, side: 'above' | 'below'): Promise<number> {
+export async function addFloorPlanLevel(
+  worldSet: string, plan: string, nextTo: number, side: 'above' | 'below',
+): Promise<{ z: number; moved: LevelMoves }> {
   const res = await fetch(`${floorPlansUrl(worldSet)}/${encodeURIComponent(plan)}/levels`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ nextTo, side }),
   });
-  return (await handleResponse<{ z: number }>(res)).z;
+  return handleResponse<{ z: number; moved: LevelMoves }>(res);
 }

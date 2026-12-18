@@ -15,7 +15,8 @@ POST   /api/world_sets/{ws}/floorplans/{plan}/levels   Add a level next to anoth
                                                        from its neighbour's terrain
 
 A level's map is read, saved and deleted through the map routes, named ``<plan>@<z>``, and
-its heights through the heights routes; saving a level's map lists it in the manifest.
+its heights through the heights routes; saving a level's map lists it in the manifest, and
+deleting one moves the levels beyond it a step towards level 0, so there are no gaps.
 """
 
 from __future__ import annotations
@@ -83,25 +84,11 @@ def add_level(world_set: str, plan: str, body: dict) -> dict:
     if not isinstance(next_to, int):
         raise HTTPException(status_code=400, detail="nextTo (a level's z) is required")
     new, shifts = fp.insertion([lv["z"] for lv in data["levels"]], next_to, str(body.get("side")))
+    manifest = fp.move_levels(folder, plan, shifts)
+    zs = {lv["z"] for lv in manifest["levels"]}
     levels_dir = fp.plan_dir(folder, plan) / fp.LEVELS_DIR
-    heights_dir = fp.plan_dir(folder, plan) / "heights"
-    # Move the far levels first, so no file is overwritten
-    for old in sorted(shifts, key=abs, reverse=True):
-        z = shifts[old]
-        level = json.loads((levels_dir / f"{old}.tmj").read_text(encoding="utf-8"))
-        level["properties"] = [
-            {**p, "value": f"../heights/{z}.tif"} if isinstance(p, dict) and p.get("name") == "heights" else p
-            for p in level.get("properties") or []
-        ]
-        (levels_dir / f"{z}.tmj").write_text(format_tmj(level), encoding="utf-8")
-        (levels_dir / f"{old}.tmj").unlink()
-        for suffix in (".tif", ".mask.png"):
-            if (heights_dir / f"{old}{suffix}").is_file():
-                (heights_dir / f"{old}{suffix}").rename(heights_dir / f"{z}{suffix}")
-    final = {shifts.get(lv["z"], lv["z"]) for lv in data["levels"]}
-    like = new - 1 if new - 1 in final else new + 1
+    like = new - 1 if new - 1 in zs else new + 1
     template = json.loads((levels_dir / f"{like}.tmj").read_text(encoding="utf-8"))
     (levels_dir / f"{new}.tmj").write_text(format_tmj(fp.new_level_from(template)), encoding="utf-8")
-    levels = [{**lv, "z": shifts.get(lv["z"], lv["z"])} for lv in data["levels"]] + [{"z": new}]
-    manifest = fp.write_manifest(folder, plan, {**data, "levels": levels})
+    manifest = fp.write_manifest(folder, plan, {**manifest, "levels": [*manifest["levels"], {"z": new}]})
     return {"z": new, "moved": {str(k): v for k, v in shifts.items()}, "plan": manifest}

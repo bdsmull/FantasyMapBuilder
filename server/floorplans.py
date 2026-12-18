@@ -21,7 +21,8 @@ Manifest::
      "outline": [{"outer": [[x, y], …], "holes": [[[x, y], …]]}]}
 
 The server keeps ``levels`` (a level is added when its map is first saved, removed when it's
-deleted) and ``outline``: level 0's filled cells, in meters from the centre of level 0, x east
+deleted; levels are numbered without gaps, so the ones beyond it then move towards 0) and
+``outline``: level 0's filled cells, in meters from the centre of level 0, x east
 and y north, traced whenever level 0 is saved (server/floorplan_outline.py).
 """
 
@@ -216,15 +217,23 @@ def note_level_saved(world_set_dir: Path, name: str, map_data: dict) -> None:
     write_manifest(world_set_dir, plan, data)
 
 
-def note_level_deleted(world_set_dir: Path, name: str) -> None:
-    """After a level's map is deleted: drop it from the manifest."""
+def note_level_deleted(world_set_dir: Path, name: str) -> dict[int, int]:
+    """
+    After a level's map is deleted: drop it from the manifest, and move the levels beyond it
+    a step towards the ground, so there's no gap. Returns ``{old z: new z}`` for those that moved.
+    """
     level = split_level(name)
     if level is None:
-        return
+        return {}
     plan, z = level
     data = read_manifest(world_set_dir, plan)
-    if data is not None:
-        write_manifest(world_set_dir, plan, {**data, "levels": [lv for lv in data["levels"] if lv["z"] != z]})
+    if data is None:
+        return {}
+    data = write_manifest(world_set_dir, plan, {**data, "levels": [lv for lv in data["levels"] if lv["z"] != z]})
+    moves = {old: new for old, new in closed_up([lv["z"] for lv in data["levels"]]).items() if old != new}
+    if moves:
+        move_levels(world_set_dir, plan, moves)
+    return moves
 
 
 def delete_plan(world_set_dir: Path, plan: str) -> None:
@@ -247,28 +256,70 @@ def rename_plan(world_set_dir: Path, plan: str, new_name: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Inserting a level
+# Numbering levels
 # ---------------------------------------------------------------------------
+
+def closed_up(zs: list[int]) -> dict[int, int]:
+    """
+    ``{old z: new z}`` for numbering levels without gaps: 0 stays the ground, the levels above
+    it count 1, 2, … and those below -1, -2, …, in the same order.
+    """
+    above = sorted(z for z in zs if z > 0)
+    below = sorted((z for z in zs if z < 0), reverse=True)
+    return {z: z for z in zs if z == 0} | {z: i for i, z in enumerate(above, 1)} | {z: -i for i, z in enumerate(below, 1)}
+
 
 def insertion(zs: list[int], next_to: int, side: str) -> tuple[int, dict[int, int]]:
     """
     Where a level added ``side`` ("above" / "below") of level ``next_to`` goes: ``(its z,
     {old z: new z} for the levels that move)``. Level 0 stays the ground, so the levels beyond
-    the new one, away from 0, move one step further out.
+    the new one, away from 0, move one step further out. Any gaps in ``zs`` close.
     """
     if next_to not in zs:
         raise HTTPException(status_code=404, detail=f"No level {next_to}")
-    if side == "above":
-        new, moved = (next_to + 1, [z for z in zs if z > next_to]) if next_to >= 0 else (next_to, [z for z in zs if z <= next_to])
-    elif side == "below":
-        new, moved = (next_to - 1, [z for z in zs if z < next_to]) if next_to <= 0 else (next_to, [z for z in zs if z >= next_to])
-    else:
+    if side not in ("above", "below"):
         raise HTTPException(status_code=400, detail="side must be 'above' or 'below'")
+    closed = closed_up(zs)
+    at = closed[next_to]
+    if side == "above":
+        new = at + 1 if at >= 0 else at
+    else:
+        new = at - 1 if at <= 0 else at
     step = 1 if new > 0 else -1
-    shifts = {z: z + step for z in moved}
-    if any(z not in _Z_RANGE for z in [new, *shifts.values()]):
+    final = {old: z + step if z * step >= new * step else z for old, z in closed.items()}
+    if any(z not in _Z_RANGE for z in [new, *final.values()]):
         raise HTTPException(status_code=400, detail="Too many levels")
-    return new, shifts
+    return new, {old: z for old, z in final.items() if old != z}
+
+
+def move_levels(world_set_dir: Path, plan: str, moves: dict[int, int]) -> dict:
+    """
+    Renumber levels (``{old z: new z}``), with their heights and labels; returns the manifest.
+    The moves must keep the levels' order, so some level can always move to a free number.
+    """
+    from server.api.maps import format_tmj  # local import: avoids an import cycle
+
+    data = existing_manifest(world_set_dir, plan)
+    folder = plan_dir(world_set_dir, plan)
+    levels_dir, heights_dir = folder / LEVELS_DIR, folder / "heights"
+    pending = {old: z for old, z in moves.items() if old != z}
+    while pending:
+        old = next(o for o, z in pending.items() if z not in pending)  # never onto a level yet to move
+        z = pending.pop(old)
+        source = levels_dir / f"{old}.tmj"
+        level = json.loads(source.read_text(encoding="utf-8"))
+        if isinstance(level.get("properties"), list):
+            level["properties"] = [
+                {**p, "value": f"../heights/{z}.tif"} if isinstance(p, dict) and p.get("name") == _HEIGHTS_PROPERTY else p
+                for p in level["properties"]
+            ]
+        (levels_dir / f"{z}.tmj").write_text(format_tmj(level), encoding="utf-8")
+        source.unlink()
+        for suffix in (".tif", ".mask.png"):
+            if (heights_dir / f"{old}{suffix}").is_file():
+                (heights_dir / f"{old}{suffix}").rename(heights_dir / f"{z}{suffix}")
+    levels = [{**lv, "z": moves.get(lv["z"], lv["z"])} for lv in data["levels"]]
+    return write_manifest(world_set_dir, plan, {**data, "levels": levels})
 
 
 def new_level_from(map_data: dict) -> dict:

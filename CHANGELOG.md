@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   map tree in the left panel. A floor plan has one or more levels (ground, upstairs, cellars),
   each a map edited with every tool. Create one with **+ New** (name, type, scale, size); add
   a level above or below any level (it starts with its neighbour's terrain, and the levels
-  beyond it move up or down), label them, rename and delete from the right-click menus. Its
+  beyond it move up or down; deleting one closes the gap), label them, rename and delete from the right-click menus. Its
   **outline**, level 0's filled cells with courtyards as holes, is traced whenever level 0 is
   saved, for its copies on maps (next phase). Stored as `floorplans/<plan>/` in the world set
   folder; Tiled opens each level directly.

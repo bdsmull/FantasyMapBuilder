@@ -42,6 +42,11 @@ A new level starts as a copy of the **terrain** of the level below it (or the le
 for a new lowest level), without its objects or heights, and opens to draw on. Right-click a
 level to open it or delete it. Level 0 can't be deleted.
 
+Levels are always numbered without gaps. Deleting one moves the levels beyond it one step
+**towards** the ground, with their labels and heights: delete level 1 of a house with levels
+0, 1 and 2, and the old 2 becomes 1. Below the ground it works the same way: delete −1, and
+−2 becomes −1. If one of the levels that moves is open, it stays open, unsaved changes and all.
+
 Every tool works on a level as on any map, including heights. Each level is centred on level 0.
 
 !!! note "Every level is level 0's size"

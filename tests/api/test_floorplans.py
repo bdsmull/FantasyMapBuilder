@@ -94,7 +94,7 @@ async def test_a_levels_heights_live_in_its_plan(client, sample_tmj, ws_dir):
     assert not (ws_dir / "heights").exists()
     assert (await client.get(f"{WS}/heights/House A@1")).status_code == 200
     # Deleting the level removes its heights and its entry
-    assert (await client.delete(f"{WS}/maps/House A@1")).json() == {"deleted": "House A@1"}
+    assert (await client.delete(f"{WS}/maps/House A@1")).json() == {"deleted": "House A@1", "moved": {}}
     assert not (ws_dir / "floorplans" / "House A" / "heights" / "1.tif").exists()
     assert (await client.get(f"{WS}/floorplans/House A")).json()["levels"] == []
 
@@ -214,7 +214,7 @@ async def test_saving_level_0_traces_the_outline_and_other_levels_dont(client):
 # Adding a level next to another
 # ---------------------------------------------------------------------------
 
-from server.floorplans import insertion  # noqa: E402
+from server.floorplans import closed_up, insertion  # noqa: E402
 
 
 @pytest.mark.parametrize("zs,next_to,side,new,moved", [
@@ -225,6 +225,10 @@ from server.floorplans import insertion  # noqa: E402
     ([-2, -1, 0], -1, "above", -1, {-1: -2, -2: -3}),  # between ground and the cellar
     ([-2, -1, 0], -2, "below", -3, {}),            # under the lowest
     ([-1, 0, 1], 0, "below", -1, {-1: -2}),
+    # Gaps (from before deleting closed them) close: no level is pushed across one
+    ([-3, -1, 0, 2], -1, "below", -2, {2: 1}),
+    ([0, 2, 5], 0, "above", 1, {5: 3}),
+    ([0, 2, 5], 2, "above", 2, {2: 1, 5: 3}),
 ])
 def test_where_a_new_level_goes(zs, next_to, side, new, moved):
     assert insertion(zs, next_to, side) == (new, moved)
@@ -281,3 +285,49 @@ async def test_adding_next_to_a_missing_level_is_refused(client):
     await _level(client, 0, ["#"])
     assert (await client.post(f"{WS}/floorplans/House A/levels", json={"nextTo": 4, "side": "above"})).status_code == 404
     assert (await client.post(f"{WS}/floorplans/House A/levels", json={"nextTo": 0, "side": "sideways"})).status_code == 400
+
+
+# ---------------------------------------------------------------------------
+# Deleting a level closes the gap
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("zs,moved", [
+    ([0, 1, 2], {0: 0, 1: 1, 2: 2}),
+    ([0, 2, 3], {0: 0, 2: 1, 3: 2}),
+    ([-3, -1, 0, 2], {-3: -2, -1: -1, 0: 0, 2: 1}),
+    ([], {}),
+])
+def test_levels_number_without_gaps(zs, moved):
+    assert closed_up(zs) == moved
+
+
+async def test_deleting_a_level_moves_the_ones_beyond_it_towards_the_ground(client, ws_dir):
+    await _plan(client)
+    for z, rows in [(-1, ["##"]), (0, ["##"]), (1, ["#."]), (2, [".#"]), (3, [".."])]:
+        await _level(client, z, rows, heights=z == 2)
+    folder = ws_dir / "floorplans" / "House A"
+    (folder / "heights").mkdir()
+    for name in ("1.tif", "2.tif", "2.mask.png"):
+        (folder / "heights" / name).write_bytes(name.encode())
+    await client.put(f"{WS}/floorplans/House A", json={"levels": [
+        {"z": -1, "label": "Cellar"}, {"z": 0}, {"z": 1, "label": "Hall"}, {"z": 2, "label": "Attic"}, {"z": 3}]})
+
+    r = await client.delete(f"{WS}/maps/House A@1")
+    assert r.json() == {"deleted": "House A@1", "moved": {"2": 1, "3": 2}}
+    assert (await client.get(f"{WS}/floorplans/House A")).json()["levels"] == [
+        {"z": -1, "label": "Cellar"}, {"z": 0}, {"z": 1, "label": "Attic"}, {"z": 2}]
+    assert sorted(p.name for p in (folder / "levels").iterdir()) == ["-1.tmj", "0.tmj", "1.tmj", "2.tmj"]
+    # The attic moved with its map, objects and heights
+    attic = (await client.get(f"{WS}/maps/House A@1")).json()
+    assert attic["layers"][0]["data"] == [0, 1] and len(attic["layers"][2]["objects"]) == 1
+    assert [p["value"] for p in attic["properties"] if p["name"] == "heights"] == ["../heights/House A@1.tif"]
+    assert {p.name: p.read_bytes() for p in (folder / "heights").iterdir()} == {"1.tif": b"2.tif", "1.mask.png": b"2.mask.png"}
+
+
+async def test_deleting_below_the_ground_moves_the_lower_ones_up(client):
+    await _plan(client)
+    for z in (0, 1, -1, -2):
+        await _level(client, z, ["##"])
+    r = await client.delete(f"{WS}/maps/House A@-1")
+    assert r.json()["moved"] == {"-2": -1}
+    assert [lv["z"] for lv in (await client.get(f"{WS}/floorplans/House A")).json()["levels"]] == [-1, 0, 1]

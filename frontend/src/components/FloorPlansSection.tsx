@@ -63,7 +63,9 @@ export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> 
     run(() => deleteFloorPlan(plan));
   };
   const removeLevel = (plan: string, z: number) => {
-    if (!window.confirm(`Delete ${levelTitle({ z })} of "${plan}"? This can't be undone.`)) { setMenu(null); return; }
+    const beyond = plans.find((p) => p.name === plan)?.levels.some((l) => (z > 0 ? l.z > z : l.z < z));
+    const note = beyond ? ` The levels ${z > 0 ? 'above it move down' : 'below it move up'} one.` : '';
+    if (!window.confirm(`Delete ${levelTitle({ z })} of "${plan}"?${note} This can't be undone.`)) { setMenu(null); return; }
     run(() => deleteLevel(plan, z));
   };
 

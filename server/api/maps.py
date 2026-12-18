@@ -206,14 +206,19 @@ async def save_map(world_set: str, name: str, request_body: dict):
 
 @router.delete("/world_sets/{world_set}/maps/{name}", status_code=200)
 def delete_map(world_set: str, name: str):
-    """Delete a saved map file, and its elevation if it has one."""
+    """
+    Delete a saved map file, and its elevation if it has one. Deleting a floor plan level
+    renumbers the levels beyond it; ``moved`` ({old z: new z}) lists them.
+    """
     path = _existing_map_path(world_set, name)
     world_set_dir = dd.existing_world_set_dir(world_set)
     stem = name.removesuffix(".tmj")
     path.unlink()
     hs.delete_heights(world_set_dir, stem)
-    fp.note_level_deleted(world_set_dir, stem)
-    return {"deleted": stem if fp.split_level(stem) else path.stem}
+    if fp.split_level(stem):
+        moved = fp.note_level_deleted(world_set_dir, stem)
+        return {"deleted": stem, "moved": {str(k): v for k, v in moved.items()}}
+    return {"deleted": path.stem}
 
 
 @router.get("/world_sets/{world_set}/maps/{name}/download")

@@ -294,7 +294,7 @@ tilesets are the world set's (`../../../tilesets/<name>.tsj`) and its `heights` 
 | `name` | The plan's name: its folder's name |
 | `version` | `1` |
 | `type` | A shape type (`house`, `shop` …): tints its copies; absent = none |
-| `levels` | Every level with a map, by `z`, with an optional `label`. Kept by the server: a level is listed when its map is first saved, and dropped when it's deleted |
+| `levels` | Every level with a map, by `z`, with an optional `label`. Kept by the server: a level is listed when its map is first saved, and dropped when it's deleted. Numbered without gaps: adding or deleting a level renumbers the ones beyond it, files included |
 | `outline` | Level 0's filled cells (a tile in any tile layer), in meters from the centre of level 0, `x` east and `y` north: one or more pieces, largest first, each an `outer` ring (counter-clockwise) and any `holes` (clockwise). Cells touching only at a corner are separate pieces. Traced by the server whenever level 0 is saved; absent until then. Square levels only so far |
 
 ---

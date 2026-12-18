@@ -7,6 +7,7 @@ import {
   MAP_SCALES, MAP_SCALE_BY_ID, scaleLabel, resolveUnits, defaultScaleForShape,
 } from '../../data/mapScales';
 import type { TmjMap } from '../../types/tmj';
+import { closeOnBackdrop } from '../../utils/backdrop';
 
 interface Props {
   onClose: () => void;
@@ -125,7 +126,7 @@ export const OpenMapDialog: React.FC<Props> = ({ onClose }) => {
   };
 
   return (
-    <div className="dialog-backdrop" onClick={onClose}>
+    <div className="dialog-backdrop" {...closeOnBackdrop(onClose)}>
       <div className="dialog" onClick={(e) => e.stopPropagation()}>
         <div className="dialog-title">Open Map</div>
 

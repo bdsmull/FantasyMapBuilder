@@ -17,6 +17,8 @@ import { useRefinementChecks } from './useRefinementChecks';
 import { useTerrainCheckStore } from '../store/terrainCheckStore';
 import { surfaceKey } from '../store/worldSurfaceStore';
 import { CursorTooltip } from './CursorTooltip';
+import { FloorPlansSection } from './FloorPlansSection';
+import { closeOnBackdrop } from '../utils/backdrop';
 
 export interface OpenWorldSetDialogArgs {
   initialView?: 'list' | 'nodes' | 'configure';
@@ -259,7 +261,7 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, col
             onClick={(e) => { e.stopPropagation(); handleToggleCollapse(node.mapName); }}
             aria-label={collapsed ? 'Expand' : 'Collapse'}
           >
-            {collapsed ? '▶' : '▾'}
+            {collapsed ? '▸' : '▾'}
           </button>
           <span className="layer-name">{node.mapName}</span>
           {warnings.length > 0 && (
@@ -313,6 +315,7 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, col
           {roots.map((root) => renderNode(root, 0))}
         </ul>
       )}
+      {!sectionCollapsed && <FloorPlansSection onOpen={handleNodeClick} />}
 
       {contextMenu && (
         <ul
@@ -331,7 +334,7 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, col
       )}
 
       {dirtyGuard && (
-        <div className="dialog-backdrop" onClick={handleDirtyGuardCancel}>
+        <div className="dialog-backdrop" {...closeOnBackdrop(handleDirtyGuardCancel)}>
           <div className="dialog" onClick={(e) => e.stopPropagation()}>
             <div className="dialog-title">Unsaved Changes</div>
             <p>You have unsaved changes in the current map. What would you like to do?</p>

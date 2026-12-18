@@ -13,6 +13,7 @@ import type { TmjMap } from '../types/tmj';
 
 vi.mock('../api/client', () => ({
   listMaps: vi.fn(),
+  listFloorPlans: vi.fn().mockResolvedValue([]),
   getMap: vi.fn(),
   saveMap: vi.fn(),
   deleteMap: vi.fn(),

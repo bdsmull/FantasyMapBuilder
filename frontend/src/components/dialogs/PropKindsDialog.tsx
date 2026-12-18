@@ -9,6 +9,7 @@ import type { TmjProperty } from '../../types/tmj';
 import { PropertiesEditor } from '../PropertiesEditor';
 import { ChoiceField } from '../ChoiceField';
 import { CHANCE_PROPERTY, GROUP_PROPERTY } from '../../utils/locations';
+import { closeOnBackdrop } from '../../utils/backdrop';
 
 /** A kind being edited: sizes as typed. `fresh`: added in this dialog, so its ID can still change. */
 interface Row {
@@ -121,7 +122,7 @@ export const PropKindsDialog: React.FC<{ onClose: () => void }> = ({ onClose }) 
 
   if (!activeWorldSet) {
     return (
-      <div className="dialog-backdrop" onClick={onClose}>
+      <div className="dialog-backdrop" {...closeOnBackdrop(onClose)}>
         <div className="dialog" onClick={(e) => e.stopPropagation()}>
           <div className="dialog-title">Prop Kinds</div>
           <p style={{ color: '#aaa' }}>Open a world set first: kinds belong to a world set.</p>
@@ -132,7 +133,7 @@ export const PropKindsDialog: React.FC<{ onClose: () => void }> = ({ onClose }) 
   }
 
   return (
-    <div className="dialog-backdrop" onClick={onClose}>
+    <div className="dialog-backdrop" {...closeOnBackdrop(onClose)}>
       <div className="dialog prop-kinds-dialog" onClick={(e) => e.stopPropagation()} style={{ width: 'min(880px, 95vw)' }}>
         <div className="dialog-title">Prop Kinds — {activeWorldSet.name}</div>
         <p style={{ color: '#888', fontSize: 12, margin: '0 0 8px' }}>

@@ -13,6 +13,7 @@ import { useCeilingContext } from './useCeilings';
 import { useWorldFrame } from './useWorldFrame';
 import { formatWorld, pixelToWorld } from '../utils/worldCoords';
 import { wrapPixelX } from '../utils/worldWrap';
+import { describeMapName, parseLevelMapName } from '../utils/floorPlans';
 
 export const StatusBar: React.FC = () => {
   const { mapData, mapName, mapWorldSet, isDirty, zoom, heights } = useMapStore();
@@ -58,9 +59,15 @@ export const StatusBar: React.FC = () => {
             <span style={{ color: '#666' }}>{'>'}</span>
           </span>
         )}
-        <span className="status-name">
-          {mapName || 'Untitled'}{isDirty ? ' *' : ''}
-        </span>
+        {parseLevelMapName(mapName) ? (
+          <span className="status-name" title="A floor plan level: edits change every copy of the floor plan">
+            ⌂ {describeMapName(mapName, worldSetStore.floorPlans)}{isDirty ? ' *' : ''}
+          </span>
+        ) : (
+          <span className="status-name">
+            {mapName || 'Untitled'}{isDirty ? ' *' : ''}
+          </span>
+        )}
         <span className="status-map-info">
           {mapData.width}×{mapData.height} tiles
         </span>

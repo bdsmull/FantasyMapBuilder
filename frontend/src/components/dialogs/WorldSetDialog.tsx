@@ -31,6 +31,7 @@ import type { TmjMap } from '../../types/tmj';
 import { ValueField } from '../SpotHeightControls';
 import { formatHeight, parseHeightToCm } from '../../utils/heightGrid';
 import { DEFAULT_SLAB_CM } from '../../utils/ceilings';
+import { closeOnBackdrop } from '../../utils/backdrop';
 
 interface Props {
   onClose: () => void;
@@ -539,7 +540,7 @@ export const WorldSetDialog: React.FC<Props> = ({
   };
 
   return (
-    <div className="dialog-backdrop" onClick={onClose}>
+    <div className="dialog-backdrop" {...closeOnBackdrop(onClose)}>
       <div className="dialog" onClick={(e) => e.stopPropagation()}>
         {view === 'list' && (
           <>

@@ -735,7 +735,8 @@ func _location(map_name: String, layer: String, obj: Dictionary, ppm: float) -> 
 
 
 ## A map's group rules ("locationGroups"): group name -> {min, max}, how many of its locations
-## are used; damaged ones are left out. A group not listed uses exactly one (DEFAULT_GROUP_RULE).
+## are used, or {together}: the chance (0-1) that all of them are used, else none. Damaged ones
+## are left out. A group not listed uses exactly one (DEFAULT_GROUP_RULE).
 func group_rules(map_name: String) -> Dictionary:
 	var d = map_data(map_name)
 	return read_group_rules(d) if d != null else {}
@@ -752,6 +753,10 @@ static func read_group_rules(map: Dictionary) -> Dictionary:
 	for group_name in parsed:
 		var rule = parsed[group_name]
 		if typeof(rule) != TYPE_DICTIONARY:
+			continue
+		var together = rule.get("together")
+		if _is_number(together):
+			out[str(group_name)] = {"together": clampf(float(together), 0.0, 1.0)}
 			continue
 		var lo = rule.get("min")
 		var hi = rule.get("max")
@@ -868,6 +873,11 @@ static func _roll_with(rnd: Mulberry32, locs: Array, rules: Dictionary) -> Array
 			if loc.chance > 0.0:
 				left.append(loc)
 		var rule: Dictionary = rules.get(group_name, DEFAULT_GROUP_RULE)
+		if rule.has("together"):
+			if rnd.next() < float(rule["together"]):
+				for loc in left:
+					used[loc.id] = true
+			continue
 		var lo := mini(int(rule["min"]), left.size())
 		var hi := mini(int(rule["max"]), left.size())
 		var count := lo + int(floor(rnd.next() * (hi - lo + 1)))

@@ -55,7 +55,7 @@ small and readable.
 | Object (polyline) | type | — | Line class ID, e.g. `major-road`, `river` ([Roads & Rivers](roads-rivers.md)); `contour` is a contour line instead |
 | Object (polyline) | `widths` | string | Width in meters per point, comma-separated; blank = class width (e.g. `",,25,40"`) |
 | Object (polyline) | `refines` | string | `<map>#<object id>` of the line this one refines |
-| Map | `locationGroups` | string | JSON: how many of each group's prop locations are used, `{ "<group>": { "min": 1, "max": 3 } }`; a group not listed uses exactly one ([Prop locations](#prop-locations)) |
+| Map | `locationGroups` | string | JSON: how many of each group's prop locations are used, `{ "<group>": { "min": 1, "max": 3 } }`, or `{ "<group>": { "together": 0.5 } }` for all or none with that chance; a group not listed uses exactly one ([Prop locations](#prop-locations)) |
 | Object (point or rectangle) | type | — | A prop location's kind ID, e.g. `chest` ([Prop locations](props.md)) |
 | Object (point or rectangle) | `chance` | float | How likely the location is used, 0–1; absent = 1 (always) |
 | Object (point or rectangle) | `group` | string | The group it's chosen with |
@@ -78,15 +78,19 @@ polygons, polylines, ellipses, tile objects (`gid`) and text objects. Read it as
 - **Chance:** the `chance` property when it's a number, kept within 0–1; otherwise (absent,
   text) 1.
 - **Group:** the `group` property when it's text, trimmed; otherwise none.
-- **Group rules:** the map's `locationGroups` property. A rule counts when its `min` and `max`
-  are finite numbers with 0 ≤ `min` ≤ `max` (rounded down); a group without one uses exactly one.
+- **Group rules:** the map's `locationGroups` property. A rule with a finite number `together` is
+  an **all together** rule: that's its chance, kept within 0–1, and any `min` and `max` don't
+  count. Otherwise a rule counts when its `min` and `max` are finite numbers with
+  0 ≤ `min` ≤ `max` (rounded down); a group without one uses exactly one.
 - **Footprint in meters:** divide by the map's pixels per meter: the mean of the cell pitch
   across and down (the distance between cell centres, in pixels), divided by the
   [cell size](world-coordinates.md#1-cell-size).
 
 **What the rules mean.** A location not in a group is used with probability `chance`. For each
 group, a client uses between `min` and `max` of its locations (at most as many as it has), and
-picks which with `chance` as each one's weight; a location with chance 0 is never used.
+picks which with `chance` as each one's weight. A group with an all together rule is used whole
+with its rule's chance, or not at all; its locations' own chances don't count. In either kind
+of group, a location with chance 0 is never used.
 
 #### The default chooser
 
@@ -100,7 +104,8 @@ gives the same answer everywhere for the same seed and map:
 3. Each location **not in a group**, in that order: one draw. It's used if the draw is below its
    chance.
 4. Then each **group**, in the order its first location comes: its candidates are its locations
-   with a chance above 0, in ID order. Cap the rule's `min` and `max` at the number of
+   with a chance above 0, in ID order. If its rule is **all together**: one draw; all the
+   candidates are used if the draw is below the rule's `together`, else none. Otherwise, cap the rule's `min` and `max` at the number of
    candidates; one draw gives how many are used: `min + floor(draw × (max − min + 1))`. Then for
    each one used: add up the candidates' chances (in order), make one draw, multiply it by the
    total, and take the first candidate whose running total of chances is above that. Remove it

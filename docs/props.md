@@ -38,15 +38,24 @@ Every field applies as you type, and each visit to a field is one undo step.
 ## Groups
 
 A **group** is a set of locations a game chooses among together. The panel's **Groups** section
-sets how many of each group's locations are used: **use 1 – 1 of 4** means exactly one of the
-four. A new group uses exactly one.
+sets how each group is used:
 
-- "Exactly one of these 4 chests": put the chests in one group, **use 1 – 1**.
-- "One to three of these beds": **use 1 – 3**.
-- "A table *or* a bed here": put a table and a bed at the same spot, in one group, **use 1 – 1**.
+- **Use some**, with the fewest and the most: **1 – 1** means exactly one of them. A new group
+  uses exactly one.
+- **All together**, with a chance: every one of them is used, or none is.
 
-Within a group, the **chance** of each location is its weight: a location at 50% is picked half
-as often as one at 100%, and one at 0% never. Renaming a group in the **Groups** section renames
+For example:
+
+- "Exactly one of these 4 chests": put the chests in one group, **Use some 1 – 1**.
+- "One to three of these beds": **Use some 1 – 3**.
+- "A table *or* a bed here": put a table and a bed at the same spot, in one group, **Use some 1 – 1**.
+- "A trapdoor and the lever that opens it, half the time": put both in one group,
+  **All together 50%**. There's never a lever without its trapdoor.
+
+In a group that uses some, the **chance** of each location is its weight: a location at 50% is
+picked half as often as one at 100%. In a group used all together, only the group's chance
+counts. When you switch a group to **All together**, it starts with its locations' chance if
+they all have the same one, else 100%. In both, a location at 0% is never used. Renaming a group in the **Groups** section renames
 it on every location in it.
 
 Groups belong to one map. Rules across maps ("at most three taverns in this town") aren't

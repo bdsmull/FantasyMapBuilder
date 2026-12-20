@@ -1,0 +1,489 @@
+{
+  "type": "map",
+  "version": "1.10",
+  "tiledversion": "1.11.0",
+  "orientation": "orthogonal",
+  "renderorder": "right-down",
+  "width": 5,
+  "height": 4,
+  "tilewidth": 32,
+  "tileheight": 32,
+  "infinite": false,
+  "nextlayerid": 3,
+  "nextobjectid": 21,
+  "tilesets": [],
+  "layers": [
+    {
+      "type": "tilelayer",
+      "id": 1,
+      "name": "Ground",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "width": 5,
+      "height": 4,
+      "data": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "objectgroup",
+      "id": 2,
+      "name": "Props",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "draworder": "topdown",
+      "objects": [
+        {
+          "id": 1,
+          "name": "",
+          "type": "trapdoor",
+          "x": 16,
+          "y": 16,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "chance",
+              "type": "float",
+              "value": 0.5
+            },
+            {
+              "name": "group",
+              "type": "string",
+              "value": "Secret"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "name": "",
+          "type": "npc",
+          "x": 48,
+          "y": 16,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "group",
+              "type": "string",
+              "value": "Ambush"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "name": "",
+          "type": "barrel",
+          "x": 80,
+          "y": 16,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "chance",
+              "type": "float",
+              "value": 0.5
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "name": "",
+          "type": "lever",
+          "x": 112,
+          "y": 16,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "chance",
+              "type": "float",
+              "value": 0.9
+            },
+            {
+              "name": "group",
+              "type": "string",
+              "value": "Secret"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "name": "",
+          "type": "npc",
+          "x": 144,
+          "y": 16,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "chance",
+              "type": "float",
+              "value": 0.1
+            },
+            {
+              "name": "group",
+              "type": "string",
+              "value": "Ambush"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "name": "",
+          "type": "npc",
+          "x": 16,
+          "y": 48,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "chance",
+              "type": "float",
+              "value": 0.0
+            },
+            {
+              "name": "group",
+              "type": "string",
+              "value": "Ambush"
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "name": "",
+          "type": "light",
+          "x": 48,
+          "y": 48,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "group",
+              "type": "string",
+              "value": "Always"
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "name": "",
+          "type": "light",
+          "x": 80,
+          "y": 48,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "chance",
+              "type": "float",
+              "value": 0.2
+            },
+            {
+              "name": "group",
+              "type": "string",
+              "value": "Always"
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "name": "",
+          "type": "altar",
+          "x": 112,
+          "y": 48,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "group",
+              "type": "string",
+              "value": "Never"
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "name": "",
+          "type": "altar",
+          "x": 144,
+          "y": 48,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "group",
+              "type": "string",
+              "value": "Never"
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "name": "",
+          "type": "chest",
+          "x": 16,
+          "y": 80,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "group",
+              "type": "string",
+              "value": "Both"
+            }
+          ]
+        },
+        {
+          "id": 12,
+          "name": "",
+          "type": "chest",
+          "x": 48,
+          "y": 80,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "group",
+              "type": "string",
+              "value": "Both"
+            }
+          ]
+        },
+        {
+          "id": 13,
+          "name": "",
+          "type": "bed",
+          "x": 80,
+          "y": 80,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "group",
+              "type": "string",
+              "value": "Text"
+            }
+          ]
+        },
+        {
+          "id": 14,
+          "name": "",
+          "type": "bed",
+          "x": 112,
+          "y": 80,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "group",
+              "type": "string",
+              "value": "Text"
+            }
+          ]
+        },
+        {
+          "id": 15,
+          "name": "",
+          "type": "bed",
+          "x": 144,
+          "y": 80,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "group",
+              "type": "string",
+              "value": "Text"
+            }
+          ]
+        },
+        {
+          "id": 16,
+          "name": "",
+          "type": "crate",
+          "x": 16,
+          "y": 112,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "group",
+              "type": "string",
+              "value": "Broken"
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "name": "",
+          "type": "crate",
+          "x": 48,
+          "y": 112,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "group",
+              "type": "string",
+              "value": "Broken"
+            }
+          ]
+        },
+        {
+          "id": 18,
+          "name": "",
+          "type": "rug",
+          "x": 80,
+          "y": 112,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "chance",
+              "type": "float",
+              "value": 0.5
+            },
+            {
+              "name": "group",
+              "type": "string",
+              "value": "Loose"
+            }
+          ]
+        },
+        {
+          "id": 19,
+          "name": "",
+          "type": "rug",
+          "x": 112,
+          "y": 112,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "group",
+              "type": "string",
+              "value": "Loose"
+            }
+          ]
+        },
+        {
+          "id": 20,
+          "name": "",
+          "type": "spawn",
+          "x": 144,
+          "y": 112,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "chance",
+              "type": "float",
+              "value": 0.5
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "properties": [
+    {
+      "name": "scale",
+      "type": "string",
+      "value": "room"
+    },
+    {
+      "name": "metersPerUnit",
+      "type": "float",
+      "value": 1.0
+    },
+    {
+      "name": "locationGroups",
+      "type": "string",
+      "value": "{\"Secret\": {\"together\": 0.5}, \"Ambush\": {\"together\": 0.7}, \"Always\": {\"together\": 3}, \"Never\": {\"together\": -1}, \"Both\": {\"together\": 0.25, \"min\": 1, \"max\": 1}, \"Text\": {\"together\": \"0.5\", \"min\": 2, \"max\": 2}, \"Broken\": {\"together\": null}}"
+    }
+  ]
+}

@@ -11,7 +11,7 @@ cd frontend && npm ci
 
 ## Running the tests
 
-**Python** (395 tests: models, TMJ I/O, API, and the `clients/python` library):
+**Python** (398 tests: models, TMJ I/O, API, and the `clients/python` library):
 
 ```bash
 pytest
@@ -19,7 +19,7 @@ pytest
 pytest --cov=map_editor --cov=server --cov-report=term-missing
 ```
 
-**Frontend** (731 Vitest tests):
+**Frontend** (733 Vitest tests):
 
 ```bash
 cd frontend
@@ -28,7 +28,7 @@ npm run test:watch    # watch mode
 npx tsc --noEmit -p . # type check (also part of npm run build)
 ```
 
-**Godot addon** (world coordinates, regions and prop locations, 971 checks; needs Godot 4):
+**Godot addon** (world coordinates, regions and prop locations, 1129 checks; needs Godot 4):
 
 ```bash
 godot --headless --path clients/godot --import

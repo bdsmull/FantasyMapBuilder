@@ -12,8 +12,9 @@
  * - **Footprint:** the rectangle's size: `w` across the facing (its width), `l` along it
  *   (its height).
  * - **Chance** (property `chance`, 0–1, left out when 1) and **group** (property `group`).
- * - **Group rules:** on the map, property `locationGroups`: JSON `{ "<group>": { "min": n, "max": n } }`.
- *   A group with no rule uses exactly one of its locations.
+ * - **Group rules:** on the map, property `locationGroups`: JSON `{ "<group>": { "min": n, "max": n } }`,
+ *   or `{ "<group>": { "together": chance } }` for all of them or none. A group with no rule uses
+ *   exactly one of its locations.
  */
 
 import type { TmjMap, TmjObject, TmjProperty } from '../types/tmj';
@@ -51,11 +52,18 @@ export interface Location {
   object: TmjObject;
 }
 
-/** How many of a group's locations a client uses. */
-export interface GroupRule { min: number; max: number }
+/** A group rule: how many of the group's locations are used. */
+export interface CountRule { min: number; max: number }
+/** A group rule: all of the group's locations are used, with this chance (0–1), or none. */
+export interface TogetherRule { together: number }
+export type GroupRule = CountRule | TogetherRule;
 
 /** The rule for a group that has none stored: exactly one of its locations. */
-export const DEFAULT_GROUP_RULE: GroupRule = { min: 1, max: 1 };
+export const DEFAULT_GROUP_RULE: CountRule = { min: 1, max: 1 };
+
+export function isTogether(rule: GroupRule): rule is TogetherRule {
+  return 'together' in rule;
+}
 
 const _OTHER_TYPES = new Set([SPOT_TYPE, WATER_TYPE, WORLD_ORIGIN_TYPE, CONTOUR_TYPE, CEILING_TYPE]);
 
@@ -198,8 +206,10 @@ export function readGroupRules(map: TmjMap): Record<string, GroupRule> {
     if (!parsed || typeof parsed !== 'object') return {};
     const out: Record<string, GroupRule> = {};
     for (const [name, r] of Object.entries(parsed as Record<string, unknown>)) {
-      const rule = r as { min?: unknown; max?: unknown };
-      if (typeof rule?.min === 'number' && typeof rule?.max === 'number' && Number.isFinite(rule.max) && rule.min >= 0 && rule.max >= rule.min) {
+      const rule = r as { min?: unknown; max?: unknown; together?: unknown };
+      if (typeof rule?.together === 'number' && Number.isFinite(rule.together)) {
+        out[name] = { together: Math.min(1, Math.max(0, rule.together)) };
+      } else if (typeof rule?.min === 'number' && typeof rule?.max === 'number' && Number.isFinite(rule.max) && rule.min >= 0 && rule.max >= rule.min) {
         out[name] = { min: Math.floor(rule.min), max: Math.floor(rule.max) };
       }
     }
@@ -217,10 +227,19 @@ export function groupRule(rules: Record<string, GroupRule>, group: string): Grou
 /** Map properties with one group's rule set (null: back to the default, exactly one). */
 export function withGroupRule(properties: TmjProperty[] | undefined, rules: Record<string, GroupRule>, group: string, rule: GroupRule | null): TmjProperty[] {
   const next = { ...rules };
-  if (rule && (rule.min !== DEFAULT_GROUP_RULE.min || rule.max !== DEFAULT_GROUP_RULE.max)) next[group] = rule;
+  if (rule && (isTogether(rule) || rule.min !== DEFAULT_GROUP_RULE.min || rule.max !== DEFAULT_GROUP_RULE.max)) next[group] = rule;
   else delete next[group];
   const rest = (properties ?? []).filter((p) => p.name !== GROUPS_MAP_PROPERTY);
   return Object.keys(next).length ? [...rest, { name: GROUPS_MAP_PROPERTY, type: 'string', value: JSON.stringify(next) }] : rest;
+}
+
+/**
+ * The chance a group starts with when its locations are set to be used all together: theirs, if
+ * they share one (a trapdoor and a lever both at 50%), else always.
+ */
+export function startingTogether(members: Location[]): number {
+  const chances = new Set(members.map((l) => l.chance));
+  return chances.size === 1 ? [...chances][0] : 1;
 }
 
 /** The map's groups in use: name → how many locations are in it, by name. */

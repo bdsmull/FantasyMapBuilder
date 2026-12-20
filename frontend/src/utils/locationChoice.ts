@@ -9,7 +9,8 @@
  * 2. Locations are taken in order of object ID.
  * 3. Each location not in a group: one draw; it's used if the draw is below its chance.
  * 4. Each group, in order of its first location: its candidates are its locations with a
- *    chance above 0. With its rule (min, max), each capped at the number of candidates, one
+ *    chance above 0. If its rule is all together: one draw; all of them are used if the draw is
+ *    below the rule's chance, else none. Otherwise, with its rule (min, max), each capped at the number of candidates, one
  *    draw sets how many are used: min + floor(draw × (max − min + 1)). Then, for each one used,
  *    one draw picks among the candidates left, weighted by chance: the first whose running
  *    total of chances (in ID order) is above draw × the total.
@@ -22,7 +23,7 @@
  */
 
 import type { TmjMap } from '../types/tmj';
-import { groupRule, readGroupRules, readLocations } from './locations';
+import { groupRule, isTogether, readGroupRules, readLocations } from './locations';
 import type { GroupRule, Location } from './locations';
 
 /** 32-bit FNV-1a hash of a text's UTF-8 bytes. */
@@ -65,6 +66,10 @@ function rollWith(rnd: Mulberry32, locations: Location[], rules: Record<string, 
   for (const [group, members] of groups) {
     const left = members.filter((l) => l.chance > 0);
     const rule = groupRule(rules, group);
+    if (isTogether(rule)) {
+      if (rnd.next() < rule.together) for (const l of left) used.add(l.id);
+      continue;
+    }
     const lo = Math.min(rule.min, left.length), hi = Math.min(rule.max, left.length);
     const count = lo + Math.floor(rnd.next() * (hi - lo + 1));
     for (let n = 0; n < count; n++) {

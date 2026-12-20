@@ -671,6 +671,505 @@
           ]
         }
       ]
+    },
+    "vault": {
+      "pixelsPerMeter": 32,
+      "groupRules": {
+        "Secret": {
+          "together": 0.5
+        },
+        "Ambush": {
+          "together": 0.7
+        },
+        "Always": {
+          "together": 1
+        },
+        "Never": {
+          "together": 0
+        },
+        "Both": {
+          "together": 0.25
+        },
+        "Text": {
+          "min": 2,
+          "max": 2
+        }
+      },
+      "groups": {
+        "Always": 2,
+        "Ambush": 3,
+        "Both": 2,
+        "Broken": 2,
+        "Loose": 2,
+        "Never": 2,
+        "Secret": 2,
+        "Text": 3
+      },
+      "locations": [
+        {
+          "id": 1,
+          "layer": "Props",
+          "name": "",
+          "kind": "trapdoor",
+          "pixel": [
+            16,
+            16
+          ],
+          "world": null,
+          "facing": 0,
+          "footprint": null,
+          "chance": 0.5,
+          "group": "Secret",
+          "properties": {}
+        },
+        {
+          "id": 2,
+          "layer": "Props",
+          "name": "",
+          "kind": "npc",
+          "pixel": [
+            48,
+            16
+          ],
+          "world": null,
+          "facing": 0,
+          "footprint": null,
+          "chance": 1,
+          "group": "Ambush",
+          "properties": {}
+        },
+        {
+          "id": 3,
+          "layer": "Props",
+          "name": "",
+          "kind": "barrel",
+          "pixel": [
+            80,
+            16
+          ],
+          "world": null,
+          "facing": 0,
+          "footprint": null,
+          "chance": 0.5,
+          "group": "",
+          "properties": {}
+        },
+        {
+          "id": 4,
+          "layer": "Props",
+          "name": "",
+          "kind": "lever",
+          "pixel": [
+            112,
+            16
+          ],
+          "world": null,
+          "facing": 0,
+          "footprint": null,
+          "chance": 0.9,
+          "group": "Secret",
+          "properties": {}
+        },
+        {
+          "id": 5,
+          "layer": "Props",
+          "name": "",
+          "kind": "npc",
+          "pixel": [
+            144,
+            16
+          ],
+          "world": null,
+          "facing": 0,
+          "footprint": null,
+          "chance": 0.1,
+          "group": "Ambush",
+          "properties": {}
+        },
+        {
+          "id": 6,
+          "layer": "Props",
+          "name": "",
+          "kind": "npc",
+          "pixel": [
+            16,
+            48
+          ],
+          "world": null,
+          "facing": 0,
+          "footprint": null,
+          "chance": 0,
+          "group": "Ambush",
+          "properties": {}
+        },
+        {
+          "id": 7,
+          "layer": "Props",
+          "name": "",
+          "kind": "light",
+          "pixel": [
+            48,
+            48
+          ],
+          "world": null,
+          "facing": 0,
+          "footprint": null,
+          "chance": 1,
+          "group": "Always",
+          "properties": {}
+        },
+        {
+          "id": 8,
+          "layer": "Props",
+          "name": "",
+          "kind": "light",
+          "pixel": [
+            80,
+            48
+          ],
+          "world": null,
+          "facing": 0,
+          "footprint": null,
+          "chance": 0.2,
+          "group": "Always",
+          "properties": {}
+        },
+        {
+          "id": 9,
+          "layer": "Props",
+          "name": "",
+          "kind": "altar",
+          "pixel": [
+            112,
+            48
+          ],
+          "world": null,
+          "facing": 0,
+          "footprint": null,
+          "chance": 1,
+          "group": "Never",
+          "properties": {}
+        },
+        {
+          "id": 10,
+          "layer": "Props",
+          "name": "",
+          "kind": "altar",
+          "pixel": [
+            144,
+            48
+          ],
+          "world": null,
+          "facing": 0,
+          "footprint": null,
+          "chance": 1,
+          "group": "Never",
+          "properties": {}
+        },
+        {
+          "id": 11,
+          "layer": "Props",
+          "name": "",
+          "kind": "chest",
+          "pixel": [
+            16,
+            80
+          ],
+          "world": null,
+          "facing": 0,
+          "footprint": null,
+          "chance": 1,
+          "group": "Both",
+          "properties": {}
+        },
+        {
+          "id": 12,
+          "layer": "Props",
+          "name": "",
+          "kind": "chest",
+          "pixel": [
+            48,
+            80
+          ],
+          "world": null,
+          "facing": 0,
+          "footprint": null,
+          "chance": 1,
+          "group": "Both",
+          "properties": {}
+        },
+        {
+          "id": 13,
+          "layer": "Props",
+          "name": "",
+          "kind": "bed",
+          "pixel": [
+            80,
+            80
+          ],
+          "world": null,
+          "facing": 0,
+          "footprint": null,
+          "chance": 1,
+          "group": "Text",
+          "properties": {}
+        },
+        {
+          "id": 14,
+          "layer": "Props",
+          "name": "",
+          "kind": "bed",
+          "pixel": [
+            112,
+            80
+          ],
+          "world": null,
+          "facing": 0,
+          "footprint": null,
+          "chance": 1,
+          "group": "Text",
+          "properties": {}
+        },
+        {
+          "id": 15,
+          "layer": "Props",
+          "name": "",
+          "kind": "bed",
+          "pixel": [
+            144,
+            80
+          ],
+          "world": null,
+          "facing": 0,
+          "footprint": null,
+          "chance": 1,
+          "group": "Text",
+          "properties": {}
+        },
+        {
+          "id": 16,
+          "layer": "Props",
+          "name": "",
+          "kind": "crate",
+          "pixel": [
+            16,
+            112
+          ],
+          "world": null,
+          "facing": 0,
+          "footprint": null,
+          "chance": 1,
+          "group": "Broken",
+          "properties": {}
+        },
+        {
+          "id": 17,
+          "layer": "Props",
+          "name": "",
+          "kind": "crate",
+          "pixel": [
+            48,
+            112
+          ],
+          "world": null,
+          "facing": 0,
+          "footprint": null,
+          "chance": 1,
+          "group": "Broken",
+          "properties": {}
+        },
+        {
+          "id": 18,
+          "layer": "Props",
+          "name": "",
+          "kind": "rug",
+          "pixel": [
+            80,
+            112
+          ],
+          "world": null,
+          "facing": 0,
+          "footprint": null,
+          "chance": 0.5,
+          "group": "Loose",
+          "properties": {}
+        },
+        {
+          "id": 19,
+          "layer": "Props",
+          "name": "",
+          "kind": "rug",
+          "pixel": [
+            112,
+            112
+          ],
+          "world": null,
+          "facing": 0,
+          "footprint": null,
+          "chance": 1,
+          "group": "Loose",
+          "properties": {}
+        },
+        {
+          "id": 20,
+          "layer": "Props",
+          "name": "",
+          "kind": "spawn",
+          "pixel": [
+            144,
+            112
+          ],
+          "world": null,
+          "facing": 0,
+          "footprint": null,
+          "chance": 0.5,
+          "group": "",
+          "properties": {}
+        }
+      ],
+      "choices": [
+        {
+          "seed": "1",
+          "used": [
+            1,
+            2,
+            4,
+            5,
+            7,
+            8,
+            13,
+            14,
+            17,
+            18
+          ]
+        },
+        {
+          "seed": "2",
+          "used": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            7,
+            8,
+            11,
+            12,
+            13,
+            15,
+            16,
+            19,
+            20
+          ]
+        },
+        {
+          "seed": "3",
+          "used": [
+            2,
+            5,
+            7,
+            8,
+            13,
+            15,
+            17,
+            19
+          ]
+        },
+        {
+          "seed": "42",
+          "used": [
+            2,
+            5,
+            7,
+            8,
+            13,
+            14,
+            17,
+            19
+          ]
+        },
+        {
+          "seed": "1234567",
+          "used": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            7,
+            8,
+            13,
+            14,
+            17,
+            18,
+            20
+          ]
+        },
+        {
+          "seed": "tavern",
+          "used": [
+            2,
+            5,
+            7,
+            8,
+            14,
+            15,
+            16,
+            19,
+            20
+          ]
+        },
+        {
+          "seed": "The Prancing Pony",
+          "used": [
+            2,
+            3,
+            5,
+            7,
+            8,
+            14,
+            15,
+            17,
+            18
+          ]
+        },
+        {
+          "seed": "Ünïcödé ⚔",
+          "used": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            7,
+            8,
+            13,
+            14,
+            16,
+            19,
+            20
+          ]
+        },
+        {
+          "seed": "",
+          "used": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            7,
+            8,
+            11,
+            12,
+            14,
+            15,
+            17,
+            19,
+            20
+          ]
+        }
+      ]
     }
   },
   "rolls": [
@@ -836,6 +1335,69 @@
         [],
         [
           12
+        ]
+      ]
+    },
+    {
+      "seed": "7",
+      "map": "vault",
+      "rolls": [
+        [
+          1,
+          2,
+          3,
+          4,
+          5,
+          7,
+          8,
+          13,
+          15,
+          16,
+          19
+        ],
+        [
+          2,
+          5,
+          7,
+          8,
+          11,
+          12,
+          13,
+          14,
+          16,
+          19,
+          20
+        ],
+        [
+          7,
+          8,
+          13,
+          14,
+          17,
+          18
+        ],
+        [
+          7,
+          8,
+          14,
+          15,
+          17,
+          19,
+          20
+        ],
+        [
+          1,
+          2,
+          3,
+          4,
+          5,
+          7,
+          8,
+          13,
+          15,
+          17,
+          19,
+          20
         ]
       ]
     }

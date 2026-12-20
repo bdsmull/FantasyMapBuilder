@@ -62,7 +62,7 @@ def test_locations(ws, name):
 @pytest.mark.parametrize("name", sorted(EXPECTED["maps"]))
 def test_group_rules(ws, name):
     want = EXPECTED["maps"][name]["groupRules"]
-    assert ws.group_rules(name) == {g: GroupRule(r["min"], r["max"]) for g, r in want.items()}
+    assert ws.group_rules(name) == {g: GroupRule(**r) for g, r in want.items()}
 
 
 @pytest.mark.parametrize("name", sorted(EXPECTED["maps"]))
@@ -82,6 +82,8 @@ def test_the_chooser_takes_any_list(ws):
     assert len(used) == 1 and DEFAULT_GROUP_RULE == GroupRule(1, 1)
     assert choose_among(locs, {"Patrons": GroupRule(2, 3)}, "x", "cellar") != []
     assert len(choose_among(locs, {"Patrons": GroupRule(5, 9)}, "x", "cellar")) == 3  # capped at what there is
+    assert len(choose_among(locs, {"Patrons": GroupRule(together=1)}, "x", "cellar")) == 3  # all together…
+    assert choose_among(locs, {"Patrons": GroupRule(together=0)}, "x", "cellar") == []  # …or none
 
 
 def test_maps_without_locations(ws):

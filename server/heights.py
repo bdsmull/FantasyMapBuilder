@@ -22,6 +22,8 @@ from typing import Optional
 
 from PIL import Image
 
+from server import floorplans
+
 HEIGHTS_DIR = "heights"
 HEIGHTS_PROPERTY = "heights"
 
@@ -33,11 +35,14 @@ def sample_grid(map_data: dict) -> tuple[int, int]:
 
 
 def heights_path(world_set_dir: Path, map_name: str) -> Path:
-    return world_set_dir / HEIGHTS_DIR / f"{map_name}.tif"
+    """A map's heights file; a floor plan level's (``House A@0``) is in its plan's folder."""
+    base = floorplans.heights_base(world_set_dir, map_name)
+    return base.with_name(f"{base.name}.tif")
 
 
 def mask_path(world_set_dir: Path, map_name: str) -> Path:
-    return world_set_dir / HEIGHTS_DIR / f"{map_name}.mask.png"
+    base = floorplans.heights_base(world_set_dir, map_name)
+    return base.with_name(f"{base.name}.mask.png")
 
 
 def property_value(map_name: str) -> str:
@@ -57,8 +62,7 @@ def write_heights(world_set_dir: Path, map_name: str, cols: int, rows: int,
     """Store heights (little-endian int32 centimeters) and mask (one byte per sample)."""
     if len(heights_le) != cols * rows * 4 or len(mask) != cols * rows:
         raise ValueError("height data does not match the sample grid")
-    folder = world_set_dir / HEIGHTS_DIR
-    folder.mkdir(parents=True, exist_ok=True)
+    heights_path(world_set_dir, map_name).parent.mkdir(parents=True, exist_ok=True)
     image = Image.frombytes("I", (cols, rows), heights_le, "raw", "I;32")
     image.save(heights_path(world_set_dir, map_name), "TIFF", compression="tiff_adobe_deflate")
     mask_image = Image.frombytes("L", (cols, rows), bytes(255 if b else 0 for b in mask))

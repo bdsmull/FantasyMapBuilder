@@ -80,13 +80,13 @@ function withHeights(tiles: TmjTileEntry[]): TmjTileEntry[] {
   });
 }
 
-/** 32 tiles of ground, water, floors, walls and objects, for detailed maps (Site scale and smaller). */
+/** 29 tiles of ground, water, floors, walls and objects, for detailed maps (Site scale and smaller). */
 export const FINE_DETAIL_TILESET: TmjTileset = {
   firstgid: 1,
   name: 'Fine Detail',
   tilewidth: 32,
   tileheight: 32,
-  tilecount: 32,
+  tilecount: 29,
   columns: 8,
   image: '',
   imagewidth: 256,
@@ -121,9 +121,8 @@ export const FINE_DETAIL_TILESET: TmjTileset = {
     t(26, 'Rock',            120, 110, 100, 'OBJECT', 'k'),
     t(27, 'Bridge',          170, 110,  50, 'OBJECT', 'a'),
     t(28, 'Stairs',          200, 195, 180, 'OBJECT', 'U'),
-    t(29, 'Door',            140, 100,  60, 'OBJECT', 'E'),
-    t(30, 'Chest',           200, 170,  50, 'OBJECT', 'x'),
-    t(31, 'Spawn',           255,  80, 180, 'SPECIAL', 'A'),
+    // Doors, chests and spawn points are prop locations now (Points tool, #85), not tiles.
+    // World sets made before keep their copy with tiles 29-31, which their maps may use.
   ]),
 };
 

@@ -29,6 +29,7 @@ from fastapi import APIRouter, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 
 from server import data_dir as dd
+from server import floorplans as fp
 from server import heights as hs
 from server.map_scales import has_own_units, stamp_cell_size
 from server.tileset_files import externalize_tilesets, inline_tilesets
@@ -52,7 +53,8 @@ def restamp_cell_sizes(world_set_dir: Path, units: Optional[str]) -> list[str]:
     world set's default units change). Returns the maps changed.
     """
     changed = []
-    for path in sorted((world_set_dir / "maps").glob("*.tmj")):
+    levels = sorted((world_set_dir / fp.FLOORPLANS_DIR).glob(f"*/{fp.LEVELS_DIR}/*.tmj"))
+    for path in [*sorted((world_set_dir / "maps").glob("*.tmj")), *levels]:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -62,7 +64,7 @@ def restamp_cell_sizes(world_set_dir: Path, units: Optional[str]) -> list[str]:
         stamped = stamp_cell_size(data, units)
         if stamped != data:
             path.write_text(format_tmj(stamped), encoding="utf-8")
-            changed.append(path.stem)
+            changed.append(fp.level_name(path.parent.parent.name, int(path.stem)) if path.parent.name == fp.LEVELS_DIR else path.stem)
     return changed
 
 
@@ -74,9 +76,17 @@ def _maps_dir(world_set: str) -> Path:
 
 
 def _map_path(world_set: str, name: str) -> Path:
-    """Resolve a map name to its .tmj path, raising 400/404 as appropriate."""
-    stem = dd.check_name(name.removesuffix(".tmj"), "map")
-    return _maps_dir(world_set) / f"{stem}.tmj"
+    """
+    Resolve a map name to its .tmj path, raising 400/404 as appropriate. A floor plan
+    level (``House A@0``, server/floorplans.py) resolves to its plan's folder; the plan
+    must exist.
+    """
+    folder = dd.existing_world_set_dir(world_set)
+    level = fp.split_level(name.removesuffix(".tmj"))
+    if level is None:
+        return _maps_dir(world_set) / f"{dd.check_name(name.removesuffix('.tmj'), 'map')}.tmj"
+    fp.existing_manifest(folder, level[0])
+    return fp.map_file(folder, name)
 
 
 def _existing_map_path(world_set: str, name: str) -> Path:
@@ -154,7 +164,7 @@ async def upload_map(world_set: str, file: UploadFile):
     """Upload a .tmj file. The filename (without extension) becomes the map name."""
     if not file.filename:
         raise HTTPException(status_code=400, detail="No filename provided")
-    path = _map_path(world_set, Path(file.filename).stem)
+    path = _maps_dir(world_set) / f"{dd.check_name(Path(file.filename).stem, 'map')}.tmj"
     content = await file.read()
     # Validate it is valid JSON before saving
     try:
@@ -169,8 +179,9 @@ async def upload_map(world_set: str, file: UploadFile):
 def get_map(world_set: str, name: str):
     """Load a .tmj file and return its JSON content, with external tilesets inlined."""
     path = _existing_map_path(world_set, name)
-    data = json.loads(path.read_text(encoding="utf-8"))
-    return JSONResponse(content=inline_tilesets(data, path.parent.parent, path.parent.parent.name))
+    world_set_dir = dd.existing_world_set_dir(world_set)
+    data = fp.level_from_disk(json.loads(path.read_text(encoding="utf-8")), name.removesuffix(".tmj"))
+    return JSONResponse(content=inline_tilesets(data, world_set_dir, world_set_dir.name))
 
 
 @router.post("/world_sets/{world_set}/maps/{name}", status_code=200)
@@ -183,19 +194,30 @@ async def save_map(world_set: str, name: str, request_body: dict):
     ``metersPerUnit`` property (see server/map_scales.py).
     """
     path = _map_path(world_set, name)
-    world_set_dir = path.parent.parent
+    world_set_dir = dd.existing_world_set_dir(world_set)
     body = stamp_cell_size(request_body, world_set_units(world_set_dir))
     on_disk, refs = externalize_tilesets(body, world_set_dir, world_set_dir.name)
-    path.write_text(format_tmj(on_disk), encoding="utf-8")
-    return {"saved": path.stem, "tilesets": refs}
+    stem = name.removesuffix(".tmj")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(format_tmj(fp.level_to_disk(on_disk, stem)), encoding="utf-8")
+    fp.note_level_saved(world_set_dir, stem, body)
+    return {"saved": stem if fp.split_level(stem) else path.stem, "tilesets": refs}
 
 
 @router.delete("/world_sets/{world_set}/maps/{name}", status_code=200)
 def delete_map(world_set: str, name: str):
-    """Delete a saved map file, and its elevation if it has one."""
+    """
+    Delete a saved map file, and its elevation if it has one. Deleting a floor plan level
+    renumbers the levels beyond it; ``moved`` ({old z: new z}) lists them.
+    """
     path = _existing_map_path(world_set, name)
+    world_set_dir = dd.existing_world_set_dir(world_set)
+    stem = name.removesuffix(".tmj")
     path.unlink()
-    hs.delete_heights(path.parent.parent, path.stem)
+    hs.delete_heights(world_set_dir, stem)
+    if fp.split_level(stem):
+        moved = fp.note_level_deleted(world_set_dir, stem)
+        return {"deleted": stem, "moved": {str(k): v for k, v in moved.items()}}
     return {"deleted": path.stem}
 
 

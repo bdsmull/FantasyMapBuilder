@@ -11,7 +11,10 @@ describe('terrain symbols', () => {
   it('has a symbol for every code of the built-ins, and draws every symbol for some code', () => {
     const builtinCodes = [...COARSE_DETAIL_TILESET.tiles!, ...FINE_DETAIL_TILESET.tiles!]
       .map((t) => t.properties?.find((p) => p.name === 'code')?.value);
-    expect(Object.keys(SYMBOL_BY_CODE).sort()).toEqual([...new Set(builtinCodes)].sort());
+    // Plus the codes of tiles no longer built in (door, chest, spawn: prop locations now),
+    // which world sets made before still have
+    const retired = ['A', 'E', 'x'];
+    expect(Object.keys(SYMBOL_BY_CODE).sort()).toEqual([...new Set([...builtinCodes, ...retired])].sort());
     expect(new Set(Object.values(SYMBOL_BY_CODE))).toEqual(new Set(TERRAIN_SYMBOLS));
   });
 

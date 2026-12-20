@@ -7,6 +7,7 @@ import { UnitsSelect } from './UnitsSelect';
 import { openMapIsRoot } from '../../tools/pointTool';
 import { SEAM_BLEND_CELLS, seamStepCm, withWrap, wrapProblem, wrapsX, hasSeamTwin } from '../../utils/worldWrap';
 import { formatHeight, hasHeightsProperty } from '../../utils/heightGrid';
+import { closeOnBackdrop } from '../../utils/backdrop';
 
 interface Props {
   onClose: () => void;
@@ -50,7 +51,7 @@ export const MapPropertiesDialog: React.FC<Props> = ({ onClose }) => {
   };
 
   return (
-    <div className="dialog-backdrop" onClick={onClose}>
+    <div className="dialog-backdrop" {...closeOnBackdrop(onClose)}>
       <div className="dialog" onClick={(e) => e.stopPropagation()}>
         <div className="dialog-title">Map Properties</div>
 

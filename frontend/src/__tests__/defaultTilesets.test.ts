@@ -65,9 +65,9 @@ describe('built-in tilesets', () => {
 
   it('Fine Detail gives every tile its own code', () => {
     const fine = codes(FINE_DETAIL_TILESET);
-    expect(Object.keys(fine)).toHaveLength(32);
-    expect(FINE_DETAIL_TILESET.tiles).toHaveLength(32);
-    expect(new Set(Object.values(fine)).size).toBe(32);
+    expect(Object.keys(fine)).toHaveLength(29);
+    expect(FINE_DETAIL_TILESET.tiles).toHaveLength(29);
+    expect(new Set(Object.values(fine)).size).toBe(29);
   });
 
   it('Fine Detail uses a legend letter only on that very type, and no other Coarse Detail letter', () => {

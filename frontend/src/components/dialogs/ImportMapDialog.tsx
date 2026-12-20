@@ -4,6 +4,7 @@ import {
 } from '../../api/client';
 import type { ImportSource, MapImportPlan, TilesetChoice } from '../../api/client';
 import { describeClash, defaultChoices, suggestedName } from '../../utils/importPlan';
+import { closeOnBackdrop } from '../../utils/backdrop';
 
 interface Props {
   /** World set to import into. */
@@ -100,7 +101,7 @@ export const ImportMapDialog: React.FC<Props> = ({ target, onClose, onImported }
   const sourceWorldSet = source && 'worldSet' in source ? source.worldSet : '';
 
   return (
-    <div className="dialog-backdrop" onClick={onClose}>
+    <div className="dialog-backdrop" {...closeOnBackdrop(onClose)}>
       <div className="dialog" onClick={(e) => e.stopPropagation()}>
         <div className="dialog-title">Import Map into {target}</div>
 

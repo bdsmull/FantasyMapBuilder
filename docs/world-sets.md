@@ -278,7 +278,8 @@ Each world set is a folder in the data folder (see [Getting Started](getting-sta
   maps/*.tmj                  every map (Tiled format)
   tilesets/*.tsj, *.png       shared tilesets
   heights/*.tif, *.mask.png   elevation
+  floorplans/<plan>/          the floor plan library (see Floor Plans)
 ```
 
-Tiled can open any map in the folder directly. The `.worldset.json` format is described in
+Tiled can open any map in the folder directly, and any floor plan level. The `.worldset.json` format is described in
 [File Format](file-format.md#world-set-file).

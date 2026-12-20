@@ -264,6 +264,46 @@ packages leave them out. Changing them by hand has no effect on the maps.
 
 ---
 
+## Floor plans
+
+The world set's floor plan library ([Floor Plans](floorplans.md)): one folder per plan.
+
+```
+floorplans/<plan>/
+  <plan>.floorplan.json   manifest
+  levels/<z>.tmj          one map per level: 0 = ground, 1, 2 … above, -1, -2 … below
+  heights/<z>.tif, <z>.mask.png   a level's heights, as for maps
+```
+
+A level is an ordinary Tiled map, with its file references relative to its own folder: its
+tilesets are the world set's (`../../../tilesets/<name>.tsj`) and its `heights` property is
+`../heights/<z>.tif`. The editor and the API name a level `<plan>@<z>` (`House A@0`,
+`House A@-1`) wherever they name a map; `@` is never in a map name.
+
+`<plan>.floorplan.json`:
+
+```json
+{
+  "name": "House A",
+  "version": 1,
+  "type": "house",
+  "levels": [{ "z": -1, "label": "Cellar" }, { "z": 0, "label": "Ground" }, { "z": 1 }],
+  "outline": [
+    { "outer": [[-4, -1], [-1, -1], [-1, 1], [2, 1], [2, 3], [-4, 3]], "holes": [] }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `name` | The plan's name: its folder's name |
+| `version` | `1` |
+| `type` | A shape type (`house`, `shop` …): tints its copies; absent = none |
+| `levels` | Every level with a map, by `z`, with an optional `label`. Kept by the server: a level is listed when its map is first saved, and dropped when it's deleted. Numbered without gaps: adding or deleting a level renumbers the ones beyond it, files included |
+| `outline` | Level 0's filled cells (a tile in any tile layer), in meters from the centre of level 0, `x` east and `y` north: one or more pieces, largest first, each an `outer` ring (counter-clockwise) and any `holes` (clockwise). Cells touching only at a corner are separate pieces. Traced by the server whenever level 0 is saved; absent until then. Square levels only so far |
+
+---
+
 ## World set folders and `.mapset` packages
 
 Each world set is a self-contained folder in the data folder (default `world_sets/`; see
@@ -277,6 +317,7 @@ Each world set is a self-contained folder in the data folder (default `world_set
   tilesets/*.png              generated color swatches and uploaded sprite sheets
   heights/*.tif, *.mask.png   elevation
   world_heights/*.r32, *.json the whole world's heights, built by the server
+  floorplans/<plan>/          the floor plan library (see Floor plans below)
 ```
 
 Maps reference tilesets and heights by relative path, so Tiled can open any map in the folder

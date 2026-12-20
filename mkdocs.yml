@@ -54,6 +54,7 @@ nav:
     - Regions: regions.md
     - Shapes: shapes.md
     - Prop locations: props.md
+    - Floor Plans: floorplans.md
   - Core Concepts:
     - Overview: concepts.md
     - Map Types: map-types.md

@@ -16,7 +16,9 @@ import type { LocationKind } from '../data/locationKinds';
 import {
   getWorldSet as apiGetWorldSet,
   saveWorldSet as apiSaveWorldSet,
+  listFloorPlans,
 } from '../api/client';
+import type { FloorPlan } from '../types/floorPlan';
 
 // ---------------------------------------------------------------------------
 // Action result types
@@ -35,6 +37,10 @@ export interface WorldSetStore {
   // ---- State ----
   activeWorldSetName: string | null;
   activeWorldSet: WorldSet | null;
+  /** The active world set's floor plan library (#86), by name. */
+  floorPlans: FloorPlan[];
+  /** Reload the library from the server. */
+  loadFloorPlans: () => Promise<void>;
 
   // ---- Lifecycle ----
   setActiveWorldSet: (name: string | null) => Promise<void>;
@@ -101,17 +107,27 @@ function _parentLinkConsistent(node: WorldSetNode): boolean {
 export const useWorldSetStore = create<WorldSetStore>((set, get) => ({
   activeWorldSetName: null,
   activeWorldSet: null,
+  floorPlans: [],
+
+  loadFloorPlans: async () => {
+    const name = get().activeWorldSetName;
+    if (!name) { set({ floorPlans: [] }); return; }
+    const plans = await listFloorPlans(name).catch(() => [] as FloorPlan[]);
+    if (get().activeWorldSetName === name) set({ floorPlans: plans });
+  },
 
   // ---- Lifecycle ----
 
   setActiveWorldSet: async (name) => {
     if (name === null) {
       if (typeof localStorage !== 'undefined') localStorage.removeItem('activeWorldSetName');
-      set({ activeWorldSetName: null, activeWorldSet: null });
+      set({ activeWorldSetName: null, activeWorldSet: null, floorPlans: [] });
       return;
     }
     const data = await apiGetWorldSet(name);
-    set({ activeWorldSetName: name, activeWorldSet: data });
+    const switched = get().activeWorldSetName !== name;
+    set({ activeWorldSetName: name, activeWorldSet: data, ...(switched ? { floorPlans: [] } : {}) });
+    void get().loadFloorPlans();
     if (typeof localStorage !== 'undefined') localStorage.setItem('activeWorldSetName', name);
   },
 

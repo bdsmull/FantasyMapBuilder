@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Caret } from './Caret';
 
 const _KEY = 'panelCollapsed.';
 
@@ -48,7 +49,7 @@ export const PanelSection: React.FC<{
           title={collapsed ? `Show ${title.toLowerCase()}` : `Hide ${title.toLowerCase()}`}
           onClick={toggle}
         >
-          <span className="panel-section-caret">{collapsed ? '▸' : '▾'}</span> {title}
+          <Caret open={!collapsed} /> {title}
         </button>
         {actions && <span className="panel-section-actions">{actions}</span>}
       </div>

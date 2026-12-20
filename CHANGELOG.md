@@ -9,6 +9,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Floor plans** (issue #86, phase 1): a library of buildings in each world set, under the
+  map tree in the left panel. A floor plan has one or more levels (ground, upstairs, cellars),
+  each a map edited with every tool. Create one with **+ New** (name, type, scale, size); add
+  a level above or below any level (it starts with its neighbour's terrain, and the levels
+  beyond it move up or down; deleting one closes the gap), label them, rename and delete from the right-click menus. Its
+  **outline**, level 0's filled cells with courtyards as holes, is traced whenever level 0 is
+  saved, for its copies on maps (next phase). Stored as `floorplans/<plan>/` in the world set
+  folder; Tiled opens each level directly.
 - **Hide child maps' footprints** (issue #69): **Show → Maps below → Footprints**. Off, footprints
   are neither drawn nor clicked, so painting, filling and every other tool work on the parent's
   cells under a child map. Children still open from the hierarchy panel or Inspect's card.
@@ -61,6 +69,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   grey.
 
 ### Changed
+- **Fine Detail** no longer has Door, Chest and Spawn tiles: they're prop locations now
+  (Points tool). New world sets get 29 tiles; older world sets keep their copy with all 32, as
+  their maps may use them.
 - **Picking a tool picks a layer it works on**, unless the selected layer already suits it:
   Terrain a tile layer (`Ground`), Points an object layer (`Objects` / `Places`), Roads, Shapes,
   Regions and Water their own layers. Opening a map does the same for the tool in use. Each tool
@@ -80,6 +91,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     on every visit.
 
 ### Fixed
+- **Dialogs stay open** when a drag that started inside them (selecting text in a field) ends
+  outside. Only a click that starts and ends on the backdrop closes a dialog.
+- **Clearer fold arrows** in the panels: bigger and brighter, and the same on section headings and
+  in the world set's and floor plans' lists. The list arrows are easier to tap too.
 - **`Ctrl+S` saves wherever focus is** (issue #83). With focus in a panel field (a name, a
   height, a layer being renamed) it used to do nothing, or open the browser's own "Save page
   as…" dialog. Now it saves the map, including what you were typing, and the browser's dialog

@@ -22,6 +22,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 
 from server import data_dir as dd
+from server import floorplans as fp
 from server import heights as hs
 
 router = APIRouter(tags=["heights"])
@@ -31,7 +32,7 @@ _GRID_HEADERS = ("X-Height-Cols", "X-Height-Rows")
 
 def _map_file(world_set: str, name: str):
     folder = dd.existing_world_set_dir(world_set)
-    path = folder / "maps" / f"{dd.check_name(name, 'map')}.tmj"
+    path = fp.map_file(folder, name)
     if not path.is_file():
         raise HTTPException(status_code=404, detail=f"Map '{name}' not found in world set '{world_set}'")
     return folder, path

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useWorldSetStore } from '../../store/worldSetStore';
 import { BUILTIN_LINE_CLASSES, newClassId, resolveLineClasses } from '../../data/lineClasses';
 import type { LineClass, LineKind } from '../../data/lineClasses';
+import { closeOnBackdrop } from '../../utils/backdrop';
 
 interface Row extends Omit<LineClass, 'widthM'> { width: string }
 
@@ -37,7 +38,7 @@ export const LineClassesDialog: React.FC<{ onClose: () => void }> = ({ onClose }
 
   if (!activeWorldSet) {
     return (
-      <div className="dialog-backdrop" onClick={onClose}>
+      <div className="dialog-backdrop" {...closeOnBackdrop(onClose)}>
         <div className="dialog" onClick={(e) => e.stopPropagation()}>
           <div className="dialog-title">Road and River Classes</div>
           <p style={{ color: '#aaa' }}>Open a world set first: classes belong to a world set.</p>
@@ -48,7 +49,7 @@ export const LineClassesDialog: React.FC<{ onClose: () => void }> = ({ onClose }
   }
 
   return (
-    <div className="dialog-backdrop" onClick={onClose}>
+    <div className="dialog-backdrop" {...closeOnBackdrop(onClose)}>
       <div className="dialog" onClick={(e) => e.stopPropagation()} style={{ minWidth: 480 }}>
         <div className="dialog-title">Road and River Classes — {activeWorldSet.name}</div>
         <p style={{ color: '#888', fontSize: 12, margin: '0 0 8px' }}>

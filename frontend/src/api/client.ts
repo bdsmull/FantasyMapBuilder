@@ -6,6 +6,7 @@
 
 import type { TmjMap, TmjTileset } from '../types/tmj';
 import type { WorldSet } from '../types/worldSet';
+import type { FloorPlan } from '../types/floorPlan';
 import { mapFromFile, mapToFile } from './tmjFile';
 import type { HeightPatch } from '../utils/heightGrid';
 
@@ -386,4 +387,67 @@ export async function decodeHeightmap(
     info: JSON.parse(res.headers.get('X-Heightmap-Info') ?? '{}') as DecodedHeightmapInfo,
     samples: await res.arrayBuffer(),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Floor plans (#86): manifests here; a level's map and heights go through the map and
+// heights calls, named `<plan>@<z>` (utils/floorPlans.ts)
+// ---------------------------------------------------------------------------
+
+function floorPlansUrl(worldSet: string): string {
+  return `${BASE}/world_sets/${encodeURIComponent(worldSet)}/floorplans`;
+}
+
+/** Every floor plan of a world set, by name. */
+export async function listFloorPlans(worldSet: string): Promise<FloorPlan[]> {
+  return handleResponse<FloorPlan[]>(await fetch(floorPlansUrl(worldSet)));
+}
+
+/** Create or update a floor plan's manifest (its type, level labels and outline). */
+export async function saveFloorPlan(worldSet: string, plan: FloorPlan): Promise<FloorPlan> {
+  const res = await fetch(`${floorPlansUrl(worldSet)}/${encodeURIComponent(plan.name)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(plan),
+  });
+  return handleResponse<FloorPlan>(res);
+}
+
+/** Delete a floor plan with its levels. */
+export async function deleteFloorPlan(worldSet: string, name: string): Promise<void> {
+  await handleResponse(await fetch(`${floorPlansUrl(worldSet)}/${encodeURIComponent(name)}`, { method: 'DELETE' }));
+}
+
+/** Rename a floor plan; its levels move with it. */
+export async function renameFloorPlan(worldSet: string, name: string, newName: string): Promise<FloorPlan> {
+  const res = await fetch(`${floorPlansUrl(worldSet)}/${encodeURIComponent(name)}/rename`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: newName }),
+  });
+  return handleResponse<FloorPlan>(res);
+}
+
+/** Levels that were renumbered: old z → new z. */
+export type LevelMoves = Record<string, number>;
+
+/** Delete a level; the levels beyond it move a step towards level 0. Returns those that moved. */
+export async function deleteFloorPlanLevel(worldSet: string, levelName: string): Promise<LevelMoves> {
+  return (await handleResponse<{ moved: LevelMoves }>(await fetch(mapUrl(worldSet, levelName), { method: 'DELETE' }))).moved;
+}
+
+/**
+ * Add a level above or below another; levels beyond it move a step away from level 0. It
+ * starts with the terrain of the level below it (or above, at the bottom). Returns its z,
+ * and the levels that moved.
+ */
+export async function addFloorPlanLevel(
+  worldSet: string, plan: string, nextTo: number, side: 'above' | 'below',
+): Promise<{ z: number; moved: LevelMoves }> {
+  const res = await fetch(`${floorPlansUrl(worldSet)}/${encodeURIComponent(plan)}/levels`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nextTo, side }),
+  });
+  return handleResponse<{ z: number; moved: LevelMoves }>(res);
 }

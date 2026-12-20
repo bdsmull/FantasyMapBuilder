@@ -44,11 +44,14 @@ FantasyMapBuilder/
 │   ├── map_scales.py            # Scale presets; writes each map's metersPerUnit on save
 │   ├── heightmap_image.py       # 16-bit heightmap PNG encode, heightmap image decode
 │   ├── map_import.py            # Single-map import planning (tileset merge, GID remap)
+│   ├── floorplans.py            # Floor plan library: folders, manifests, level names and paths
+│   ├── floorplan_outline.py     # A floor plan's outline, traced from level 0
 │   └── api/
 │       ├── maps.py              # Map CRUD, upload, download, Tiled-style formatting
 │       ├── world_sets.py        # World set CRUD, data folder info
 │       ├── tilesets.py          # Tileset image upload and serving
 │       ├── heights.py           # Binary height patch GET / PUT / DELETE
+│       ├── floorplans.py        # Floor plan manifests: list, get, put, delete, rename
 │       ├── heightmaps.py        # Engine heightmap image conversion (nothing stored)
 │       ├── world_heights.py     # World height rasters GET
 │       ├── mapsets.py           # .mapset export / import
@@ -58,7 +61,7 @@ FantasyMapBuilder/
 │
 ├── frontend/src/
 │   ├── App.tsx, main.tsx        # Layout, keyboard shortcuts
-│   ├── types/                   # tmj.ts (Tiled JSON), worldSet.ts
+│   ├── types/                   # tmj.ts (Tiled JSON), worldSet.ts, floorPlan.ts
 │   ├── api/                     # client.ts (fetch wrappers), tmjFile.ts (custom properties ↔ fields)
 │   ├── data/                    # mapScales.json (scale table; the server reads it too), mapScales.ts,
 │   │                            # lineClasses.ts, defaultTilesets.ts, terrainSymbols.json (symbol
@@ -77,7 +80,7 @@ FantasyMapBuilder/
 │   │                            # line (roads, rivers), point, region, shape; shapeEditor (closed shapes)
 │   ├── utils/                   # heightGrid, heightBrush, terrainHeights, heightGeneration,
 │   │                            # spotHeights, contours, surfaceFit, water, flow, carve, elevationFit,
-│   │                            # worldSurface, worldHeights, worldSetUtils, worldWrap, ceilings, regions, shapes, locations, locationChoice, toolLayers, heightmap,
+│   │                            # worldSurface, worldHeights, worldSetUtils, worldWrap, ceilings, regions, shapes, locations, locationChoice, toolLayers, heightmap, floorPlans, floorPlanLibrary, blankMap,
 │   │                            # lines, crossScaleLines, terrainMismatch, terrainFill, inspect, importPlan, navigation, …
 │   ├── components/              # MapCanvas, LayerPanel + ShowPanel (left), ToolPanel (right:
 │   │                            # Terrain, HeightPanel, WaterPanel, LineControls, PointControls, RegionControls, ShapeControls, PropertiesEditor), dialogs, hooks
@@ -95,7 +98,8 @@ FantasyMapBuilder/
 
 ## API
 
-All routes are under `/api`. Names are world set and map names (URL-encoded).
+All routes are under `/api`. Names are world set and map names (URL-encoded). A floor plan level
+is named `<plan>@<z>` in the map and heights routes.
 
 | Method | Path | Description |
 |--------|------|-------------|
@@ -111,6 +115,9 @@ All routes are under `/api`. Names are world set and map names (URL-encoded).
 | `GET` | `/world_sets/{ws}/tilesets` | The world set's tilesets, inlined (each with its `source`) |
 | `GET` | `/world_sets/{ws}/tilesets/{file}` | Serve a tileset image |
 | `GET` | `/tilesets/{path}` | Serve an image by absolute path (old maps) |
+| `GET` | `/world_sets/{ws}/floorplans` | The floor plan library: every manifest |
+| `GET` / `PUT` / `DELETE` | `/world_sets/{ws}/floorplans/{plan}` | A floor plan's manifest / create or update its type and level labels / delete it with its levels |
+| `POST` | `/world_sets/{ws}/floorplans/{plan}/rename` | Rename a floor plan (`{"name": …}`) |
 | `GET` / `PUT` / `DELETE` | `/world_sets/{ws}/heights/{name}` | Height patch as binary: little-endian int32 cm, then one mask byte per sample; size in `X-Height-Cols` / `X-Height-Rows` headers |
 | `GET` | `/world_sets/{ws}/world_heights` | The world height rasters' grids (rebuilt first if their sources changed) |
 | `GET` | `/world_sets/{ws}/world_heights/{root}` | A root's world heights as binary: little-endian float32 meters, row-major from the north-west; size in `X-Height-Cols` / `X-Height-Rows` |

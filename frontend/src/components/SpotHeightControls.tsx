@@ -12,6 +12,9 @@ export const parseReach = (text: string): number | null => {
 
 let _visits = 0;
 
+/** A field for text, in a row: it takes up a wider panel's room (short fields, for numbers, don't). */
+export const GROWS: React.CSSProperties = { flexGrow: 1, minWidth: 0, maxWidth: 360 };
+
 /**
  * A text field holding a value, applied as you type: no Enter needed, and nothing waits
  * to be applied when you select something else. Text that doesn't parse (a half-typed
@@ -42,7 +45,7 @@ export function ValueField<T>({ value, format, parse, onChange, commit, title, w
   return (
     <input
       type="text" value={text} title={title} aria-label={label}
-      style={{ width, borderColor: parsed === null ? '#c44' : undefined }}
+      style={{ width, ...(width >= 100 ? GROWS : {}), borderColor: parsed === null ? '#c44' : undefined }}
       onFocus={() => { visit.current = `field-${++_visits}`; }}
       onChange={(e) => {
         setText(e.target.value);

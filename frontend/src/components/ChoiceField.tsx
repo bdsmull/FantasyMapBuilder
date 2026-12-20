@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { GROWS } from './SpotHeightControls';
 
 let _visits = 0;
 const _NEW = '\u0000new';
@@ -35,7 +36,7 @@ export const ChoiceField: React.FC<{
       setTyping(null);
     };
     return (
-      <input type="text" autoFocus value={typing} aria-label={label} title={title} placeholder={newLabel.replace(/…$/, '')} style={{ width }}
+      <input type="text" autoFocus value={typing} aria-label={label} title={title} placeholder={newLabel.replace(/…$/, '')} style={{ width, ...GROWS }}
         onChange={(e) => {
           setTyping(e.target.value);
           const v = e.target.value.trim();
@@ -51,7 +52,7 @@ export const ChoiceField: React.FC<{
 
   const listed = value && !options.includes(value) ? [...options, value] : options;
   return (
-    <select value={value} aria-label={label} title={title} style={{ width: width + 6 }}
+    <select value={value} aria-label={label} title={title} style={{ width: width + 6, ...GROWS }}
       onChange={(e) => {
         if (e.target.value !== _NEW) { onChange(e.target.value); return; }
         before.current = value;

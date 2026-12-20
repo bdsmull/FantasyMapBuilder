@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { TmjProperty } from '../types/tmj';
-import { ValueField } from './SpotHeightControls';
+import { GROWS, ValueField } from './SpotHeightControls';
 
 const _note: React.CSSProperties = { color: '#888', marginBottom: 4 };
 
@@ -52,7 +52,7 @@ export const PropertiesEditor: React.FC<{
         </div>
       ))}
       <div className="prop-row" style={{ marginTop: 4 }}>
-        <input type="text" value={newName} placeholder="New property" style={{ width: 144 }} aria-label="New property name"
+        <input type="text" value={newName} placeholder="New property" style={{ width: 144, ...GROWS }} aria-label="New property name"
           title="A property's name, e.g. stories, material, use or note (Enter to add)"
           onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} />
         <button className="btn-secondary btn-small" disabled={!newName.trim() || taken}

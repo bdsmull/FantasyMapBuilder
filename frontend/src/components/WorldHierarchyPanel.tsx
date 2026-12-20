@@ -17,6 +17,7 @@ import { useRefinementChecks } from './useRefinementChecks';
 import { useTerrainCheckStore } from '../store/terrainCheckStore';
 import { surfaceKey } from '../store/worldSurfaceStore';
 import { CursorTooltip } from './CursorTooltip';
+import { Caret } from './Caret';
 import { FloorPlansSection } from './FloorPlansSection';
 import { closeOnBackdrop } from '../utils/backdrop';
 
@@ -261,7 +262,7 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, col
             onClick={(e) => { e.stopPropagation(); handleToggleCollapse(node.mapName); }}
             aria-label={collapsed ? 'Expand' : 'Collapse'}
           >
-            {collapsed ? '▸' : '▾'}
+            <Caret open={!collapsed} />
           </button>
           <span className="layer-name">{node.mapName}</span>
           {warnings.length > 0 && (
@@ -292,7 +293,7 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, col
           title={sectionCollapsed ? 'Show the world set' : 'Hide the world set'}
           onClick={onToggleCollapsed}
         >
-          <span className="panel-section-caret">{sectionCollapsed ? '▸' : '▾'}</span> World set
+          <Caret open={!sectionCollapsed} /> World set
         </button>
         {worldSetNames.length > 1 ? (
           <select

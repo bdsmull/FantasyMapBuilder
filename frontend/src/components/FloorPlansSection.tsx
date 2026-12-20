@@ -3,6 +3,7 @@ import { useWorldSetStore } from '../store/worldSetStore';
 import { useMapStore } from '../store/mapStore';
 import { addLevel, deleteFloorPlan, deleteLevel } from '../utils/floorPlanLibrary';
 import { levelMapName, levelTitle, parseLevelMapName } from '../utils/floorPlans';
+import { Caret } from './Caret';
 import { FloorPlanDialog } from './dialogs/FloorPlanDialog';
 
 const _OPEN_KEY = 'floorPlansOpen';
@@ -74,7 +75,7 @@ export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> 
       <div className="hierarchy-header floorplans-header">
         <button type="button" className="panel-section-toggle hierarchy-section-toggle" aria-expanded={open} onClick={toggleOpen}
           title={open ? 'Hide the floor plans' : 'Show the floor plans'}>
-          <span className="panel-section-caret">{open ? '▾' : '▸'}</span> Floor plans
+          <Caret open={open} /> Floor plans
           {plans.length > 0 && <span className="floorplans-count">{plans.length}</span>}
         </button>
         <button type="button" className="btn-secondary btn-small" title="New floor plan: a building to place on maps as copies"
@@ -92,7 +93,7 @@ export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> 
                   style={{ paddingLeft: 12 }} onClick={() => toggle(plan.name)}
                   onContextMenu={(e) => { e.preventDefault(); setMenu({ plan: plan.name, z: null, x: e.clientX, y: e.clientY }); }}
                   title="Click to show its levels; right-click for more">
-                  <span className="hierarchy-toggle" aria-hidden>{isExpanded ? '▾' : '▸'}</span>
+                  <span className="hierarchy-toggle" aria-hidden><Caret open={isExpanded} /></span>
                   <span className="layer-name">⌂ {plan.name}</span>
                   {plan.type && <span className="floorplans-type">{plan.type}</span>}
                 </li>
@@ -102,7 +103,7 @@ export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> 
                     <li key={name} className={`hierarchy-node${openName === name ? ' active' : ''}`}
                       style={{ paddingLeft: 'calc(12px + 16px)' }} onClick={() => onOpen(name)}
                       onContextMenu={(e) => { e.preventDefault(); setMenu({ plan: plan.name, z: level.z, x: e.clientX, y: e.clientY }); }}>
-                      <span className="hierarchy-toggle" style={{ visibility: 'hidden' }} aria-hidden>▸</span>
+                      <span className="hierarchy-toggle" style={{ visibility: 'hidden' }} aria-hidden />
                       <span className="layer-name">{levelTitle(level)}</span>
                     </li>
                   );

@@ -89,7 +89,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 - **Dialogs stay open** when a drag that started inside them (selecting text in a field) ends
   outside. Only a click that starts and ends on the backdrop closes a dialog.
-- The world set's and floor plans' list arrows (▸ ▾) now match the section headings' size.
+- **Clearer fold arrows** in the panels: bigger and brighter, and the same on section headings and
+  in the world set's and floor plans' lists. The list arrows are easier to tap too.
 - **`Ctrl+S` saves wherever focus is** (issue #83). With focus in a panel field (a name, a
   height, a layer being renamed) it used to do nothing, or open the browser's own "Save page
   as…" dialog. Now it saves the map, including what you were typing, and the browser's dialog

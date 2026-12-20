@@ -12,6 +12,7 @@ vi.mock('../api/client', () => ({
   // Maps API — not used here but mocked to satisfy the module shape
   listMaps: vi.fn(),
   listFloorPlans: vi.fn().mockResolvedValue([]),
+  listFloorPlanUses: vi.fn().mockResolvedValue({}),
   getMap: vi.fn(),
   saveMap: vi.fn(),
   deleteMap: vi.fn(),

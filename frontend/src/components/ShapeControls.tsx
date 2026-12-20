@@ -7,10 +7,18 @@ import { readShapes } from '../utils/shapes';
 import type { FreeShape } from '../utils/shapes';
 import { labelPoint } from '../utils/regions';
 import { objectColor } from '../canvas/canvasUtils';
-import { removeShapeCorner } from '../tools/shapeTool';
+import { planToPlace, removeShapeCorner } from '../tools/shapeTool';
+import { useWorldSetStore } from '../store/worldSetStore';
+import { resolveMetersPerUnit } from '../data/mapScales';
+import { pixelsPerMeter } from '../utils/lines';
+import { levelMapName, parseLevelMapName } from '../utils/floorPlans';
+import { makeUnique } from '../utils/floorPlanLibrary';
+import {
+  copyCentre, copyProperties, describeUses, freePlanName, hasOutline, mirroredCopy, normalTurn, otherProperties, planCopy, planOf, planUses, readCopy, turnedCopy,
+} from '../utils/planCopies';
 import { MIN_SHAPE_CORNERS } from '../tools/shapeEditor';
 import { DeleteCornerButton } from './DeleteCornerButton';
-import { ValueField } from './SpotHeightControls';
+import { GROWS, ValueField } from './SpotHeightControls';
 import { PropertiesEditor } from './PropertiesEditor';
 import { ChoiceField } from './ChoiceField';
 
@@ -30,22 +38,125 @@ const _MODES: Array<{ mode: ShapeMode; label: string; hint: string }> = [
   { mode: 'select', label: 'Select', hint: 'Select, move, turn and reshape shapes' },
   { mode: 'polygon', label: 'Polygon', hint: 'Draw a shape corner by corner' },
   { mode: 'rectangle', label: 'Rectangle', hint: 'Draw a rectangle by dragging from corner to corner' },
+  { mode: 'floorplan', label: 'Floor plan', hint: 'Place copies of a floor plan from the world set\'s library' },
 ];
 
 const _HINTS: Record<ShapeMode, string> = {
   select: 'Click inside a shape to select it. Drag it to move it, its corners to reshape it, a midpoint to add a corner, and the round handle above it to turn it.',
   polygon: 'Click to add corners. Click the first corner, double-click or press Enter to close the shape. Esc cancels.',
   rectangle: 'Drag from one corner to the other. Turn it afterwards in Select.',
+  floorplan: 'Click to place a copy, turned and mirrored like the selected one. Drag the selected copy to move it, and its round handle to turn it.',
 };
 
 /** A shape's name in the list: its own, else its type, else "Shape <id>". */
-const _label = (s: FreeShape) => s.name || s.type || `Shape ${s.id}`;
+const _label = (s: FreeShape) => s.name || planOf(s.object) || s.type || `Shape ${s.id}`;
 
 /** A small square in a shape type's colour. */
 const Swatch: React.FC<{ type: string }> = ({ type }) => (
   <span style={{ display: 'inline-block', width: 10, height: 10, flex: '0 0 10px', background: objectColor(type), opacity: 0.8 }} />
 );
 
+
+/** Floor plan mode: the plan to place, or why none can be. */
+const PlanPicker: React.FC = () => {
+  const mapData = useMapStore((s) => s.mapData);
+  const mapName = useMapStore((s) => s.mapName);
+  const plans = useWorldSetStore((s) => s.floorPlans);
+  const units = useWorldSetStore((s) => s.activeWorldSet?.units);
+  const placing = useViewStore((s) => s.placingPlan);
+  const setPlacing = useViewStore((s) => s.setPlacingPlan);
+  const plan = planToPlace(plans, placing);
+  const warning = parseLevelMapName(mapName) ? "Floor plans are placed on maps, not on a floor plan's own levels."
+    : !plan ? 'No floor plans yet. Make one with + New in the left panel\'s Floor plans section.'
+      : !resolveMetersPerUnit(mapData ?? undefined, units) ? "This map has no scale, so a copy's size isn't known. Set it in File → Map Properties."
+        : !hasOutline(plan) ? `"${plan.name}" has nothing on its level 0, so it has no outline to place.` : null;
+  return (
+    <>
+      {plan && (
+        <label className="shape-field" title="The floor plan a click places">
+          <span>Plan</span>
+          <select value={plan.name} onChange={(e) => setPlacing(e.target.value)} aria-label="Floor plan to place" style={{ width: 120, ...GROWS }}>
+            {plans.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+          </select>
+        </label>
+      )}
+      {warning && <div style={{ ..._note, color: '#fbbf24' }}>{warning}</div>}
+    </>
+  );
+};
+
+/** The selected copy of a floor plan: its name, plan, turn, mirroring and properties. */
+const CopyControls: React.FC<{ shape: FreeShape }> = ({ shape }) => {
+  const { mapData, updateShape, deleteShape } = useMapStore();
+  const plans = useWorldSetStore((s) => s.floorPlans);
+  const uses = useWorldSetStore((s) => s.floorPlanUses);
+  const units = useWorldSetStore((s) => s.activeWorldSet?.units);
+  const mapName = useMapStore((s) => s.mapName);
+  const o = shape.object;
+  const copy = readCopy(o)!;
+  const plan = plans.find((p) => p.name === copy.plan);
+  const ppm = mapData && pixelsPerMeter(mapData, resolveMetersPerUnit(mapData, units));
+  const swap = (name: string) => {
+    const next = plans.find((p) => p.name === name);
+    const fields = next && ppm ? planCopy(next, ppm, copyCentre(o), copy, otherProperties(o)) : null;
+    if (fields) updateShape(shape.id, { copy: fields });
+  };
+  const unique = () => {
+    const name = window.prompt(`Copy the floor plan "${copy.plan}" for this building only. The new plan's name:`, freePlanName(copy.plan, plans));
+    if (name?.trim()) makeUnique(shape.id, name).catch((e) => window.alert(e instanceof Error ? e.message : String(e)));
+  };
+  return (
+    <div style={_section}>
+      <div style={{ color: '#aaa', marginBottom: 4 }}>
+        Selected floor plan · {mapData?.layers[shape.layerIndex]?.name}
+      </div>
+      <label className="shape-field">
+        <span>Name</span>
+        <ValueField value={shape.name} commit="live" format={(s) => s} parse={(t) => t.trim()} width={150} label="Copy name"
+          title="This building's own name; without one, the map shows the floor plan's"
+          onChange={(n, merge) => updateShape(shape.id, { name: n }, merge)} />
+      </label>
+      <label className="shape-field" title="The floor plan this is a copy of">
+        <span>Plan</span>
+        <select value={copy.plan} onChange={(e) => swap(e.target.value)} aria-label="Floor plan" style={{ width: 120, ...GROWS }}>
+          {!plan && <option value={copy.plan}>{copy.plan} (missing)</option>}
+          {plans.map((p) => <option key={p.name} value={p.name} disabled={!hasOutline(p)}>{p.name}</option>)}
+        </select>
+      </label>
+      {!plan && <div style={{ ..._note, color: '#fbbf24' }}>This plan isn't in the world set's library. Pick another, or delete the copy.</div>}
+      <label className="shape-field">
+        <span>Turn °</span>
+        <ValueField value={copy.rotation} commit="live" format={(v) => String(v)} width={60} label="Turn in degrees"
+          parse={(t) => { const v = Number(t); return t.trim() !== '' && Number.isFinite(v) ? normalTurn(v) : null; }}
+          title="Degrees clockwise"
+          onChange={(v, merge) => updateShape(shape.id, { copy: turnedCopy(o, v) }, merge)} />
+      </label>
+      <div className="shape-field" title="Flip the building, as seen on its plan before turning">
+        <span>Mirror</span>
+        {([['mirrorX', 'Left–right'], ['mirrorY', 'Top–bottom']] as const).map(([key, label]) => (
+          <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+            <input type="checkbox" checked={copy[key]} onChange={(e) => updateShape(shape.id, { copy: mirroredCopy(o, { ...copy, [key]: e.target.checked }) })} />
+            {label}
+          </label>
+        ))}
+      </div>
+      <PropertiesEditor properties={otherProperties(o)}
+        onChange={(properties, merge) => updateShape(shape.id, { copy: { properties: copyProperties(copy.plan, copy, properties) } }, merge)} />
+      {plan && mapData && <div style={_note}>"{plan.name}" is {describeUses(planUses(uses, plan.name, { name: mapName, map: mapData }).total)}: editing it changes every copy.</div>}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+        {plan && (
+          <>
+            <button className="btn-secondary" style={{ fontSize: 11 }} title="Open the floor plan's level 0"
+              onClick={() => useViewStore.getState().requestOpenMap(levelMapName(plan.name, 0))}>Open plan</button>
+            <button className="btn-secondary" style={{ fontSize: 11 }} title="Give this building a floor plan of its own, starting as it is now" onClick={unique}>Make unique…</button>
+          </>
+        )}
+        <button className="btn-danger" style={{ fontSize: 11 }} title="Delete this copy (Delete); the floor plan stays in the library"
+          onClick={() => { deleteShape(shape.id); useViewStore.getState().selectShape(null); }}>Delete copy</button>
+      </div>
+    </div>
+  );
+};
 
 /**
  * The Shapes tool's panel (#63): what a click does, the type for new shapes, the selected
@@ -79,7 +190,8 @@ export const ShapeControls: React.FC = () => {
         ))}
       </div>
       <div style={_note}>{_HINTS[mode]}</div>
-      {mode !== 'select' && (
+      {mode === 'floorplan' && <PlanPicker />}
+      {mode !== 'select' && mode !== 'floorplan' && (
         <>
           <label className="shape-field" title="The type new shapes get; it sets their colour">
             <span>Type</span>
@@ -93,7 +205,8 @@ export const ShapeControls: React.FC = () => {
           )}
         </>
       )}
-      {selected && (
+      {selected && planOf(selected.object) !== null && <CopyControls key={selected.id} shape={selected} />}
+      {selected && planOf(selected.object) === null && (
         <div style={_section} key={selected.id}>
           <div style={{ color: '#aaa', marginBottom: 4 }}>
             Selected shape · {selected.points.length} corners · {mapData.layers[selected.layerIndex]?.name}
@@ -136,7 +249,7 @@ export const ShapeControls: React.FC = () => {
                   }}
                   title={visible ? 'Select this shape and centre the map on it' : 'Hidden: show it (or its layer) to edit it. Click to centre the map on it.'}
                   onClick={() => {
-                    if (visible) { selectShape(s.id); setMode('select'); }
+                    if (visible) { selectShape(s.id); if (mode !== 'floorplan' || planOf(s.object) === null) setMode('select'); }
                     useViewStore.getState().requestCentre(labelPoint(s.points));
                   }}>
                   <Swatch type={s.type} />

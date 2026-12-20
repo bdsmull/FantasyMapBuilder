@@ -9,7 +9,10 @@ PUT    /api/world_sets/{ws}/floorplans/{plan}          Create or update a manife
                                                        level labels); the server keeps its levels
                                                        and outline
 DELETE /api/world_sets/{ws}/floorplans/{plan}          Delete a plan and its levels
-POST   /api/world_sets/{ws}/floorplans/{plan}/rename   Rename a plan ({"name": new name})
+POST   /api/world_sets/{ws}/floorplans/{plan}/rename   Rename a plan ({"name": new name}), and its copies on maps
+POST   /api/world_sets/{ws}/floorplans/{plan}/copy     Copy a plan with its levels ({"name": new name})
+GET    /api/world_sets/{ws}/floorplan_uses             Copies of each plan on the saved maps:
+                                                       {plan: {map: count}}
 POST   /api/world_sets/{ws}/floorplans/{plan}/levels   Add a level next to another ({"nextTo": z,
                                                        "side": "above" | "below"}), starting
                                                        from its neighbour's terrain
@@ -62,12 +65,26 @@ def delete_floorplan(world_set: str, plan: str) -> dict:
     return {"deleted": plan}
 
 
+def _new_name(body: dict) -> str:
+    name = body.get("name")
+    if not isinstance(name, str) or not name.strip():
+        raise HTTPException(status_code=400, detail="A new name is required")
+    return name.strip()
+
+
 @router.post("/world_sets/{world_set}/floorplans/{plan}/rename")
 def rename_floorplan(world_set: str, plan: str, body: dict) -> dict:
-    new_name = body.get("name")
-    if not isinstance(new_name, str) or not new_name.strip():
-        raise HTTPException(status_code=400, detail="A new name is required")
-    return fp.rename_plan(dd.existing_world_set_dir(world_set), plan, new_name.strip())
+    return fp.rename_plan(dd.existing_world_set_dir(world_set), plan, _new_name(body))
+
+
+@router.post("/world_sets/{world_set}/floorplans/{plan}/copy")
+def copy_floorplan(world_set: str, plan: str, body: dict) -> dict:
+    return fp.copy_plan(dd.existing_world_set_dir(world_set), plan, _new_name(body))
+
+
+@router.get("/world_sets/{world_set}/floorplan_uses")
+def floorplan_uses(world_set: str) -> dict[str, dict[str, int]]:
+    return fp.count_copies(dd.existing_world_set_dir(world_set))
 
 
 @router.post("/world_sets/{world_set}/floorplans/{plan}/levels")

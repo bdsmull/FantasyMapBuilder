@@ -3,6 +3,8 @@ import { useWorldSetStore } from '../store/worldSetStore';
 import { useMapStore } from '../store/mapStore';
 import { addLevel, deleteFloorPlan, deleteLevel } from '../utils/floorPlanLibrary';
 import { levelMapName, levelTitle, parseLevelMapName } from '../utils/floorPlans';
+import { describeUses, planUses } from '../utils/planCopies';
+import { useViewStore } from '../store/viewStore';
 import { Caret } from './Caret';
 import { FloorPlanDialog } from './dialogs/FloorPlanDialog';
 
@@ -18,6 +20,12 @@ type Menu = { plan: string; z: number | null; x: number; y: number } | null;
 export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> = ({ onOpen }) => {
   const plans = useWorldSetStore((s) => s.floorPlans);
   const openName = useMapStore((s) => s.mapName);
+  const openMap = useMapStore((s) => s.mapData);
+  const openSet = useMapStore((s) => s.mapWorldSet);
+  const activeSet = useWorldSetStore((s) => s.activeWorldSetName);
+  const savedUses = useWorldSetStore((s) => s.floorPlanUses);
+  const onMap = openMap && openName && openSet === activeSet && !parseLevelMapName(openName) ? { name: openName, map: openMap } : undefined;
+  const usesOf = (plan: string) => planUses(savedUses, plan, onMap);
   const openLevel = parseLevelMapName(openName);
   const [open, setOpen] = useState(() => {
     try { return localStorage.getItem(_OPEN_KEY) !== '0'; } catch { return true; }
@@ -60,8 +68,18 @@ export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> 
   });
   const removePlan = (plan: string) => {
     const levels = plans.find((p) => p.name === plan)?.levels.length ?? 0;
-    if (!window.confirm(`Delete the floor plan "${plan}" and its ${levels} level${levels === 1 ? '' : 's'}? This can't be undone.`)) { setMenu(null); return; }
+    const { total, maps } = usesOf(plan);
+    const used = total ? ` It's ${describeUses(total)}, on ${Object.keys(maps).join(', ')}: those copies keep their outlines, but nothing opens from them.` : '';
+    if (!window.confirm(`Delete the floor plan "${plan}" and its ${levels} level${levels === 1 ? '' : 's'}?${used} This can't be undone.`)) { setMenu(null); return; }
     run(() => deleteFloorPlan(plan));
+  };
+  const place = (plan: string) => {
+    setMenu(null);
+    useMapStore.getState().setTool('shapes');
+    const view = useViewStore.getState();
+    view.selectShape(null);
+    view.setPlacingPlan(plan);
+    view.setShapeMode('floorplan');
   };
   const removeLevel = (plan: string, z: number) => {
     const beyond = plans.find((p) => p.name === plan)?.levels.some((l) => (z > 0 ? l.z > z : l.z < z));
@@ -87,6 +105,7 @@ export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> 
         <ul className="hierarchy-tree" aria-label="Floor plans">
           {plans.map((plan) => {
             const isExpanded = expanded.has(plan.name);
+            const uses = usesOf(plan.name);
             return (
               <React.Fragment key={plan.name}>
                 <li className={`hierarchy-node${openLevel?.plan === plan.name && !isExpanded ? ' active' : ''}`}
@@ -96,6 +115,9 @@ export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> 
                   <span className="hierarchy-toggle" aria-hidden><Caret open={isExpanded} /></span>
                   <span className="layer-name">⌂ {plan.name}</span>
                   {plan.type && <span className="floorplans-type">{plan.type}</span>}
+                  {uses.total > 0 && (
+                    <span className="floorplans-type" title={`${describeUses(uses.total)[0].toUpperCase()}${describeUses(uses.total).slice(1)}: ${Object.entries(uses.maps).map(([m, n]) => `${m} (${n})`).join(', ')}`}>×{uses.total}</span>
+                  )}
                 </li>
                 {isExpanded && [...plan.levels].reverse().map((level) => {
                   const name = levelMapName(plan.name, level.z);
@@ -120,6 +142,7 @@ export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> 
           {menu.z === null ? (
             <>
               <li role="menuitem" onClick={() => { setMenu(null); onOpen(levelMapName(menu.plan, 0)); }}>Open level 0</li>
+              {onMap && <li role="menuitem" onClick={() => place(menu.plan)}>Place on this map</li>}
               <li role="menuitem" onClick={() => addAndOpen(menu.plan, 'above')}>Add level on top</li>
               <li role="menuitem" onClick={() => addAndOpen(menu.plan, 'below')}>Add level at the bottom</li>
               <li role="menuitem" onClick={() => { setMenu(null); setDialog({ plan: menu.plan }); }}>Edit…</li>

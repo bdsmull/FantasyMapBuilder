@@ -7,6 +7,7 @@ import { useWorldSurface } from './components/useWorldSurface';
 import { useCrossScaleLines } from './components/useCrossScaleLines';
 import { useTerrainChecks } from './components/useTerrainChecks';
 import { useCeilings } from './components/useCeilings';
+import { useFloorPlanCopies } from './components/useFloorPlanCopies';
 import { useWorldAncestors } from './components/useWorldFrame';
 import { ToolPanel } from './components/ToolPanel';
 import { Toolbar } from './components/Toolbar';
@@ -56,6 +57,7 @@ export const App: React.FC = () => {
   useTerrainChecks();
   useCeilings();
   useWorldAncestors();
+  useFloorPlanCopies();
 
   const toggleLeftPanel = useCallback(() => {
     setLeftPanelOpen((prev) => !prev);

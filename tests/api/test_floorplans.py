@@ -29,6 +29,56 @@ async def _plan(client, name="House A", **extra):
     return r.json()
 
 
+def _copy_of(plan, object_id=1, **extra):
+    """A copy of a floor plan on a map: a polygon object with the plan's name."""
+    return {"id": object_id, "name": "", "type": "house", "x": 10, "y": 10, "width": 0, "height": 0, "visible": True,
+            "polygon": [{"x": 0, "y": 0}, {"x": 4, "y": 0}, {"x": 4, "y": 4}],
+            "properties": [{"name": "floorplan", "type": "string", "value": plan}], **extra}
+
+
+def _with_objects(tmj, objects):
+    return {**tmj, "layers": [*tmj["layers"], {"type": "objectgroup", "id": 99, "name": "Buildings", "visible": True,
+                                               "opacity": 1, "objects": objects}]}
+
+
+async def test_copies_are_counted_by_map_and_follow_a_renamed_plan(client, sample_tmj, ws_dir):
+    await _plan(client)
+    await _plan(client, "Shop")
+    point = {**_copy_of("House A", 4), "point": True}
+    del point["polygon"]  # a point with the same property isn't a copy
+    await client.post(f"{WS}/maps/town", json=_with_objects(sample_tmj, [_copy_of("House A", 1), _copy_of("Shop", 2), _copy_of("House A", 3), point]))
+    await client.post(f"{WS}/maps/village", json=_with_objects(sample_tmj, [_copy_of("House A")]))
+    await client.post(f"{WS}/maps/empty", json=sample_tmj)
+    assert (await client.get(f"{WS}/floorplan_uses")).json() == {"House A": {"town": 2, "village": 1}, "Shop": {"town": 1}}
+
+    untouched = (ws_dir / "maps" / "empty.tmj").read_text()
+    before = (await client.get(f"{WS}/maps/town")).json()
+    assert (await client.post(f"{WS}/floorplans/House A/rename", json={"name": "Cottage"})).status_code == 200
+    assert (await client.get(f"{WS}/floorplan_uses")).json() == {"Cottage": {"town": 2, "village": 1}, "Shop": {"town": 1}}
+    after = (await client.get(f"{WS}/maps/town")).json()
+    for o in before["layers"][-1]["objects"]:
+        if o.get("polygon") and o["properties"][0]["value"] == "House A":
+            o["properties"][0]["value"] = "Cottage"
+    assert after == before  # nothing else changed
+    assert (ws_dir / "maps" / "empty.tmj").read_text() == untouched
+
+
+async def test_a_plan_is_copied_with_its_levels(client, sample_tmj, ws_dir):
+    await _plan(client)
+    await client.post(f"{WS}/maps/House A@0", json=sample_tmj)
+    await client.post(f"{WS}/maps/House A@1", json=sample_tmj)
+    original = (await client.get(f"{WS}/floorplans/House A")).json()
+    r = await client.post(f"{WS}/floorplans/House A/copy", json={"name": "House A 2"})
+    assert r.status_code == 200 and r.json() == {**original, "name": "House A 2"}
+    folder = ws_dir / "floorplans" / "House A 2"
+    assert sorted(p.name for p in folder.iterdir() if p.is_file()) == ["House A 2.floorplan.json"]
+    assert (await client.get(f"{WS}/maps/House A 2@1")).status_code == 200
+    assert (await client.get(f"{WS}/floorplans/House A")).json() == original
+    assert (await client.post(f"{WS}/floorplans/House A/copy", json={"name": "House A 2"})).status_code == 409
+    assert (await client.post(f"{WS}/floorplans/House A/copy", json={"name": " "})).status_code == 400
+    assert (await client.post(f"{WS}/floorplans/Nowhere/copy", json={"name": "X"})).status_code == 404
+
+
 async def test_a_new_plan_has_no_levels_until_one_is_saved(client, sample_tmj, ws_dir):
     made = await _plan(client)
     assert made == {"name": "House A", "version": 1, "type": "house", "levels": []}

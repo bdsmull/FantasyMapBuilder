@@ -17,8 +17,10 @@ import {
   getWorldSet as apiGetWorldSet,
   saveWorldSet as apiSaveWorldSet,
   listFloorPlans,
+  listFloorPlanUses,
 } from '../api/client';
 import type { FloorPlan } from '../types/floorPlan';
+import type { PlanUses } from '../utils/planCopies';
 
 // ---------------------------------------------------------------------------
 // Action result types
@@ -39,7 +41,9 @@ export interface WorldSetStore {
   activeWorldSet: WorldSet | null;
   /** The active world set's floor plan library (#86), by name. */
   floorPlans: FloorPlan[];
-  /** Reload the library from the server. */
+  /** Where the plans are used: copies on each saved map (utils/planCopies.ts, planUses). */
+  floorPlanUses: PlanUses;
+  /** Reload the library and its use counts from the server. */
   loadFloorPlans: () => Promise<void>;
 
   // ---- Lifecycle ----
@@ -108,12 +112,16 @@ export const useWorldSetStore = create<WorldSetStore>((set, get) => ({
   activeWorldSetName: null,
   activeWorldSet: null,
   floorPlans: [],
+  floorPlanUses: {},
 
   loadFloorPlans: async () => {
     const name = get().activeWorldSetName;
-    if (!name) { set({ floorPlans: [] }); return; }
-    const plans = await listFloorPlans(name).catch(() => [] as FloorPlan[]);
-    if (get().activeWorldSetName === name) set({ floorPlans: plans });
+    if (!name) { set({ floorPlans: [], floorPlanUses: {} }); return; }
+    const [plans, uses] = await Promise.all([
+      listFloorPlans(name).catch(() => [] as FloorPlan[]),
+      listFloorPlanUses(name).catch(() => ({} as PlanUses)),
+    ]);
+    if (get().activeWorldSetName === name) set({ floorPlans: plans, floorPlanUses: uses });
   },
 
   // ---- Lifecycle ----
@@ -121,12 +129,12 @@ export const useWorldSetStore = create<WorldSetStore>((set, get) => ({
   setActiveWorldSet: async (name) => {
     if (name === null) {
       if (typeof localStorage !== 'undefined') localStorage.removeItem('activeWorldSetName');
-      set({ activeWorldSetName: null, activeWorldSet: null, floorPlans: [] });
+      set({ activeWorldSetName: null, activeWorldSet: null, floorPlans: [], floorPlanUses: {} });
       return;
     }
     const data = await apiGetWorldSet(name);
     const switched = get().activeWorldSetName !== name;
-    set({ activeWorldSetName: name, activeWorldSet: data, ...(switched ? { floorPlans: [] } : {}) });
+    set({ activeWorldSetName: name, activeWorldSet: data, ...(switched ? { floorPlans: [], floorPlanUses: {} } : {}) });
     void get().loadFloorPlans();
     if (typeof localStorage !== 'undefined') localStorage.setItem('activeWorldSetName', name);
   },

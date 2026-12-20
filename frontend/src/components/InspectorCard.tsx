@@ -10,6 +10,8 @@ import type { UnitSystem } from '../data/mapScales';
 import { formatHeight, heightAt } from '../utils/heightGrid';
 import { surfaceAt, pixelToCell, turnShifts } from '../utils/worldSurface';
 import { inspectAt } from '../utils/inspect';
+import { levelMapName } from '../utils/floorPlans';
+import { FLOORPLAN_PROPERTY } from '../utils/planCopies';
 import type { ChildRect } from '../utils/worldSetUtils';
 import { waterAt } from '../utils/water';
 import { useWaterView } from './useWaterView';
@@ -50,6 +52,7 @@ export const InspectorCard: React.FC<Props> = ({ footprints, onOpenMap }) => {
   const childHeights = useViewStore((s) => shownOverlays(s).childHeights);
   const { mapData, mapName, mapWorldSet, heights, zoom } = useMapStore();
   const defaultUnits = useWorldSetStore((s) => s.activeWorldSet?.units);
+  const floorPlans = useWorldSetStore((s) => s.floorPlans);
   const surface = useWorldSurfaceStore();
   const waterView = useWaterView();
   const ceilingCtx = useCeilingContext();
@@ -213,11 +216,20 @@ export const InspectorCard: React.FC<Props> = ({ footprints, onOpenMap }) => {
           {info.objects.map((o) => (
             <div key={`${o.layer}/${o.id}`} style={{ marginBottom: 4 }}>
               <div>
-                {o.name || <span style={{ color: '#888' }}>(unnamed)</span>}
-                <span style={{ color: '#888' }}> · {o.type ? `${o.type} ` : ''}{o.kind}</span>
+                {o.name || o.floorplan || <span style={{ color: '#888' }}>(unnamed)</span>}
+                <span style={{ color: '#888' }}> · {o.type ? `${o.type} ` : ''}{o.floorplan ? 'floor plan' : o.kind}</span>
                 <span style={{ color: '#777', fontSize: 11, float: 'right' }}>{o.layer}</span>
               </div>
-              {o.properties.map((p) => (
+              {o.floorplan && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, paddingLeft: 8 }}>
+                  <span style={{ flex: 1, color: '#aaa' }}>⌂ {o.floorplan}{floorPlans.some((p) => p.name === o.floorplan) ? '' : ' (not in the library)'}</span>
+                  {floorPlans.some((p) => p.name === o.floorplan) && (
+                    <button className="btn-secondary" style={{ fontSize: 11, padding: '1px 8px' }} title="Open the floor plan's level 0"
+                      onClick={() => onOpenMap(levelMapName(o.floorplan!, 0))}>Open</button>
+                  )}
+                </div>
+              )}
+              {o.properties.filter((p) => !o.floorplan || p.name !== FLOORPLAN_PROPERTY).map((p) => (
                 <div key={p.name} style={{ color: '#aaa', fontSize: 11, paddingLeft: 8 }}>
                   {p.name}: {String(p.value)}
                 </div>

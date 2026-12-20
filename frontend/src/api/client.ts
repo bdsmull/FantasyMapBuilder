@@ -7,6 +7,7 @@
 import type { TmjMap, TmjTileset } from '../types/tmj';
 import type { WorldSet } from '../types/worldSet';
 import type { FloorPlan } from '../types/floorPlan';
+import type { PlanUses } from '../utils/planCopies';
 import { mapFromFile, mapToFile } from './tmjFile';
 import type { HeightPatch } from '../utils/heightGrid';
 
@@ -418,9 +419,24 @@ export async function deleteFloorPlan(worldSet: string, name: string): Promise<v
   await handleResponse(await fetch(`${floorPlansUrl(worldSet)}/${encodeURIComponent(name)}`, { method: 'DELETE' }));
 }
 
-/** Rename a floor plan; its levels move with it. */
+/** Rename a floor plan; its levels move with it, and its copies on the world set's maps follow. */
 export async function renameFloorPlan(worldSet: string, name: string, newName: string): Promise<FloorPlan> {
   const res = await fetch(`${floorPlansUrl(worldSet)}/${encodeURIComponent(name)}/rename`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: newName }),
+  });
+  return handleResponse<FloorPlan>(res);
+}
+
+/** Copies of each plan on the world set's saved maps: `{ plan: { map: count } }`. */
+export async function listFloorPlanUses(worldSet: string): Promise<PlanUses> {
+  return handleResponse<PlanUses>(await fetch(`${BASE}/world_sets/${encodeURIComponent(worldSet)}/floorplan_uses`));
+}
+
+/** Copy a floor plan, with its levels and heights, under a new name. */
+export async function copyFloorPlan(worldSet: string, name: string, newName: string): Promise<FloorPlan> {
+  const res = await fetch(`${floorPlansUrl(worldSet)}/${encodeURIComponent(name)}/copy`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: newName }),

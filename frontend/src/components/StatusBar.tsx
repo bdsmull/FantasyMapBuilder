@@ -14,6 +14,7 @@ import { useWorldFrame } from './useWorldFrame';
 import { formatWorld, pixelToWorld } from '../utils/worldCoords';
 import { wrapPixelX } from '../utils/worldWrap';
 import { describeMapName, parseLevelMapName } from '../utils/floorPlans';
+import { describeUses, planUses } from '../utils/planCopies';
 
 export const StatusBar: React.FC = () => {
   const { mapData, mapName, mapWorldSet, isDirty, zoom, heights } = useMapStore();
@@ -28,14 +29,18 @@ export const StatusBar: React.FC = () => {
   const worldSetStore = useWorldSetStore();
   const inActiveWorldSet = mapWorldSet === worldSetStore.activeWorldSetName;
   const parentNode = mapName && inActiveWorldSet ? worldSetStore.parentOf(mapName) : null;
+  // The way back: to the map above, or from a floor plan level to the map it was opened from
+  const level = parseLevelMapName(mapName);
+  const openedFrom = useViewStore((s) => s.levelOpenedFrom);
+  const back = level ? (openedFrom && openedFrom.worldSet === mapWorldSet && inActiveWorldSet ? openedFrom.map : null) : parentNode?.mapName ?? null;
   const [dirtyGuardTarget, setDirtyGuardTarget] = useState<string | null>(null);
 
   const handleBreadcrumbClick = () => {
-    if (!parentNode) return;
+    if (!back) return;
     if (isDirty) {
-      setDirtyGuardTarget(parentNode.mapName);
+      setDirtyGuardTarget(back);
     } else {
-      navigateToMap(parentNode.mapName, { saveFirst: false }).catch(console.error);
+      navigateToMap(back, { saveFirst: false }).catch(console.error);
     }
   };
 
@@ -46,22 +51,23 @@ export const StatusBar: React.FC = () => {
   return (
     <>
       <div className="status-bar">
-        {parentNode !== null && (
+        {back !== null && (
           <span className="status-breadcrumb">
             <span>&#8593;</span>
             <button
               className="status-breadcrumb-link"
               onClick={handleBreadcrumbClick}
-              title={parentNode.mapName}
+              title={level ? `Back to ${back}` : back}
             >
-              {parentNode.mapName}
+              {back}
             </button>
             <span style={{ color: '#666' }}>{'>'}</span>
           </span>
         )}
-        {parseLevelMapName(mapName) ? (
+        {level ? (
           <span className="status-name" title="A floor plan level: edits change every copy of the floor plan">
             ⌂ {describeMapName(mapName, worldSetStore.floorPlans)}{isDirty ? ' *' : ''}
+            <span style={{ color: '#888' }}> · {describeUses(planUses(worldSetStore.floorPlanUses, level.plan).total)}</span>
           </span>
         ) : (
           <span className="status-name">

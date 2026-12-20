@@ -29,7 +29,10 @@ import { heightTool } from '../tools/heightTool';
 import { inspectTool } from '../tools/inspectTool';
 import { roadsTool } from '../tools/lineTool';
 import { regionTool } from '../tools/regionTool';
-import { shapeTool as freeShapeTool, turnHandle } from '../tools/shapeTool';
+import { copyToPlace, shapeTool as freeShapeTool, turnHandle } from '../tools/shapeTool';
+import { drawCopies, drawCopy } from '../canvas/copyRenderer';
+import { planOf, withCopyFields } from '../utils/planCopies';
+import { describeMapName, levelMapName, parseLevelMapName } from '../utils/floorPlans';
 import { waterTool } from '../tools/waterTool';
 import { readLines, shownLines, linePoints, pixelsPerMeter } from '../utils/lines';
 import { resolveLineClasses, classForType } from '../data/lineClasses';
@@ -55,7 +58,7 @@ import { readSpots } from '../utils/spotHeights';
 import { readContours, contourPath } from '../utils/contours';
 import { readCeilings, ceilingPath, headroomGrid, mapHeadroomCm } from '../utils/ceilings';
 import { readRegions, regionPath, regionHue, labelPoint } from '../utils/regions';
-import { readShapes, withShapePoints } from '../utils/shapes';
+import { readShapes, shapeAt, withShapePoints } from '../utils/shapes';
 import type { RegionArea } from '../utils/regions';
 import { renderHeadroomOverlay } from '../canvas/headroomOverlay';
 import { useCeilingContext } from './useCeilings';
@@ -182,7 +185,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     [store.mapData?.layers, related, store.mapName, showLines, linesAbove, linesBelow], // eslint-disable-line react-hooks/exhaustive-deps
   );
   // Rubber band for the line being drawn: follow the pointer only while drawing
-  const cursorPos = useCursorStore((s) => (draftLine ? s.mapPos : null));
+  const cursorPos = useCursorStore((s) => (draftLine || (store.selectedTool === 'shapes' && shapeMode === 'floorplan') ? s.mapPos : null));
   // Line drawing: the Roads tool, and the Water tool's Rivers mode
   const viewWaterMode = useViewStore((s) => s.waterMode);
   const riversMode = store.selectedTool === 'water' && viewWaterMode === 'rivers';
@@ -346,13 +349,15 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     // A point being dragged (Points tool) is drawn where it's going
     // …and a shape being moved, turned or reshaped (Shapes tool)
     const pointed = pointDrag ? withPointAt(store.mapData, pointDrag.id, pointDrag.x, pointDrag.y, pointDrag.facing) : store.mapData;
-    const map = shapeDrag && shapeDrag.id >= 0 ? withShapePoints(pointed, shapeDrag.id, shapeDrag.points) : pointed;
+    const map = !shapeDrag || shapeDrag.id < 0 ? pointed
+      : shapeDrag.copy ? withCopyFields(pointed, shapeDrag.id, shapeDrag.copy) : withShapePoints(pointed, shapeDrag.id, shapeDrag.points);
     const { zoom, pan } = store;
     const { heights, elevationView } = store;
     const shown = heights && childHeightsShown ? displayPatch(heights, surfaceOverrides) : heights;
     // Roads and rivers: the world set's classes when this map belongs to the active one
     const lineClasses = resolveLineClasses(store.mapWorldSet === activeWorldSetName ? worldSetStore.activeWorldSet?.lineClasses : undefined);
     const ppm = pixelsPerMeter(map, resolveMetersPerUnit(map, defaultUnits));
+    const floorPlans = store.mapWorldSet === activeWorldSetName ? worldSetStore.floorPlans : [];
     const locationKinds = resolveLocationKinds(store.mapWorldSet === activeWorldSetName ? worldSetStore.activeWorldSet?.locationKinds : undefined);
     // Sample roll (Points tool): the locations this seed doesn't use are drawn faded
     const unused = sampleRoll.on && store.selectedTool === 'point' ? unusedLocations(store.mapData, store.mapName, sampleRoll.seed, sampleRoll.roll) : undefined;
@@ -391,7 +396,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
         showSymbols,
         onImageLoad: () => { clearHexTileCache(); requestAnimationFrame(render); },
         afterTileLayers: (c: CanvasRenderingContext2D) => {
-          if (part === 'objects') { drawLines(c); return; }
+          if (part === 'objects') { drawLines(c); drawCopies(c, map, floorPlans, ppm, zoom); return; }
           if (shown && elevationView.visible) {
             renderElevationOverlay(c, map, shown, view.zoom, view.pan, {
               opacity: elevationView.opacity,
@@ -407,7 +412,8 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
             });
           }
           if (headroom) renderHeadroomOverlay(c, map, headroom.grid, headroom.own, view.zoom, view.pan);
-          if (!part) drawLines(c);
+          // Copies of floor plans (#86) over the roads, under every layer's points and labels
+          if (!part) { drawLines(c); drawCopies(c, map, floorPlans, ppm, zoom); }
         },
       };
       if (map.orientation === 'hexagonal') renderHexMap(ctx, map, opts);
@@ -778,6 +784,19 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
         ctx.restore();
       }
 
+      // Shapes tool, Floor plan mode (#86): the copy a click would place, under the pointer
+      if (shapesMode && shapeMode === 'floorplan' && cursorPos && !shapeDrag && !freeShapeTool.picks?.(store, cursorPos)) {
+        const copy = copyToPlace(store, cursorPos);
+        const plan = copy && floorPlans.find((p) => copy.properties?.some((q) => q.value === p.name));
+        if (copy && plan) {
+          ctx.save();
+          ctx.translate(view.pan.x, view.pan.y);
+          ctx.globalAlpha = 0.6;
+          drawCopy(ctx, { id: 0, name: '', type: '', x: 0, y: 0, width: 0, height: 0, visible: true, ...copy }, plan, ppm, view.zoom);
+          ctx.restore();
+        }
+      }
+
       // Shapes tool (#63): the selected shape's outline, corners, midpoints and turn handle;
       // a rectangle being drawn
       if (shapesMode && (selectedShapeId !== null || shapeDrag)) {
@@ -795,15 +814,17 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
           ctx.closePath();
           ctx.stroke();
           ctx.setLineDash([]);
-          if (sel.id >= 0 && shapeMode === 'select') {
-            for (let i = 0; i < pts.length; i++) {
+          // A copy of a floor plan has no corners to edit, and turns where it's placed too
+          const isCopy = sel.id >= 0 && map.layers.some((l) => l.type === 'objectgroup' && l.objects.some((o) => o.id === sel.id && planOf(o) !== null));
+          if (sel.id >= 0 && (shapeMode === 'select' || (shapeMode === 'floorplan' && isCopy))) {
+            for (let i = 0; i < pts.length && !isCopy; i++) {
               const a = pts[i], b = pts[(i + 1) % pts.length];
               ctx.beginPath();
               ctx.arc((a.x + b.x) / 2 * z, (a.y + b.y) / 2 * z, 3, 0, Math.PI * 2);
               ctx.fillStyle = 'rgba(255,255,255,0.6)';
               ctx.fill();
             }
-            pts.forEach((p, i) => {
+            if (!isCopy) pts.forEach((p, i) => {
               ctx.fillStyle = i === selectedPoint ? '#ffd400' : '#fff';
               ctx.strokeStyle = '#000';
               ctx.lineWidth = 1;
@@ -1045,6 +1066,26 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     return reachShifts(map).map((s) => ({ x: pos.x + s, y: pos.y })).find((p) => tool.picks!(store, p)) ?? pos;
   }
 
+  /**
+   * The maps a click here opens: child maps whose footprints it's in, and level 0 of a copy
+   * of a floor plan. Copies open only in Terrain, Height and Water: Inspect has an Open
+   * button, and the other tools place and pick things on and around buildings. Show → Maps
+   * below → Footprints, off, stops both.
+   */
+  function openableAt(e: PointerEvent): string[] {
+    const pt = getCanvasPoint(e);
+    const hits = footprintAtPoint(pt.x, pt.y, renderedFootprintsRef.current);
+    const { selectedTool: tool, mapData: map } = store;
+    if (!map || !shownOverlays(useViewStore.getState()).footprints || (tool !== 'terrain' && tool !== 'height' && tool !== 'water')) return hits;
+    if (tool === 'water' && useViewStore.getState().waterMode === 'rivers') return hits;
+    const plans = new Set(useWorldSetStore.getState().floorPlans.map((p) => p.name));
+    const copies = readShapes(map).filter((s) => plans.has(planOf(s.object) ?? ''));
+    if (!copies.length) return hits;
+    const pos = pointerToMap(e);
+    const copy = reachShifts(map).map((s) => shapeAt(copies, pos.x + s, pos.y)).find(Boolean);
+    return copy ? [...hits, levelMapName(planOf(copy.object)!, 0)] : hits;
+  }
+
   function pointerToTile(e: PointerEvent): { col: number; row: number } | null {
     const { mapData, zoom, pan } = store;
     if (!mapData) return null;
@@ -1108,7 +1149,8 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
 
     // Footprint interception — runs before tool dispatch. The Inspect tool inspects
     // footprints instead (its card has an Open button for each child map), and line
-    // drawing goes across them (roads and rivers run into child maps).
+    // drawing goes across them (roads and rivers run into child maps). Copies of floor plans
+    // open the same way, in fewer tools: see openableAt.
     const drawingLines = store.selectedTool === 'roads'
       || (store.selectedTool === 'water' && useViewStore.getState().waterMode === 'rivers');
     // The Points tool selects and drags points, and the world origin (#9), even where they
@@ -1124,8 +1166,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
       || !!TOOLS[store.selectedTool].picks?.(store, pressPos(e.nativeEvent, TOOLS[store.selectedTool])));
     if (store.mapData && store.selectedTool !== 'inspect' && !drawingLines && !onPoint && !onShape
       && (e.pointerType === 'mouse' || e.pointerType === 'touch')) {
-      const canvasPt = getCanvasPoint(e.nativeEvent);
-      const hits = footprintAtPoint(canvasPt.x, canvasPt.y, renderedFootprintsRef.current);
+      const hits = openableAt(e.nativeEvent);
 
       if (e.pointerType === 'mouse' && e.button === 0) {
         if (hits.length === 1) {
@@ -1289,8 +1330,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
 
     // Footprint hover tracking (desktop mouse only)
     if (e.pointerType === 'mouse' && store.mapData) {
-      const canvasPt = getCanvasPoint(e.nativeEvent);
-      const hits = offWorld(e.nativeEvent) ? [] : footprintAtPoint(canvasPt.x, canvasPt.y, renderedFootprintsRef.current);
+      const hits = offWorld(e.nativeEvent) ? [] : openableAt(e.nativeEvent);
       const newHovered = hits.length > 0 ? hits[0] : null;
       if (newHovered !== hoveredFootprint) {
         setHoveredFootprint(newHovered);
@@ -1400,8 +1440,8 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
       {/* Footprint hover/touch tooltip */}
       {tooltipPos !== null && tooltipMapName !== null && (
         <CursorTooltip className="footprint-tooltip" x={tooltipPos.x} y={tooltipPos.y}>
-          <div>{tooltipMapName}</div>
-          {tooltipIsPlaceholder
+          <div>{parseLevelMapName(tooltipMapName)?.plan ?? tooltipMapName}</div>
+          {parseLevelMapName(tooltipMapName) ? <div className="tooltip-scale">Floor plan</div> : tooltipIsPlaceholder
             ? <div className="tooltip-warn">No scale set</div>
             : <div className="tooltip-scale">{tooltipChild?.zLabel ?? `Z: ${tooltipChild?.z ?? '?'}`}</div>
           }
@@ -1429,7 +1469,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
                 }
               }}
             >
-              {name}
+              {describeMapName(name, worldSetStore.floorPlans)}
             </li>
           ))}
         </ul>

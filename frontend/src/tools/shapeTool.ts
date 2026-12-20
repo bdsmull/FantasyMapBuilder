@@ -9,6 +9,11 @@
  *   too small, or no corner is selected); Esc deselects.
  * - **Polygon:** click to add corners, as for regions (see shapeEditor.ts).
  * - **Rectangle:** drag from one corner to the other.
+ * - **Floor plan** (#86): click to place a copy of the panel's floor plan, turned and mirrored
+ *   like the selected copy. The copy just placed is selected, and can be moved and turned here too.
+ *
+ * A copy of a floor plan moves and turns like a shape, but its corners are its plan's, so
+ * they can't be edited; its turn is stored as `rotation` (see utils/planCopies.ts).
  *
  * New shapes go on the active object layer with the panel's type, and are selected. Each
  * change is one undo step; a turn is stored in the corners, so the object needs no
@@ -18,11 +23,18 @@
 import type { MapPoint, Tool } from './baseTool';
 import type { MapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
-import { cornerRemovable, midpointAt, pointAt } from '../utils/lines';
+import { cornerRemovable, midpointAt, pixelsPerMeter, pointAt } from '../utils/lines';
 import type { Pt } from '../utils/lines';
-import { readShapes, shapeAt, movePoints, rotatePoints } from '../utils/shapes';
+import { polygonPoints, readShapes, shapeAt, movePoints, rotatePoints } from '../utils/shapes';
 import type { FreeShape } from '../utils/shapes';
 import { insideShape } from '../utils/ceilings';
+import { hasOutline, planCopy, planOf, readCopy, turnedCopy, copyCentre } from '../utils/planCopies';
+import type { CopyFields } from '../utils/planCopies';
+import { parseLevelMapName } from '../utils/floorPlans';
+import type { FloorPlan } from '../types/floorPlan';
+import type { TmjObject } from '../types/tmj';
+import { resolveMetersPerUnit } from '../data/mapScales';
+import { useWorldSetStore } from '../store/worldSetStore';
 import { MIN_SHAPE_CORNERS, SHAPE_PICK_RADIUS_PX, shapeEditor } from './shapeEditor';
 
 /** Screen pixels from the top of the selected shape to its turn handle. */
@@ -81,21 +93,45 @@ const _drawer = shapeEditor({
 });
 
 type Drag =
-  | { kind: 'move'; id: number; from: Pt; start: Pt[]; moved: boolean }
+  | { kind: 'move'; id: number; from: Pt; start: Pt[]; moved: boolean; copy?: TmjObject }
   | { kind: 'corner'; id: number; index: number; points: Pt[]; moved: boolean; inserted: boolean }
-  | { kind: 'turn'; id: number; centre: Pt; from: number; start: Pt[]; moved: boolean }
+  | { kind: 'turn'; id: number; centre: Pt; from: number; start: Pt[]; moved: boolean; copy?: TmjObject }
   | { kind: 'rectangle'; from: Pt; to: Pt };
 
 let _drag: Drag | null = null;
+
+/** The object of a shape that's a copy of a floor plan. */
+const _copyOf = (s: FreeShape): TmjObject | undefined => (planOf(s.object) !== null ? s.object : undefined);
+
+/** The plan a click places: the one picked in the panel, else the first that can be placed. */
+export function planToPlace(plans: FloorPlan[], picked: string): FloorPlan | null {
+  return plans.find((p) => p.name === picked) ?? plans.find(hasOutline) ?? plans[0] ?? null;
+}
+
+/**
+ * The copy a click at `pos` places (Floor plan mode), or null when none can be: no plan with
+ * an outline, a map without a scale, or a floor plan's own level. It's turned and mirrored
+ * like the selected copy, so a row of houses is set up once.
+ */
+export function copyToPlace(store: MapStore, pos: Pt): CopyFields | null {
+  const { activeWorldSetName, activeWorldSet, floorPlans } = useWorldSetStore.getState();
+  if (!store.mapData || store.mapWorldSet !== activeWorldSetName || parseLevelMapName(store.mapName)) return null;
+  const plan = planToPlace(floorPlans, _view().placingPlan);
+  const ppm = pixelsPerMeter(store.mapData, resolveMetersPerUnit(store.mapData, activeWorldSet?.units));
+  const sel = _selected(store);
+  return plan && ppm ? planCopy(plan, ppm, pos, sel && readCopy(sel.object)) : null;
+}
 
 /** The handle of the selected shape at `pos`, if any. */
 function _handleAt(store: MapStore, sel: FreeShape, pos: MapPoint): Drag | null {
   const r = SHAPE_PICK_RADIUS_PX / store.zoom;
   const t = turnHandle(sel.points, store.zoom);
   if (Math.hypot(pos.x - t.x, pos.y - t.y) <= r) {
-    const centre = turnCentre(sel.points);
-    return { kind: 'turn', id: sel.id, centre, from: Math.atan2(pos.y - centre.y, pos.x - centre.x), start: sel.points, moved: false };
+    const copy = _copyOf(sel);
+    const centre = copy ? copyCentre(copy) : turnCentre(sel.points);
+    return { kind: 'turn', id: sel.id, centre, from: Math.atan2(pos.y - centre.y, pos.x - centre.x), start: sel.points, moved: false, copy };
   }
+  if (planOf(sel.object) !== null) return null; // its corners are its plan's
   const i = pointAt(sel.points, pos.x, pos.y, r);
   if (i >= 0) return { kind: 'corner', id: sel.id, index: i, points: sel.points, moved: false, inserted: false };
   const path = _closed(sel.points);
@@ -122,9 +158,11 @@ export const shapeTool: Tool = {
   cursor: 'crosshair',
 
   picks(store, pos) {
-    if (!store.mapData || _view().shapeMode !== 'select') return false;
+    const mode = _view().shapeMode;
+    if (!store.mapData || (mode !== 'select' && mode !== 'floorplan')) return false;
     const sel = _selected(store);
-    if (sel && (_handleAt(store, sel, pos) || insideShape(sel.points, pos.x, pos.y))) return true;
+    if (sel && (mode === 'select' || _copyOf(sel)) && (_handleAt(store, sel, pos) || insideShape(sel.points, pos.x, pos.y))) return true;
+    if (mode === 'floorplan') return false;
     return shapeAt(readShapes(store.mapData), pos.x, pos.y) !== null;
   },
 
@@ -135,7 +173,7 @@ export const shapeTool: Tool = {
     if (mode === 'rectangle') { _drag = { kind: 'rectangle', from: pos, to: pos }; return; }
 
     const sel = _selected(store);
-    if (sel) {
+    if (sel && (mode === 'select' || _copyOf(sel))) {
       const h = _handleAt(store, sel, pos);
       if (h) {
         if (h.kind === 'corner') {
@@ -146,14 +184,20 @@ export const shapeTool: Tool = {
         return;
       }
       if (insideShape(sel.points, pos.x, pos.y)) {
-        _drag = { kind: 'move', id: sel.id, from: pos, start: sel.points, moved: false };
+        _drag = { kind: 'move', id: sel.id, from: pos, start: sel.points, moved: false, copy: _copyOf(sel) };
         return;
       }
+    }
+    if (mode === 'floorplan') {
+      const copy = copyToPlace(store, pos);
+      const id = copy && store.addPlanCopy(copy);
+      if (id !== null) _view().selectShape(id);
+      return;
     }
     const hit = shapeAt(readShapes(store.mapData), pos.x, pos.y);
     if (hit) {
       _view().selectShape(hit.id);
-      _drag = { kind: 'move', id: hit.id, from: pos, start: hit.points, moved: false };
+      _drag = { kind: 'move', id: hit.id, from: pos, start: hit.points, moved: false, copy: _copyOf(hit) };
       return;
     }
     _view().selectShape(null);
@@ -171,7 +215,7 @@ export const shapeTool: Tool = {
         const dx = pos.x - d.from.x, dy = pos.y - d.from.y;
         if (!d.moved && Math.hypot(dx, dy) * store.zoom < _MOVE_SLOP_PX) return;
         d.moved = true;
-        _view().setShapeDrag({ id: d.id, points: movePoints(d.start, dx, dy) });
+        _view().setShapeDrag({ id: d.id, points: movePoints(d.start, dx, dy), copy: d.copy && { x: d.copy.x + dx, y: d.copy.y + dy } });
         return;
       }
       case 'corner':
@@ -182,6 +226,12 @@ export const shapeTool: Tool = {
       case 'turn': {
         d.moved = true;
         const angle = Math.atan2(pos.y - d.centre.y, pos.x - d.centre.x) - d.from;
+        if (d.copy) {
+          // To the whole degree, like a location's facing
+          const copy = turnedCopy(d.copy, Math.round((d.copy.rotation ?? 0) + (angle * 180) / Math.PI));
+          _view().setShapeDrag({ id: d.id, points: polygonPoints({ ...d.copy, ...copy }), copy });
+          return;
+        }
         _view().setShapeDrag({ id: d.id, points: rotatePoints(d.start, d.centre, angle) });
         return;
       }
@@ -210,7 +260,7 @@ export const shapeTool: Tool = {
       if (d.moved || d.inserted) store.updateShape(d.id, { points: d.points });
       return;
     }
-    if (d.moved && now && now.id === d.id) store.updateShape(d.id, { points: now.points });
+    if (d.moved && now && now.id === d.id) store.updateShape(d.id, now.copy ? { copy: now.copy } : { points: now.points });
   },
 };
 

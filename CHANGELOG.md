@@ -29,6 +29,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - **Edit** its name, type and properties in the panel. They apply as you type, with one undo
     step per visit to a field. Delete corners or the whole shape. Every change can be undone.
   - Stored as plain Tiled polygons. Regions, contours and ceilings keep their own tools.
+- **Resizable side panels**: drag the inner edge of the left panel or the tool panel; double-click
+  it for the usual width. On narrow screens, where the tool panel sits under the map, drag its top
+  edge. Names, kinds and other text fields grow with the panel. Remembered in each browser.
 - **Groups used all together** (issue #85): set a group to **All together** in the Points panel,
   with one chance, and a game uses every location in it or none: a trapdoor and its lever,
   present half the time. The sample roll and both client libraries follow it; what maps without

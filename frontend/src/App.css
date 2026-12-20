@@ -26,9 +26,15 @@ body {
 /* The toolbar and status bar can be hidden (View menu): the editor body takes what's left */
 .app-layout > * { flex: none; }
 
+/* The side panels' sizes are dragged (PanelSizer.tsx, utils/panelSizes.ts); the limits here,
+   as there, leave the map room */
 .editor-body {
+  --left: min(var(--left-size, 190px), 40vw);
+  --right: min(var(--right-size, 230px), 40vw);
+  --tools: min(var(--tools-size, 38vh), 70vh);
+  position: relative;
   display: grid;
-  grid-template-columns: 190px 1fr 230px;
+  grid-template-columns: var(--left) minmax(0, 1fr) var(--right);
   overflow: hidden;
   flex: 1 1 0;
   min-height: 0;
@@ -220,13 +226,30 @@ label.show-group-header:hover { color: #ccc; }
 .layer-icon { color: #888; font-size: 11px; }
 .layer-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.editor-body--no-palette { grid-template-columns: 190px 1fr; }
+.editor-body--no-palette { grid-template-columns: var(--left) minmax(0, 1fr); }
 
 /* View → Left Panel off (wide screens only; narrow screens slide it in from ☰) */
 @media (min-width: 1025px) {
-  .editor-body--no-left { grid-template-columns: 1fr 230px; }
+  .editor-body--no-left { grid-template-columns: minmax(0, 1fr) var(--right); }
   .editor-body--no-left.editor-body--no-palette { grid-template-columns: 1fr; }
-  .editor-body--no-left > .left-panel { display: none; }
+  .editor-body--no-left > .left-panel, .editor-body--no-left > .panel-sizer--left { display: none; }
+}
+
+/* The panels' edges, to drag: over the edge, mostly on the map's side (clear of the panel's
+   scroll bar), and wider than the line they show */
+.panel-sizer { position: absolute; z-index: 20; touch-action: none; }
+.panel-sizer::after { content: ''; position: absolute; background: transparent; transition: background 0.1s; }
+.panel-sizer:hover::after, .panel-sizer:active::after, .panel-sizer:focus-visible::after { background: #4a7ab0; }
+.panel-sizer:focus { outline: none; }
+.panel-sizer--left, .panel-sizer--right { top: 0; bottom: 0; width: 10px; cursor: ew-resize; }
+.panel-sizer--left { left: calc(var(--left) - 2px); }
+.panel-sizer--right { right: calc(var(--right) - 2px); }
+.panel-sizer--left::after, .panel-sizer--right::after { top: 0; bottom: 0; width: 3px; }
+.panel-sizer--left::after { left: 0; }
+.panel-sizer--right::after { right: 0; }
+.panel-sizer--tools { display: none; } /* narrow screens only */
+@media (pointer: coarse) {
+  .panel-sizer--left, .panel-sizer--right { width: 18px; }
 }
 
 /* Tool panel (right): the active tool's settings; its body scrolls */
@@ -240,7 +263,7 @@ label.show-group-header:hover { color: #ccc; }
 .shape-field > span:first-child { width: 36px; color: #bbb; }
 .point-controls .shape-field > span:first-child { width: 58px; }
 .prop-row { display: flex; align-items: center; gap: 4px; margin-bottom: 2px; }
-.prop-row > span { width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #bbb; }
+.prop-row > span { width: max(70px, 30%); flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #bbb; }
 .btn-secondary.btn-small, .btn-danger.btn-small { padding: 1px 7px; font-size: 11px; line-height: 16px; min-height: 22px; }
 
 /* Inspector (Inspect tool) */
@@ -440,8 +463,8 @@ button { cursor: pointer; }
    ============================================================ */
 @media (max-width: 1024px) {
   .editor-body {
-    grid-template-columns: 1fr;
-    grid-template-rows: 1fr auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
   }
 
   .left-panel {
@@ -450,7 +473,7 @@ button { cursor: pointer; }
     top: 0;
     left: 0;
     bottom: 0;
-    width: 220px;
+    width: min(var(--left-size, 220px), 80vw);
     z-index: 900;
     overflow-y: auto;
     box-shadow: 4px 0 16px rgba(0,0,0,0.6);
@@ -464,8 +487,25 @@ button { cursor: pointer; }
   .right-panel {
     border-left: none;
     border-top: 1px solid #333;
-    height: 38vh;
+    height: var(--tools);
   }
+  .panel-sizer--right, .panel-sizer--left { display: none; }
+  /* With the left panel slid in: its edge, over the whole height like the panel */
+  .left-panel--open ~ .panel-sizer--left {
+    display: block;
+    position: fixed;
+    z-index: 901;
+    left: calc(min(var(--left-size, 220px), 80vw) - 2px);
+  }
+  .panel-sizer--tools {
+    display: block;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--tools) - 2px);
+    height: 18px;
+    cursor: ns-resize;
+  }
+  .panel-sizer--tools::after { left: 0; right: 0; bottom: 0; height: 3px; }
 }
 
 @media (max-width: 600px) {

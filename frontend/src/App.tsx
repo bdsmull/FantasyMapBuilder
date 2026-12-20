@@ -18,6 +18,7 @@ import { TilesetDialog } from './components/dialogs/TilesetDialog';
 import { WorldSetDialog } from './components/dialogs/WorldSetDialog';
 import { MapPropertiesDialog } from './components/dialogs/MapPropertiesDialog';
 import { WorldHierarchyPanel } from './components/WorldHierarchyPanel';
+import { PanelSizer } from './components/PanelSizer';
 import { usePanelCollapsed } from './components/PanelSection';
 import type { OpenWorldSetDialogArgs } from './components/WorldHierarchyPanel';
 import { useMapStore } from './store/mapStore';
@@ -152,7 +153,8 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!leftPanelOpen) return;
     const handlePointerDown = (e: PointerEvent) => {
-      if (leftPanelRef.current && !leftPanelRef.current.contains(e.target as Node)) {
+      const target = e.target as Element;
+      if (leftPanelRef.current && !leftPanelRef.current.contains(target) && !target.closest?.('.panel-sizer--left')) {
         setLeftPanelOpen(false);
       }
     };
@@ -216,6 +218,9 @@ export const App: React.FC = () => {
             <ToolPanel />
           </aside>
         )}
+        <PanelSizer id="left" label="Left panel width" />
+        {showPalette && <PanelSizer id="right" label="Tool panel width" />}
+        {showPalette && <PanelSizer id="tools" label="Tool panel height" />}
       </div>
       {showStatusBar && <StatusBar />}
 

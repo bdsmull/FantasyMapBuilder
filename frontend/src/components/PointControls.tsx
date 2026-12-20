@@ -15,7 +15,7 @@ import { kindFor, kindsByCategory } from '../data/locationKinds';
 import type { LocationKind } from '../data/locationKinds';
 import { groupColor } from '../canvas/locationRenderer';
 import { unusedLocations } from '../utils/locationChoice';
-import { ValueField } from './SpotHeightControls';
+import { GROWS, ValueField } from './SpotHeightControls';
 import { PropertiesEditor } from './PropertiesEditor';
 import { ChoiceField } from './ChoiceField';
 
@@ -53,7 +53,7 @@ const GroupSwatch: React.FC<{ group: string }> = ({ group }) => (
 const KindSelect: React.FC<{ value: string; kinds: LocationKind[]; onChange: (id: string) => void; label: string }> = ({ value, kinds, onChange, label }) => {
   const known = !value || kinds.some((k) => k.id.toLowerCase() === value.toLowerCase());
   return (
-    <select value={known ? (kindFor(value, kinds)?.id ?? '') : value} onChange={(e) => onChange(e.target.value)} aria-label={label} style={{ maxWidth: 160 }}>
+    <select value={known ? (kindFor(value, kinds)?.id ?? '') : value} onChange={(e) => onChange(e.target.value)} aria-label={label} style={{ width: 120, ...GROWS }}>
       <option value="">Plain point</option>
       {kindsByCategory(kinds).map(({ category, kinds: ks }) => {
         const options = ks.map((k) => <option key={k.id} value={k.id}>{k.icon} {k.name}</option>);

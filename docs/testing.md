@@ -28,7 +28,7 @@ npm run test:watch    # watch mode
 npx tsc --noEmit -p . # type check (also part of npm run build)
 ```
 
-**Godot addon** (world coordinates, regions and prop locations, 1129 checks; needs Godot 4):
+**Godot addon** (world coordinates, regions and prop locations, 1131 checks; needs Godot 4):
 
 ```bash
 godot --headless --path clients/godot --import

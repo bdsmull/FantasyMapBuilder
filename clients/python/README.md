@@ -29,7 +29,7 @@ from worldset_coords import choose_among
 
 for l in ws.locations("nauram-inn"):              # every prop location on the map
     print(l.kind, l.world, l.facing, l.footprint, l.chance, l.group)
-ws.group_rules("nauram-inn")                      # {"Loot": GroupRule(min=1, max=2)}
+ws.group_rules("nauram-inn")                      # {"Loot": GroupRule(min=1, max=2), "Secret": GroupRule(together=0.5)}
 for l in ws.choose_locations("nauram-inn", 42):   # the ones used, seed 42
     print(l.kind, "at", l.world)
 friendly = [l for l in ws.locations("nauram-inn") if not l.properties.get("hostile")]

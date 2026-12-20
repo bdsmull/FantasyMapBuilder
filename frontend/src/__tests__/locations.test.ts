@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   applyLocation, facingPoint, footprintCorners, groupRule, groupsInUse, isLocation, readGroupRules, readLocation, readLocations,
-  withGroupRule, DEFAULT_GROUP_RULE, GROUPS_MAP_PROPERTY,
+  startingTogether, withGroupRule, DEFAULT_GROUP_RULE, GROUPS_MAP_PROPERTY,
 } from '../utils/locations';
 import { BUILTIN_LOCATION_KINDS, kindFor, kindsByCategory, resolveLocationKinds } from '../data/locationKinds';
 import { useMapStore } from '../store/mapStore';
@@ -65,6 +65,16 @@ describe('prop locations', () => {
     const bad = (value: string) => readGroupRules({ ...map, properties: [{ name: GROUPS_MAP_PROPERTY, type: 'string', value }] });
     expect(bad('not json')).toEqual({});
     expect(bad('{"A":{"min":3,"max":1},"B":{"min":0,"max":2}}')).toEqual({ B: { min: 0, max: 2 } });
+  });
+
+  it('a group used all together: stored even at 100%, starting from a chance its locations share', () => {
+    const props = withGroupRule(undefined, {}, 'Secret', { together: 1 });
+    expect(props).toEqual([{ name: GROUPS_MAP_PROPERTY, type: 'string', value: '{"Secret":{"together":1}}' }]);
+    expect(withGroupRule(props, { Secret: { together: 1 } }, 'Secret', DEFAULT_GROUP_RULE)).toEqual([]);
+    const at = (...chances: number[]) => chances.map((value, i) => readLocation(
+      obj({ id: i + 1, point: true, properties: [{ name: 'chance', type: 'float', value }] }), 0));
+    expect(startingTogether(at(0.5, 0.5))).toBe(0.5);
+    expect(startingTogether(at(0.5, 0.9))).toBe(1);
   });
 
   it('the groups in use, with how many locations each has', () => {

@@ -29,6 +29,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - **Edit** its name, type and properties in the panel. They apply as you type, with one undo
     step per visit to a field. Delete corners or the whole shape. Every change can be undone.
   - Stored as plain Tiled polygons. Regions, contours and ceilings keep their own tools.
+- **Groups used all together** (issue #85): set a group to **All together** in the Points panel,
+  with one chance, and a game uses every location in it or none: a trapdoor and its lever,
+  present half the time. The sample roll and both client libraries follow it; what maps without
+  such groups give from a seed doesn't change.
 - **Sample roll** (Points panel, issue #85): see how a map could be furnished. The locations a
   roll doesn't use are faded on the map and marked in the list. Type a seed and press **🎲 Roll
   again** to step through its rolls; a game using the client libraries gets the same rolls from

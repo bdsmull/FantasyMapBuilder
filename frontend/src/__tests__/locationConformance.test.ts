@@ -52,14 +52,14 @@ function computeExpected() {
     }),
     maps: {} as Record<string, unknown>,
     // A roller: successive rolls of one map from one seed (each map has its own numbers)
-    rolls: [['tavern', 'cellar'], ['1', 'cellar'], ['7', 'province']].map(([seed, name]) => {
+    rolls: [['tavern', 'cellar'], ['1', 'cellar'], ['7', 'province'], ['7', 'vault']].map(([seed, name]) => {
       const roller = new LocationRoller(seed);
       return { seed, map: name, rolls: Array.from({ length: 5 }, () => roller.roll(maps.get(name)!, name)) };
     }),
   };
-  for (const name of ['cellar', 'province']) {
+  for (const name of ['cellar', 'province', 'vault']) {
     const map = maps.get(name)!;
-    const frame = mapFrame(name, worldSet.nodes, lookup)!;
+    const frame = mapFrame(name, worldSet.nodes, lookup); // the vault isn't placed: no world positions
     const ppm = pixelsPerMeter(map, lookup(name)!.mpu)!;
     const locations = readLocations(map, false);
     (out.maps as Record<string, unknown>)[name] = {
@@ -67,14 +67,14 @@ function computeExpected() {
       groupRules: readGroupRules(map),
       groups: Object.fromEntries(groupsInUse(locations)),
       locations: locations.map((l) => {
-        const world = pixelToWorld(frame, map, l.x, l.y);
+        const world = frame && pixelToWorld(frame, map, l.x, l.y);
         return {
           id: l.id,
           layer: map.layers[l.layerIndex].name,
           name: l.name,
           kind: l.type,
           pixel: [_r(l.x), _r(l.y)],
-          world: [_r(world.x), _r(world.y)],
+          world: world && [_r(world.x), _r(world.y)],
           facing: _r(l.facing),
           footprint: l.footprint && [_r(l.footprint.w / ppm), _r(l.footprint.l / ppm)],
           chance: l.chance,
@@ -118,6 +118,28 @@ describe('prop location conformance (clients/conformance/expected_locations.json
     expect([...counts.get('Candles')!].sort()).toEqual([0, 1, 2, 3]);
     // The same seed, the same choice; another map name, another stream
     expect(chooseLocations(map, 'cellar', 'x')).toEqual(chooseLocations(map, 'cellar', 'x'));
+  });
+
+  it('a group used all together is used whole or not at all, as often as its chance', () => {
+    const map = maps.get('vault')!;
+    expect(readGroupRules(map)).toEqual({
+      Secret: { together: 0.5 }, Ambush: { together: 0.7 }, Always: { together: 1 }, Never: { together: 0 }, // kept within 0–1
+      Both: { together: 0.25 }, // it wins over min and max
+      Text: { min: 2, max: 2 }, // not a number: min and max count. Broken has neither: exactly one
+    });
+    const n = 2000, times = { Secret: 0, Ambush: 0 };
+    for (let s = 0; s < n; s++) {
+      const used = new Set(chooseLocations(map, 'vault', String(s)));
+      const of = (...ids: number[]) => ids.filter((id) => used.has(id)).length;
+      expect([0, 2]).toContain(of(1, 4)); // the trapdoor and its lever
+      expect([0, 2]).toContain(of(2, 5));
+      expect(of(6)).toBe(0); // chance 0: never, whatever its group does
+      expect([of(7, 8), of(9, 10), of(13, 14, 15), of(16, 17), of(18, 19)]).toEqual([2, 0, 2, 1, 1]);
+      times.Secret += of(1);
+      times.Ambush += of(2);
+    }
+    expect(times.Secret / n).toBeCloseTo(0.5, 1);
+    expect(times.Ambush / n).toBeCloseTo(0.7, 1);
   });
 
   it("a roller's rolls of a map differ, start with chooseLocations, and ignore other maps' rolls", () => {

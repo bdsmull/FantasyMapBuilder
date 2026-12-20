@@ -309,7 +309,8 @@ ignoring case, and `regions(map)` gives a map's own regions with their corners.
 
 `locations(map)` gives a map's [prop locations](#8-prop-locations): `id`, `layer`, `name`,
 `kind`, `x`, `y` (map pixels), `world`, `facing`, `footprint` (meters; `footprint_px` in pixels),
-`chance`, `group` and `properties`. `group_rules(map)` gives how many of each group are used.
+`chance`, `group` and `properties`. `group_rules(map)` gives how many of each group are used
+(`min`, `max`), or the chance that all of them are (`together`).
 `choose_locations(map, seed)` runs the [default chooser](file-format.md#the-default-chooser) on a
 map; `choose_among(locations, rules, seed, map)` runs it on a list you've filtered (Python:
 `from worldset_coords import choose_among`; Godot: `WorldSetCoords.choose_among`).
@@ -338,7 +339,8 @@ both read. The libraries embed copies so they work on their own, and the table
 scale, edit the source, then update those three.
 
 Prop locations have theirs in `expected_locations.json`, from props on the `cellar` (every
-reading rule, groups, damaged rules) and `province` (a hex map) maps: each location as read,
+reading rule, groups, damaged rules), `province` (a hex map) and `vault` (groups used all
+together) maps: each location as read,
 the group rules, the hashes and first draws of the generator, and the default chooser's answers
 for several seeds.
 

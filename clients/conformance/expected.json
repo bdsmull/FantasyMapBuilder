@@ -16,6 +16,7 @@
     "ring": 1000,
     "straits": 500,
     "tower": 2,
+    "vault": 1,
     "world": 500000
   },
   "roots": [
@@ -145,6 +146,7 @@
         "north": -293523.155429
       }
     },
+    "vault": null,
     "world": {
       "root": "world",
       "rect": {

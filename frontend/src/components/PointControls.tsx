@@ -6,7 +6,10 @@ import { isObjectLayer } from '../types/tmj';
 import type { TmjMap } from '../types/tmj';
 import { deletePoint, kindFootprint, locationKindsFor, mapPixelsPerMeter, worldOriginMarker } from '../tools/pointTool';
 import { defaultOriginPixel } from '../utils/worldCoords';
-import { CHANCE_PROPERTY, GROUP_PROPERTY, groupRule, groupsInUse, normalFacing, ownProperties, readGroupRules, readLocations } from '../utils/locations';
+import {
+  CHANCE_PROPERTY, DEFAULT_GROUP_RULE, GROUP_PROPERTY, groupRule, groupsInUse, isTogether, normalFacing, ownProperties, readGroupRules,
+  readLocations, startingTogether,
+} from '../utils/locations';
 import type { Location } from '../utils/locations';
 import { kindFor, kindsByCategory } from '../data/locationKinds';
 import type { LocationKind } from '../data/locationKinds';
@@ -71,6 +74,7 @@ const SelectedLocation: React.FC<{ loc: Location; kinds: LocationKind[]; groups:
   // Footprint sizes in meters when the map has a scale, else map pixels
   const unit = ppm ? 'm' : 'px', toUnit = (px: number) => (ppm ? px / ppm : px), fromUnit = (v: number) => (ppm ? v * ppm : v);
   const change = (changes: Parameters<typeof updateLocation>[1], merge?: string) => updateLocation(loc.id, changes, merge);
+  const rule = loc.group ? groupRule(readGroupRules(mapData), loc.group) : null;
   return (
     <div style={_section}>
       <div style={{ color: '#aaa', marginBottom: 4 }}>Selected · {kind ? `${kind.icon} ${kind.name}` : loc.type || 'Plain point'} · {layerName}</div>
@@ -113,6 +117,13 @@ const SelectedLocation: React.FC<{ loc: Location; kinds: LocationKind[]; groups:
         <ValueField value={loc.chance * 100} format={_num(0)} parse={_parseNum(0, 100)} commit="live" width={44} label="Chance"
           title="0–100: how likely it's used" onChange={(v, merge) => change({ chance: v / 100 }, merge)} />
       </label>
+      {rule && isTogether(rule) && (
+        <div style={_note}>
+          {loc.chance > 0
+            ? `"${loc.group}" is used all together, with a ${_num(0)(rule.together * 100)}% chance, so this point's own chance doesn't count.`
+            : `At 0% it's never used, even when the rest of "${loc.group}" is.`}
+        </div>
+      )}
       <label className="shape-field" title="Locations with the same group are chosen together: see Groups below">
         <span>Group</span>
         <ChoiceField value={loc.group} options={groups} label="Group" none="None" newLabel="New group…" width={120}
@@ -128,7 +139,7 @@ const SelectedLocation: React.FC<{ loc: Location; kinds: LocationKind[]; groups:
   );
 };
 
-/** The map's groups: each one's colour, name (rename) and rule (how many of its locations are used). */
+/** The map's groups: each one's colour, name (rename) and rule (how many of its locations are used, or all together). */
 const Groups: React.FC<{ map: TmjMap; locations: Location[] }> = ({ map, locations }) => {
   const setGroupRule = useMapStore((s) => s.setGroupRule);
   const renameGroup = useMapStore((s) => s.renameGroup);
@@ -137,23 +148,43 @@ const Groups: React.FC<{ map: TmjMap; locations: Location[] }> = ({ map, locatio
   const rules = readGroupRules(map);
   return (
     <div style={_section}>
-      <div style={{ color: '#aaa', marginBottom: 2 }} title="A game uses between the two numbers of a group's locations, picking by their chances">Groups</div>
+      <div style={{ color: '#aaa', marginBottom: 2 }} title="Use some: a game uses between the two numbers of a group's locations, picking by their chances. All together: all of them or none, by one chance.">Groups</div>
       {/* Rows by position, not name: renaming a group mustn't remount its field mid-word */}
       {[...groups.entries()].map(([g, n], i) => {
         const rule = groupRule(rules, g);
         return (
-          <div key={i} className="prop-row" style={{ gap: 4 }}>
-            <GroupSwatch group={g} />
-            <ValueField value={g} format={(s) => s} parse={(t) => (t.trim() ? t.trim() : null)} commit="live" width={72}
+          <div key={i} style={{ marginBottom: 4 }}>
+            <div className="prop-row">
+              <GroupSwatch group={g} />
+              <ValueField value={g} format={(s) => s} parse={(t) => (t.trim() ? t.trim() : null)} commit="live" width={110}
               label={`Group ${g}`} title="The group's name (renames it on every point in it)"
-              onChange={(to, merge) => renameGroup(g, to, merge)} />
-            use
-            <ValueField value={rule.min} format={String} parse={_parseInt} commit="live" width={26} label={`Fewest of ${g}`}
-              title="The fewest of these a game uses" onChange={(v, merge) => setGroupRule(g, { min: v, max: Math.max(v, rule.max) }, merge)} />
-            –
-            <ValueField value={rule.max} format={String} parse={_parseInt} commit="live" width={26} label={`Most of ${g}`}
-              title="The most of these a game uses" onChange={(v, merge) => setGroupRule(g, { min: Math.min(v, rule.min), max: v }, merge)} />
-            of {n}
+                onChange={(to, merge) => renameGroup(g, to, merge)} />
+              <span style={{ color: '#888', width: 'auto' }}>{n} point{n === 1 ? '' : 's'}</span>
+            </div>
+            <div className="prop-row" style={{ paddingLeft: 14 }}>
+              <select value={isTogether(rule) ? 'together' : 'some'} aria-label={`How ${g} is used`} style={{ maxWidth: 96 }}
+                title="Use some: that many of them. All together: every one of them, or none"
+                onChange={(e) => setGroupRule(g, e.target.value === 'together'
+                  ? { together: startingTogether(locations.filter((l) => l.group === g)) } : DEFAULT_GROUP_RULE)}>
+                <option value="some">Use some</option>
+                <option value="together">All together</option>
+              </select>
+              {isTogether(rule) ? (
+                <>
+                  <ValueField value={rule.together * 100} format={_num(0)} parse={_parseNum(0, 100)} commit="live" width={36} label={`Chance of ${g}`}
+                    title="How likely all of them are used, 0–100%. Otherwise none is" onChange={(v, merge) => setGroupRule(g, { together: v / 100 }, merge)} />
+                  %
+                </>
+              ) : (
+                <>
+                  <ValueField value={rule.min} format={String} parse={_parseInt} commit="live" width={26} label={`Fewest of ${g}`}
+                    title="The fewest of these a game uses" onChange={(v, merge) => setGroupRule(g, { min: v, max: Math.max(v, rule.max) }, merge)} />
+                  –
+                  <ValueField value={rule.max} format={String} parse={_parseInt} commit="live" width={26} label={`Most of ${g}`}
+                    title="The most of these a game uses" onChange={(v, merge) => setGroupRule(g, { min: Math.min(v, rule.min), max: v }, merge)} />
+                </>
+              )}
+            </div>
           </div>
         );
       })}
@@ -226,6 +257,12 @@ export const PointControls: React.FC = () => {
   const shown = readLocations(mapData);
   const selected = shown.find((l) => l.id === selectedId) ?? null;
   const groups = [...groupsInUse(all.map((p) => p.location)).keys()];
+  const rules = readGroupRules(mapData);
+  // What the list shows: in a group used all together, the group's chance
+  const chanceOf = (l: Location) => {
+    const rule = l.group ? groupRule(rules, l.group) : null;
+    return rule && isTogether(rule) && l.chance > 0 ? rule.together : l.chance;
+  };
   const byKind = new Map<string, typeof all>();
   for (const p of all) {
     const k = kindFor(p.location.type, kinds)?.id ?? p.location.type;
@@ -291,7 +328,7 @@ export const PointControls: React.FC = () => {
                   onClick={() => { if (visible) setSelectedId(l.id); useViewStore.getState().requestCentre({ x: l.x, y: l.y }); }}>
                   <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{locationLabel(l, kindFor(l.type, kinds))}</span>
                   {unused?.has(l.id) && <span style={{ color: '#888', fontSize: 11 }} title="Not used in this sample roll">unused</span>}
-                  {l.chance < 1 && <span style={{ color: '#888', fontSize: 11 }}>{Math.round(l.chance * 100)}%</span>}
+                  {chanceOf(l) < 1 && <span style={{ color: '#888', fontSize: 11 }}>{Math.round(chanceOf(l) * 100)}%</span>}
                   {l.group && <><GroupSwatch group={l.group} /><span style={{ color: '#888', fontSize: 11 }}>{l.group}</span></>}
                 </button>
               );

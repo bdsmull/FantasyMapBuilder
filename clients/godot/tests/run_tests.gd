@@ -202,7 +202,8 @@ func _run_locations(ws: WorldSetCoords, expected: Dictionary) -> void:
 		var rules := ws.group_rules(map_name)
 		var want_rules := {}
 		for g in want["groupRules"]:
-			want_rules[g] = {"min": int(want["groupRules"][g]["min"]), "max": int(want["groupRules"][g]["max"])}
+			var r: Dictionary = want["groupRules"][g]
+			want_rules[g] = {"together": float(r["together"])} if r.has("together") else {"min": int(r["min"]), "max": int(r["max"])}
 		_check(_same(rules, want_rules), "%s group rules: got %s, want %s" % [map_name, str(rules), str(want["groupRules"])])
 		for c in want["choices"]:
 			var ids := []
@@ -255,6 +256,8 @@ func _run_locations(ws: WorldSetCoords, expected: Dictionary) -> void:
 	var patrons := ws.locations("cellar").filter(func(l): return l.group == "Patrons")
 	_check(WorldSetCoords.choose_among(patrons, {}, "x", "cellar").size() == 1, "choose_among: no rule, exactly one")
 	_check(WorldSetCoords.choose_among(patrons, {"Patrons": {"min": 5, "max": 9}}, "x", "cellar").size() == 3, "choose_among: capped at what there is")
+	_check(WorldSetCoords.choose_among(patrons, {"Patrons": {"together": 1.0}}, "x", "cellar").size() == 3
+		and WorldSetCoords.choose_among(patrons, {"Patrons": {"together": 0.0}}, "x", "cellar").is_empty(), "choose_among: all together, or none")
 
 
 func _ids(locs: Array) -> Array:

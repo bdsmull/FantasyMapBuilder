@@ -348,9 +348,13 @@ class Location:
 
 @dataclass(frozen=True)
 class GroupRule:
-    """How many of a group's locations are used: between ``min`` and ``max``."""
-    min: int
-    max: int
+    """
+    How many of a group's locations are used: between ``min`` and ``max``; or, when ``together``
+    is a chance (0-1), all of them with that chance, else none (``min`` and ``max`` don't count).
+    """
+    min: int = 1
+    max: int = 1
+    together: Optional[float] = None
 
 
 #: A group with no rule of its own uses exactly one of its locations.
@@ -403,6 +407,10 @@ def read_group_rules(map_data: dict) -> Dict[str, GroupRule]:
     out: Dict[str, GroupRule] = {}
     for name, rule in parsed.items():
         if not isinstance(rule, dict):
+            continue
+        together = rule.get("together")
+        if _is_number(together):
+            out[name] = GroupRule(together=min(1.0, max(0.0, float(together))))
             continue
         lo, hi = rule.get("min"), rule.get("max")
         if _is_number(lo) and _is_number(hi) and lo >= 0 and hi >= lo:
@@ -492,6 +500,10 @@ def _roll_with(rnd: Mulberry32, locations: List[Location], rules: Dict[str, Grou
     for group, members in groups.items():
         left = [l for l in members if l.chance > 0]
         rule = rules.get(group, DEFAULT_GROUP_RULE)
+        if rule.together is not None:
+            if rnd.next() < rule.together:
+                used.update(l.id for l in left)
+            continue
         lo, hi = min(rule.min, len(left)), min(rule.max, len(left))
         count = lo + math.floor(rnd.next() * (hi - lo + 1))
         for _ in range(count):

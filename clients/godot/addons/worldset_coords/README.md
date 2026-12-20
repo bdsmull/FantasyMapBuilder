@@ -35,7 +35,7 @@ var inside := ws.in_region("nauram-town", w.x, w.y, "The Bowl")   # any case
 ```gdscript
 for l in ws.locations("nauram-inn"):                      # every prop location on the map
 	print(l.kind, " ", l.world, " ", l.facing, " ", l.footprint, " ", l.chance, " ", l.group)
-var rules := ws.group_rules("nauram-inn")                 # {"Loot": {min: 1, max: 2}}
+var rules := ws.group_rules("nauram-inn")                 # {"Loot": {min: 1, max: 2}, "Secret": {together: 0.5}}
 for l in ws.choose_locations("nauram-inn", 42):           # the ones used, seed 42
 	print(l.kind, " at ", l.world)
 var friendly := ws.locations("nauram-inn").filter(func(l): return not l.properties.get("hostile", false))

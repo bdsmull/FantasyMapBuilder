@@ -131,17 +131,12 @@ const CopyControls: React.FC<{ shape: FreeShape }> = ({ shape }) => {
           title="Degrees clockwise"
           onChange={(v, merge) => updateShape(shape.id, { copy: turnedCopy(o, v) }, merge)} />
       </label>
-      <div className="shape-field" title="Flip the building, as seen on its plan before turning">
+      <label className="shape-field" title="Flip the building left to right, as seen on its plan before turning">
         <span>Mirror</span>
-        {([['mirrorX', 'Left–right'], ['mirrorY', 'Top–bottom']] as const).map(([key, label]) => (
-          <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-            <input type="checkbox" checked={copy[key]} onChange={(e) => updateShape(shape.id, { copy: mirroredCopy(o, { ...copy, [key]: e.target.checked }) })} />
-            {label}
-          </label>
-        ))}
-      </div>
+        <input type="checkbox" checked={copy.mirror} onChange={() => updateShape(shape.id, { copy: mirroredCopy(o) })} />
+      </label>
       <PropertiesEditor properties={otherProperties(o)}
-        onChange={(properties, merge) => updateShape(shape.id, { copy: { properties: copyProperties(copy.plan, copy, properties) } }, merge)} />
+        onChange={(properties, merge) => updateShape(shape.id, { copy: { properties: copyProperties(copy.plan, copy.mirror, properties) } }, merge)} />
       {plan && mapData && <div style={_note}>"{plan.name}" is {describeUses(planUses(uses, plan.name, { name: mapName, map: mapData }).total)}: editing it changes every copy.</div>}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
         {plan && (

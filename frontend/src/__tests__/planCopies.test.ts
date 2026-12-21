@@ -40,14 +40,14 @@ const map = (objects: TmjObject[] = []): TmjMap => ({
   orientation: 'orthogonal', width: 60, height: 60, tilewidth: 10, tileheight: 10, metersPerUnit: 1,
   nextlayerid: 10, nextobjectid: 100, tilesets: [], layers: [layer(objects)],
 });
-const place = (plan: FloorPlan, x: number, y: number, like?: { rotation?: number; mirrorX?: boolean; mirrorY?: boolean }) =>
-  object(planCopy(plan, PPM, { x, y }, { plan: '', rotation: 0, mirrorX: false, mirrorY: false, ...like })!);
+const place = (plan: FloorPlan, x: number, y: number, like?: { rotation?: number; mirror?: boolean }) =>
+  object(planCopy(plan, PPM, { x, y }, { plan: '', rotation: 0, mirror: false, ...like })!);
 
 describe('a copy of a floor plan', () => {
   it("is the outline's largest piece at the map's scale, centred where it's placed", () => {
     const o = place(houseA, 200, 100);
     expect(o.type).toBe('house');
-    expect(readCopy(o)).toEqual({ plan: 'House A', rotation: 0, mirrorX: false, mirrorY: false });
+    expect(readCopy(o)).toEqual({ plan: 'House A', rotation: 0, mirror: false });
     near(copyCentre(o), 200, 100);
     near(o, 170, 120); // the plan's origin: 3 m west and 2 m south of the middle
     expect(o.polygon).toEqual([{ x: 0, y: 0 }, { x: 60, y: 0 }, { x: 60, y: -20 }, { x: 20, y: -20 }, { x: 20, y: -40 }, { x: 0, y: -40 }]);
@@ -62,10 +62,10 @@ describe('a copy of a floor plan', () => {
     expect(turned.rotation).toBe(90);
     near(copyCentre(turned), 200, 100);
     near(polygonPoints(turned)[0], 180, 70); // clockwise: the bottom left corner goes to the top left
-    const flipped = { ...turned, ...mirroredCopy(turned, { mirrorX: true, mirrorY: false }) };
+    const flipped = { ...turned, ...mirroredCopy(turned) };
     near(copyCentre(flipped), 200, 100);
-    expect(readCopy(flipped)).toMatchObject({ rotation: 90, mirrorX: true, mirrorY: false });
-    const back = { ...flipped, ...mirroredCopy(flipped, { mirrorX: false, mirrorY: false }) };
+    expect(readCopy(flipped)).toMatchObject({ rotation: 90, mirror: true });
+    const back = { ...flipped, ...mirroredCopy(flipped) };
     const first = { ...back, ...turnedCopy(back, 0) };
     expect(first.rotation).toBeUndefined();
     polygonPoints(first).forEach((p, i) => near(p, polygonPoints(o)[i].x, polygonPoints(o)[i].y));
@@ -73,7 +73,7 @@ describe('a copy of a floor plan', () => {
   });
 
   it('draws every piece and courtyard where the object says', () => {
-    const o = place(houseA, 200, 100, { rotation: 30, mirrorX: true });
+    const o = place(houseA, 200, 100, { rotation: 30, mirror: true });
     const rings = copyRings(o, houseA, PPM);
     expect(rings).toHaveLength(3);
     rings[0].forEach((p, i) => near(p, polygonPoints(o)[i].x, polygonPoints(o)[i].y));
@@ -81,18 +81,41 @@ describe('a copy of a floor plan', () => {
   });
 
   it('follows its plan: corners, type and the map scale, with the origin fixed', () => {
-    const o = place(shop, 100, 100, { rotation: 90, mirrorY: true });
+    const o = place(shop, 100, 100, { rotation: 90, mirror: true });
     const m = map([o, object({ polygon: [{ x: 0, y: 0 }, { x: 5, y: 0 }, { x: 5, y: 5 }] }, 2)]);
     expect(refreshedCopies(m, PLANS, PPM)).toBe(m);
     const grown: FloorPlan = { ...shop, type: 'inn', outline: [{ outer: [[-2, -1], [4, -1], [4, 1], [-2, 1]], holes: [] }] };
     const next = refreshedCopies(m, [houseA, grown], PPM);
     const [c, other] = (next.layers[0] as { objects: TmjObject[] }).objects;
     expect(c).toMatchObject({ x: o.x, y: o.y, rotation: 90, type: 'inn' });
-    expect(c.polygon![1]).toEqual({ x: 40, y: -10 });
+    expect(c.polygon![1]).toEqual({ x: -40, y: 10 });
     expect(other).toBe((m.layers[0] as { objects: TmjObject[] }).objects[1]);
     // Nothing to go by: the copy keeps what it has
     for (const plans of [[], [houseA], [{ ...shop, outline: [] }]]) expect(refreshedCopies(m, plans, PPM)).toBe(m);
     expect(refreshedCopies(m, PLANS, null)).toBe(m);
+  });
+
+  it('saved with two flips, becomes one flip and a turn, drawn the same', () => {
+    // As it was saved: the largest piece flipped each way asked for, about the origin, then turned
+    const old = (mirrorX: boolean, mirrorY: boolean, rotation: number) => object({
+      x: 200, y: 100, rotation, type: 'house',
+      polygon: houseA.outline![0].outer.map(([x, y]) => ({ x: (mirrorX ? -x : x) * PPM, y: (mirrorY ? y : -y) * PPM })),
+      properties: [
+        { name: 'floorplan', type: 'string', value: 'House A' },
+        ...(mirrorX ? [{ name: 'mirrorX', type: 'bool', value: true }] : []), ...(mirrorY ? [{ name: 'mirrorY', type: 'bool', value: true }] : []),
+        { name: 'owner', type: 'string', value: 'Mara' },
+      ],
+    });
+    for (const [x, y, mirror, rotation] of [[true, false, true, 30], [false, true, true, 210], [true, true, false, 210]] as const) {
+      const o = old(x, y, 30);
+      for (const plans of [PLANS, [shop]]) { // with its plan, and without
+        const [now] = (refreshedCopies(map([o]), plans, PPM).layers[0] as { objects: TmjObject[] }).objects;
+        expect(readCopy(now)).toEqual({ plan: 'House A', rotation, mirror });
+        expect(now.properties!.map((p) => p.name)).toEqual(['floorplan', ...(mirror ? ['mirror'] : []), 'owner']);
+        polygonPoints(now).forEach((p, i) => near(p, polygonPoints(o)[i].x, polygonPoints(o)[i].y));
+      }
+    }
+    expect((refreshedCopies(map([old(false, true, 180)]), PLANS, PPM).layers[0] as { objects: TmjObject[] }).objects[0].rotation).toBeUndefined();
   });
 
   it('is counted and renamed', () => {
@@ -133,9 +156,9 @@ describe('copies in the Shapes tool', () => {
     expect(objects()).toHaveLength(1);
     expect(view().selectedShapeId).toBe(100);
     store().updateShape(100, { copy: turnedCopy(objects()[0], 45) });
-    store().updateShape(100, { copy: mirroredCopy(objects()[0], { mirrorX: true, mirrorY: false }) });
+    store().updateShape(100, { copy: mirroredCopy(objects()[0]) });
     drag([300, 100]);
-    expect(readCopy(objects()[1])).toEqual({ plan: 'Shop', rotation: 45, mirrorX: true, mirrorY: false });
+    expect(readCopy(objects()[1])).toEqual({ plan: 'Shop', rotation: 45, mirror: true });
     near(copyCentre(objects()[1]), 300, 100);
     store().undo();
     expect(objects()).toHaveLength(1);
@@ -179,11 +202,12 @@ describe('copies in the Shapes tool', () => {
     drag([10, 10]);
     expect(view().selectedShapeId).toBeNull();
     // Its outlines are the ones drawn, turned and mirrored too, and the handle is above them all
-    store().updateShape(1, { copy: turnedCopy(objects()[0], 270) });
-    store().updateShape(1, { copy: mirroredCopy(objects()[0], { mirrorX: false, mirrorY: true }) });
+    store().updateShape(1, { copy: turnedCopy(objects()[0], 90) });
+    store().updateShape(1, { copy: mirroredCopy(objects()[0]) });
     const [shape] = withPieces(readShapes(store().mapData!), PLANS, PPM);
     const [main, , outbuilding] = copyRings(objects()[0], houseA, PPM);
-    expect(outlinesOf(shape)).toEqual([main, outbuilding]);
+    expect(outlinesOf(shape)).toHaveLength(2);
+    outlinesOf(shape).forEach((ring, k) => ring.forEach((q, i) => near(q, [main, outbuilding][k][i].x, [main, outbuilding][k][i].y)));
     expect(turnHandle(shape, 1).y).toBeCloseTo(Math.min(...outbuilding.map((p) => p.y)) - 22, 3);
     expect(Math.min(...outbuilding.map((p) => p.y))).toBeLessThan(Math.min(...main.map((p) => p.y)));
   });

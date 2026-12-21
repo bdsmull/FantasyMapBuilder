@@ -2,8 +2,8 @@
  * Copies of floor plans on maps (#86). A copy is a polygon object with these properties:
  *
  * - `floorplan`: the plan's name;
- * - `mirrorX`, `mirrorY`: flipped left to right / top to bottom, as on the plan, before turning
- *   (left out when false).
+ * - `mirror`: flipped left to right, as on the plan, before turning (left out when false).
+ *   Flipped top to bottom is the same as this and a half turn, so there's no option for it.
  *
  * The object's position is the plan's origin (the centre of level 0) and its `rotation` is
  * Tiled's. Its corners are the largest piece of the plan's outline, scaled to the map and
@@ -19,15 +19,13 @@ import { polygonPoints } from './shapes';
 import type { FreeShape } from './shapes';
 
 export const FLOORPLAN_PROPERTY = 'floorplan';
-export const MIRROR_X_PROPERTY = 'mirrorX';
-export const MIRROR_Y_PROPERTY = 'mirrorY';
-const _OWN = new Set([FLOORPLAN_PROPERTY, MIRROR_X_PROPERTY, MIRROR_Y_PROPERTY]);
-
-export interface Mirroring { mirrorX: boolean; mirrorY: boolean }
+export const MIRROR_PROPERTY = 'mirror';
+const _OWN = new Set([FLOORPLAN_PROPERTY, MIRROR_PROPERTY]);
 
 /** What a copy's object says about itself. */
-export interface PlanCopy extends Mirroring {
+export interface PlanCopy {
   plan: string;
+  mirror: boolean;
   /** Degrees clockwise. */
   rotation: number;
 }
@@ -46,10 +44,7 @@ export function planOf(o: TmjObject): string | null {
 
 export function readCopy(o: TmjObject): PlanCopy | null {
   const plan = planOf(o);
-  return plan === null ? null : {
-    plan, rotation: o.rotation ?? 0,
-    mirrorX: _prop(o, MIRROR_X_PROPERTY) === true, mirrorY: _prop(o, MIRROR_Y_PROPERTY) === true,
-  };
+  return plan === null ? null : { plan, rotation: o.rotation ?? 0, mirror: _prop(o, MIRROR_PROPERTY) === true };
 }
 
 /** A copy's properties other than those that make it one. */
@@ -58,11 +53,10 @@ export function otherProperties(o: TmjObject): TmjProperty[] {
 }
 
 /** The properties for a copy of `plan`, with `others` after them. */
-export function copyProperties(plan: string, m: Mirroring, others: TmjProperty[] = []): TmjProperty[] {
+export function copyProperties(plan: string, mirror: boolean, others: TmjProperty[] = []): TmjProperty[] {
   return [
     { name: FLOORPLAN_PROPERTY, type: 'string', value: plan },
-    ...(m.mirrorX ? [{ name: MIRROR_X_PROPERTY, type: 'bool', value: true } as TmjProperty] : []),
-    ...(m.mirrorY ? [{ name: MIRROR_Y_PROPERTY, type: 'bool', value: true } as TmjProperty] : []),
+    ...(mirror ? [{ name: MIRROR_PROPERTY, type: 'bool', value: true } as TmjProperty] : []),
     ...others.filter((p) => !_OWN.has(p.name)),
   ];
 }
@@ -76,8 +70,8 @@ export function normalTurn(degrees: number): number {
 const _round = (v: number) => Math.round(v * 1e4) / 1e4 || 0; // no -0
 
 /** A ring of plan meters (x east, y north) as map pixels from the copy's position, not yet turned. */
-function _ring(ring: PlanPoint[], ppm: number, m: Mirroring): Pt[] {
-  return ring.map(([x, y]) => ({ x: _round((m.mirrorX ? -x : x) * ppm), y: _round((m.mirrorY ? y : -y) * ppm) }));
+function _ring(ring: PlanPoint[], ppm: number, mirror: boolean): Pt[] {
+  return ring.map(([x, y]) => ({ x: _round((mirror ? -x : x) * ppm), y: _round(-y * ppm) }));
 }
 
 function _turn(p: Pt, degrees: number): Pt {
@@ -113,11 +107,11 @@ export function hasOutline(plan: FloorPlan): boolean {
  */
 export function planCopy(plan: FloorPlan, ppm: number, centre: Pt, like?: PlanCopy | null, others: TmjProperty[] = []): CopyFields | null {
   if (!hasOutline(plan)) return null;
-  const m = { mirrorX: !!like?.mirrorX, mirrorY: !!like?.mirrorY };
+  const mirror = !!like?.mirror;
   return {
-    ..._about(centre, _ring(plan.outline![0].outer, ppm, m), normalTurn(like?.rotation ?? 0)),
+    ..._about(centre, _ring(plan.outline![0].outer, ppm, mirror), normalTurn(like?.rotation ?? 0)),
     type: plan.type ?? '',
-    properties: copyProperties(plan.name, m, others),
+    properties: copyProperties(plan.name, mirror, others),
   };
 }
 
@@ -126,12 +120,23 @@ export function turnedCopy(o: TmjObject, degrees: number): CopyFields {
   return _about(copyCentre(o), o.polygon!, normalTurn(degrees));
 }
 
-/** The copy with its mirroring changed, flipped in place. */
-export function mirroredCopy(o: TmjObject, m: Mirroring): CopyFields {
+/** The copy flipped in place: mirrored, or not when it was. */
+export function mirroredCopy(o: TmjObject): CopyFields {
   const copy = readCopy(o)!;
-  const fx = m.mirrorX !== copy.mirrorX ? -1 : 1, fy = m.mirrorY !== copy.mirrorY ? -1 : 1;
-  const polygon = o.polygon!.map((p) => ({ x: fx * p.x || 0, y: fy * p.y || 0 }));
-  return { ..._about(copyCentre(o), polygon, copy.rotation), properties: copyProperties(copy.plan, m, o.properties) };
+  const polygon = o.polygon!.map((p) => ({ x: -p.x || 0, y: p.y }));
+  return { ..._about(copyCentre(o), polygon, copy.rotation), properties: copyProperties(copy.plan, !copy.mirror, o.properties) };
+}
+
+/**
+ * A copy saved while there were two flips (`mirrorX`, `mirrorY`), as it's stored now: the same
+ * shape in the same place. Top to bottom becomes left to right and a half turn.
+ */
+function _withOneMirror(o: TmjObject): TmjObject {
+  const x = _prop(o, 'mirrorX') === true, y = _prop(o, 'mirrorY') === true;
+  if (planOf(o) === null || (!x && !y)) return o;
+  const others = o.properties!.filter((p) => p.name !== 'mirrorX' && p.name !== 'mirrorY');
+  const next = { ...o, properties: copyProperties(planOf(o)!, x !== y, others) };
+  return y ? { ...next, polygon: o.polygon!.map((p) => ({ x: -p.x || 0, y: -p.y || 0 })), rotation: normalTurn((o.rotation ?? 0) + 180) || undefined } : next;
 }
 
 /** Objects changed by `change` in every object layer; the same map when none did. */
@@ -155,14 +160,16 @@ function _mapObjects(map: TmjMap, change: (o: TmjObject) => TmjObject): TmjMap {
 /**
  * The map with its copies' corners and types as their plans have them now; the same map when
  * they all match. Copies of plans that are missing, or have no outline, keep what they have.
+ * Older copies are brought up to date (_withOneMirror).
  */
 export function refreshedCopies(map: TmjMap, plans: FloorPlan[], ppm: number | null): TmjMap {
   if (!plans.length || !ppm) return map;
   const byName = new Map(plans.map((p) => [p.name, p]));
-  return _mapObjects(map, (o) => {
+  return _mapObjects(map, (saved) => {
+    const o = _withOneMirror(saved);
     const copy = readCopy(o), plan = copy && byName.get(copy.plan);
     if (!copy || !plan || !hasOutline(plan)) return o;
-    const polygon = _ring(plan.outline![0].outer, ppm, copy), type = plan.type ?? '';
+    const polygon = _ring(plan.outline![0].outer, ppm, copy.mirror), type = plan.type ?? '';
     const same = polygon.length === o.polygon!.length
       && polygon.every((p, i) => Math.abs(p.x - o.polygon![i].x) < 1e-3 && Math.abs(p.y - o.polygon![i].y) < 1e-3);
     return same && o.type === type ? o : { ...o, polygon: same ? o.polygon : polygon, type };
@@ -205,7 +212,7 @@ export function copyRings(o: TmjObject, plan: FloorPlan | undefined, ppm: number
 
 /** A ring of plan meters as map pixels, where the copy `o` puts it. */
 function _placed(o: TmjObject, copy: PlanCopy, ring: PlanPoint[], ppm: number): Pt[] {
-  return _ring(ring, ppm, copy).map((p) => {
+  return _ring(ring, ppm, copy.mirror).map((p) => {
     const t = _turn(p, copy.rotation);
     return { x: o.x + t.x, y: o.y + t.y };
   });

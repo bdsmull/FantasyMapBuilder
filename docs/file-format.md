@@ -313,7 +313,7 @@ A copy of a floor plan is a polygon object on an object layer:
   "polygon": [{ "x": -64, "y": 16 }, { "x": -16, "y": 16 }, { "x": -16, "y": -16 }],
   "properties": [
     { "name": "floorplan", "type": "string", "value": "House A" },
-    { "name": "mirrorX", "type": "bool", "value": true }
+    { "name": "mirror", "type": "bool", "value": true }
   ]
 }
 ```
@@ -321,14 +321,14 @@ A copy of a floor plan is a polygon object on an object layer:
 | Field | Meaning |
 |---|---|
 | `floorplan` | The plan's name. Renaming a plan in the editor changes it on every map |
-| `mirrorX`, `mirrorY` | Flipped left to right, top to bottom; left out when false |
+| `mirror` | Flipped left to right, before turning; left out when false |
 | `x`, `y` | Where the plan's origin (the centre of level 0) is, in map pixels |
 | `rotation` | Degrees clockwise about (`x`, `y`), as in Tiled |
 | `name` | The building's own name; empty shows the plan's |
 | `polygon`, `type` | The largest piece of the plan's outline, mirrored and at the map's scale, and the plan's type. They're for Tiled: the editor takes them from the plan whenever it opens the map, and stores them on the next save |
 
-A spot `(east, north)` on the plan, in meters, is on the map at: mirror (negate `east` for `mirrorX`,
-`north` for `mirrorY`), multiply by the map's pixels per meter (`y` down), turn by `rotation`, add `x`, `y`.
+A spot `(east, north)` on the plan, in meters, is on the map at: negate `east` if `mirror`, multiply by
+the map's pixels per meter (`y` down), turn by `rotation`, add `x`, `y`.
 
 ---
 

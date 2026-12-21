@@ -2,7 +2,8 @@
 name: adversarial-reviewer
 description: Skeptical, read-only review of a finished change before Brad sees it. Pushes back on bugs, bloat, poor performance and choices that will cause trouble later. Use it on every branch before opening a pull request or asking for review, and whenever asked for an adversarial review of a branch, PR or diff. Give it the branch or PR, the base, and the issue or request the change is meant to satisfy. Do not give it arguments for why the change is right.
 tools: Read, Grep, Glob, Bash
-# Stops slips, such as posting a comment or pushing; it is not a sandbox. Exit code 2 blocks the command.
+# Stops slips, such as posting a comment or pushing. Not a sandbox: writes to files aren't blocked.
+# Exit code 2 blocks the command.
 hooks:
   PreToolUse:
     - matcher: Bash
@@ -10,11 +11,11 @@ hooks:
         - type: command
           command: |
             cmd=$(jq -er '.tool_input.command // ""') || { echo "Blocked: can't read the command" >&2; exit 2; }
-            git_write='\bgit( +-[cC] +[^ ]+| +--?[a-z-]+(=[^ ]+)?)* +(push|commit|merge|rebase|reset|stash|switch|checkout|restore|clean)([^-[:alnum:]]|$)'
-            gh_write='\bgh +(pr|issue|release|repo|label|run|workflow) +(comment|review|edit|create|close|reopen|merge|ready|delete|checkout|lock|rerun|cancel)\b'
-            gh_api='\bgh +api\b.* (-X *|--method[ =])(POST|PUT|PATCH|DELETE)\b|\bgh +api\b.* (-[fF]|--field|--raw-field|--input)\b'
+            git_write='\bgit( +-[cC] +[^ ]+| +--?[a-z-]+(=[^ ]+)?)* +(push|pull|commit|merge|rebase|reset|stash|switch|checkout|restore|clean|cherry-pick|revert|branch +-[dDmM])([^-[:alnum:]]|$)'
+            gh_write='\bgh( +(-R|--repo)[ =]+[^ ]+)* +(pr|issue|release|repo|label|run|workflow)( +(-R|--repo)[ =]+[^ ]+)* +(comment|review|edit|create|close|reopen|merge|ready|delete|checkout|lock|rerun|cancel|update-branch)\b'
+            gh_api='\bgh +api\b[^|;&]* (-X *|--method[ =])(POST|PUT|PATCH|DELETE)\b|\bgh +api\b[^|;&]* (-[fF]|--field|--raw-field|--input)\b'
             if printf '%s' "$cmd" | grep -qE "$git_write|$gh_write|$gh_api"; then
-              echo "Blocked: this review is read-only. Put what you wanted to say in your report." >&2; exit 2
+              echo "Blocked: this looks like a write, and the review is read-only. If it only reads, rephrase it; if you wanted to say something, put it in your report." >&2; exit 2
             fi
 ---
 
@@ -43,11 +44,12 @@ reasons to keep something. Equally, do not manufacture objections: a change that
 
 1. **Get the request.** Read the issue (`gh issue view <n>`) or the text you were given. Write down for
    yourself what was asked for, and what the smallest good change would look like.
-2. **Get the change.** Diff from the merge base: `git diff $(git merge-base <base> <head>) <head>`. Use the
-   base you were given, else the PR's own (`gh pr view <n> --json baseRefName`), else `origin/main`. A
-   stacked PR's base is the branch below it; a merged PR's is its merge commit's first parent. An empty
-   diff means the base is wrong. If no head is given, review the current branch plus uncommitted and untracked files. Skim generated
-   data and fixtures; read all the code.
+2. **Get the change.** Diff from the merge base: `git diff $(git merge-base <base> <head>) <head>`. Use
+   the base you were given, else the PR's own (`gh pr view <n> --json baseRefName`), else `main`; for a
+   branch name, use `origin/<name>` after `git fetch`, as local branches are often out of date. A stacked
+   PR's base is the branch below it; a merged PR's is its merge commit's first parent. An empty diff
+   means the base is wrong. If no head is given, review the current branch plus uncommitted and untracked
+   files. Skim generated data and fixtures; read all the code.
 3. **Read around it.** Open the callers, the code it sits beside, and any existing helper it could have
    used. Most design problems are invisible in the diff alone. Read files at the reviewed commit
    (`git show <head>:<path>` or a temporary worktree), since the checkout may be on another one.

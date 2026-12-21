@@ -7,11 +7,12 @@ import { isTileLayer, isObjectLayer } from '../types/tmj';
 import { hexLayout, pixelToHex, hexMapPixelSize } from '../canvas/hexGeometry';
 import { tileTerrainHeight } from './terrainHeights';
 import { nearestOnLine } from './lines';
-import { polygonPoints } from './shapes';
-import { planOf } from './planCopies';
+import { polygonPoints, readShapes } from './shapes';
+import { planOf, withPieces } from './planCopies';
 import { footprintCorners, readLocation } from './locations';
 import { mod, reachShifts, unrolledHex, wrapPixelX, wrapsX } from './worldWrap';
 import type { TerrainHeight } from './terrainHeights';
+import type { FloorPlan } from '../types/floorPlan';
 
 const _GID_MASK = 0x0fffffff;
 
@@ -123,14 +124,21 @@ function _hits(o: TmjObject, x: number, y: number, pickRadius: number): boolean 
   }
 }
 
-/** Inspect the map at pixel (x, y). Null when the point is off the map. */
-export function inspectAt(map: TmjMap, x: number, y: number, pickRadius: number): Inspection | null {
+/**
+ * Inspect the map at pixel (x, y). Null when the point is off the map. `plans` and `ppm` (the
+ * map's pixels per meter) find copies of floor plans by their separate pieces too.
+ */
+export function inspectAt(map: TmjMap, x: number, y: number, pickRadius: number, plans: FloorPlan[] = [], ppm: number | null = null): Inspection | null {
   const cell = cellAt(map, x, y);
   if (!cell) return null;
   x = wrapPixelX(map, x);
   // On a wrapped map an object by one edge (or reaching past it) shows by the other, too
   const shifts = reachShifts(map);
-  const hits = (o: TmjObject) => shifts.some((s) => _hits(o, x + s, y, pickRadius));
+  const shapes = new Map(withPieces(readShapes(map, false), plans, ppm).map((s) => [s.id, s]));
+  const hits = (o: TmjObject) => shifts.some((s) => {
+    const pieces = shapes.get(o.id)?.pieces;
+    return _hits(o, x + s, y, pickRadius) || !!pieces?.some((ring) => _inPolygon(x + s, y, ring));
+  });
   const i = cell.row * map.width + cell.col;
   const tiles: InspectedTile[] = [];
   const objects: InspectedObject[] = [];

@@ -25,10 +25,9 @@ import type { MapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
 import { cornerRemovable, midpointAt, pixelsPerMeter, pointAt } from '../utils/lines';
 import type { Pt } from '../utils/lines';
-import { polygonPoints, readShapes, shapeAt, movePoints, rotatePoints } from '../utils/shapes';
+import { inShape, outlinesOf, polygonPoints, readShapes, shapeAt, movePoints, rotatePoints } from '../utils/shapes';
 import type { FreeShape } from '../utils/shapes';
-import { insideShape } from '../utils/ceilings';
-import { hasOutline, planCopy, planOf, readCopy, turnedCopy, copyCentre } from '../utils/planCopies';
+import { hasOutline, planCopy, planOf, readCopy, turnedCopy, copyCentre, withPieces } from '../utils/planCopies';
 import type { CopyFields } from '../utils/planCopies';
 import { parseLevelMapName } from '../utils/floorPlans';
 import type { FloorPlan } from '../types/floorPlan';
@@ -56,9 +55,9 @@ export function turnCentre(points: Pt[]): Pt {
   return { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 };
 }
 
-/** Where the turn handle of a shape is drawn (map pixels), at `zoom`. */
-export function turnHandle(points: Pt[], zoom: number): Pt {
-  const b = boundsOf(points);
+/** Where the turn handle of a shape is drawn (map pixels), at `zoom`: above all its pieces. */
+export function turnHandle(shape: Pick<FreeShape, 'points' | 'pieces'>, zoom: number): Pt {
+  const b = boundsOf(outlinesOf(shape).flat());
   return { x: (b.minX + b.maxX) / 2, y: b.minY - SHAPE_TURN_HANDLE_PX / zoom };
 }
 
@@ -70,9 +69,22 @@ export function rectangleCorners(a: Pt, b: Pt): Pt[] {
 
 const _closed = (points: Pt[]) => [...points, points[0]];
 
+/** The library's floor plans, when the open map is in the active world set, and the map's pixels per meter. */
+function _library(store: MapStore): { plans: FloorPlan[]; ppm: number | null } {
+  const { activeWorldSetName, activeWorldSet, floorPlans } = useWorldSetStore.getState();
+  if (!store.mapData || store.mapWorldSet !== activeWorldSetName) return { plans: [], ppm: null };
+  return { plans: floorPlans, ppm: pixelsPerMeter(store.mapData, resolveMetersPerUnit(store.mapData, activeWorldSet?.units)) };
+}
+
+/** The map's shown shapes, copies of floor plans with all their pieces. */
+function _shapes(store: MapStore): FreeShape[] {
+  const { plans, ppm } = _library(store);
+  return store.mapData ? withPieces(readShapes(store.mapData), plans, ppm) : [];
+}
+
 const _selected = (store: MapStore): FreeShape | undefined => {
   const id = _view().selectedShapeId;
-  return id !== null && store.mapData ? readShapes(store.mapData).find((s) => s.id === id) : undefined;
+  return id !== null ? _shapes(store).find((s) => s.id === id) : undefined;
 };
 
 /** Adds a shape of the panel's type and selects it. */
@@ -114,10 +126,9 @@ export function planToPlace(plans: FloorPlan[], picked: string): FloorPlan | nul
  * like the selected copy, so a row of houses is set up once.
  */
 export function copyToPlace(store: MapStore, pos: Pt): CopyFields | null {
-  const { activeWorldSetName, activeWorldSet, floorPlans } = useWorldSetStore.getState();
-  if (!store.mapData || store.mapWorldSet !== activeWorldSetName || parseLevelMapName(store.mapName)) return null;
-  const plan = planToPlace(floorPlans, _view().placingPlan);
-  const ppm = pixelsPerMeter(store.mapData, resolveMetersPerUnit(store.mapData, activeWorldSet?.units));
+  if (parseLevelMapName(store.mapName)) return null;
+  const { plans, ppm } = _library(store);
+  const plan = planToPlace(plans, _view().placingPlan);
   const sel = _selected(store);
   return plan && ppm ? planCopy(plan, ppm, pos, sel && readCopy(sel.object)) : null;
 }
@@ -125,7 +136,7 @@ export function copyToPlace(store: MapStore, pos: Pt): CopyFields | null {
 /** The handle of the selected shape at `pos`, if any. */
 function _handleAt(store: MapStore, sel: FreeShape, pos: MapPoint): Drag | null {
   const r = SHAPE_PICK_RADIUS_PX / store.zoom;
-  const t = turnHandle(sel.points, store.zoom);
+  const t = turnHandle(sel, store.zoom);
   if (Math.hypot(pos.x - t.x, pos.y - t.y) <= r) {
     const copy = _copyOf(sel);
     const centre = copy ? copyCentre(copy) : turnCentre(sel.points);
@@ -161,9 +172,9 @@ export const shapeTool: Tool = {
     const mode = _view().shapeMode;
     if (!store.mapData || (mode !== 'select' && mode !== 'floorplan')) return false;
     const sel = _selected(store);
-    if (sel && (mode === 'select' || _copyOf(sel)) && (_handleAt(store, sel, pos) || insideShape(sel.points, pos.x, pos.y))) return true;
+    if (sel && (mode === 'select' || _copyOf(sel)) && (_handleAt(store, sel, pos) || inShape(sel, pos.x, pos.y))) return true;
     if (mode === 'floorplan') return false;
-    return shapeAt(readShapes(store.mapData), pos.x, pos.y) !== null;
+    return shapeAt(_shapes(store), pos.x, pos.y) !== null;
   },
 
   onPress(_col, _row, store, pos) {
@@ -183,7 +194,7 @@ export const shapeTool: Tool = {
         _drag = h;
         return;
       }
-      if (insideShape(sel.points, pos.x, pos.y)) {
+      if (inShape(sel, pos.x, pos.y)) {
         _drag = { kind: 'move', id: sel.id, from: pos, start: sel.points, moved: false, copy: _copyOf(sel) };
         return;
       }
@@ -194,7 +205,7 @@ export const shapeTool: Tool = {
       if (id !== null) _view().selectShape(id);
       return;
     }
-    const hit = shapeAt(readShapes(store.mapData), pos.x, pos.y);
+    const hit = shapeAt(_shapes(store), pos.x, pos.y);
     if (hit) {
       _view().selectShape(hit.id);
       _drag = { kind: 'move', id: hit.id, from: pos, start: hit.points, moved: false, copy: _copyOf(hit) };

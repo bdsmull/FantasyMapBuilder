@@ -19,13 +19,13 @@ vi.mock('../api/client', () => ({
 import { useMapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
 import { useWorldSetStore } from '../store/worldSetStore';
-import { copyToPlace, shapeKey, shapeTool } from '../tools/shapeTool';
-import { polygonPoints } from '../utils/shapes';
+import { copyToPlace, shapeKey, shapeTool, turnHandle } from '../tools/shapeTool';
+import { outlinesOf, polygonPoints, readShapes } from '../utils/shapes';
 import { inspectAt } from '../utils/inspect';
 import { makeUnique } from '../utils/floorPlanLibrary';
 import {
   copyCentre, copyRings, countCopies, describeUses, freePlanName, mirroredCopy, otherProperties, planCopy, planOf, planUses, readCopy,
-  refreshedCopies, renamedCopies, turnedCopy,
+  refreshedCopies, renamedCopies, turnedCopy, withPieces,
 } from '../utils/planCopies';
 
 const [houseA, shop, blank] = PLANS;
@@ -161,6 +161,31 @@ describe('copies in the Shapes tool', () => {
     drag([81, 91], [91, 91]); // just inside the top left corner
     near(copyCentre(objects()[0]), 110, 100);
     expect(objects()[0].polygon).toHaveLength(4);
+  });
+
+  it('a separate piece is part of the copy: clicked, dragged and inspected like the rest', () => {
+    // House A's outbuilding: 8 to 9 m east and 0 to 1 m north of the origin
+    store().loadMap(map([place(houseA, 200, 100)]), 'town', 'W');
+    view().setShapeMode('select');
+    const inspected = (x: number, y: number) => inspectAt(store().mapData!, x, y, 5, PLANS, PPM)!.objects.map((o) => o.id);
+    expect(inspected(255, 115)).toEqual([1]);
+    expect(inspected(240, 115)).toEqual([]); // between the pieces
+    expect(shapeTool.picks!(store(), { x: 255, y: 115 })).toBe(true);
+    expect(shapeTool.picks!(store(), { x: 240, y: 115 })).toBe(false);
+    drag([255, 115]);
+    expect(view().selectedShapeId).toBe(1);
+    drag([255, 115], [285, 135]); // the selected one, by its outbuilding
+    near(copyCentre(objects()[0]), 230, 120);
+    drag([10, 10]);
+    expect(view().selectedShapeId).toBeNull();
+    // Its outlines are the ones drawn, turned and mirrored too, and the handle is above them all
+    store().updateShape(1, { copy: turnedCopy(objects()[0], 270) });
+    store().updateShape(1, { copy: mirroredCopy(objects()[0], { mirrorX: false, mirrorY: true }) });
+    const [shape] = withPieces(readShapes(store().mapData!), PLANS, PPM);
+    const [main, , outbuilding] = copyRings(objects()[0], houseA, PPM);
+    expect(outlinesOf(shape)).toEqual([main, outbuilding]);
+    expect(turnHandle(shape, 1).y).toBeCloseTo(Math.min(...outbuilding.map((p) => p.y)) - 22, 3);
+    expect(Math.min(...outbuilding.map((p) => p.y))).toBeLessThan(Math.min(...main.map((p) => p.y)));
   });
 
   it("can't be placed without an outline, a scale or a map of its own", () => {

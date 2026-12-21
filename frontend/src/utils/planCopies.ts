@@ -16,6 +16,7 @@ import { isObjectLayer } from '../types/tmj';
 import type { FloorPlan, PlanPoint } from '../types/floorPlan';
 import type { Pt } from './lines';
 import { polygonPoints } from './shapes';
+import type { FreeShape } from './shapes';
 
 export const FLOORPLAN_PROPERTY = 'floorplan';
 export const MIRROR_X_PROPERTY = 'mirrorX';
@@ -199,10 +200,27 @@ export function countCopies(map: TmjMap): Record<string, number> {
 export function copyRings(o: TmjObject, plan: FloorPlan | undefined, ppm: number | null): Pt[][] {
   const copy = readCopy(o);
   if (!copy || !plan || !ppm || !hasOutline(plan)) return [polygonPoints(o)];
-  return plan.outline!.flatMap((piece) => [piece.outer, ...piece.holes]).map((ring) => _ring(ring, ppm, copy).map((p) => {
+  return plan.outline!.flatMap((piece) => [piece.outer, ...piece.holes]).map((ring) => _placed(o, copy, ring, ppm));
+}
+
+/** A ring of plan meters as map pixels, where the copy `o` puts it. */
+function _placed(o: TmjObject, copy: PlanCopy, ring: PlanPoint[], ppm: number): Pt[] {
+  return _ring(ring, ppm, copy).map((p) => {
     const t = _turn(p, copy.rotation);
     return { x: o.x + t.x, y: o.y + t.y };
-  }));
+  });
+}
+
+/**
+ * Shapes with the separate pieces of those that are copies of floor plans: their objects hold
+ * only the largest one, and a click on any, or a highlight, means the whole building.
+ */
+export function withPieces(shapes: FreeShape[], plans: FloorPlan[], ppm: number | null): FreeShape[] {
+  if (!ppm) return shapes;
+  return shapes.map((s) => {
+    const copy = readCopy(s.object), more = copy && plans.find((p) => p.name === copy.plan)?.outline?.slice(1);
+    return more?.length ? { ...s, pieces: more.map((piece) => _placed(s.object, copy!, piece.outer, ppm)) } : s;
+  });
 }
 
 /** Copies of each plan by map: `{ plan: { map: count } }`, as the server counts saved maps. */

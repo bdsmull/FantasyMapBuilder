@@ -19,8 +19,17 @@ export interface FreeShape {
   name: string;
   type: string;
   points: Pt[];
+  /** Further outlines that are part of it: the separate pieces of a copy of a floor plan (withPieces). */
+  pieces?: Pt[][];
   object: TmjObject;
 }
+
+/** Every outline of a shape: its corners, then its separate pieces. */
+export const outlinesOf = (s: Pick<FreeShape, 'points' | 'pieces'>): Pt[][] => [s.points, ...(s.pieces ?? [])];
+
+/** Whether (x, y) is in a shape, in any of its pieces. */
+export const inShape = (s: Pick<FreeShape, 'points' | 'pieces'>, x: number, y: number): boolean =>
+  outlinesOf(s).some((ring) => insideShape(ring, x, y));
 
 /** Whether an object is a free shape: a polygon the editor gives no meaning of its own. */
 /** The layer new shapes go on when no other layer suits them. */
@@ -67,8 +76,8 @@ export function shapeAt(shapes: FreeShape[], x: number, y: number): FreeShape | 
   let best: FreeShape | null = null, bestArea = Infinity;
   for (let i = shapes.length - 1; i >= 0; i--) {
     const s = shapes[i];
-    if (!insideShape(s.points, x, y)) continue;
-    const a = Math.abs(shapeArea(s.points));
+    if (!inShape(s, x, y)) continue;
+    const a = outlinesOf(s).reduce((sum, ring) => sum + Math.abs(shapeArea(ring)), 0);
     if (a < bestArea) { best = s; bestArea = a; }
   }
   return best;

@@ -225,7 +225,7 @@ describe('the Shapes tool', () => {
 
   it('the turn handle turns the shape about its centre', () => {
     click(50, 50);
-    const h = turnHandle(shape(house.id).points, 1);
+    const h = turnHandle(shape(house.id), 1);
     expect(h).toEqual({ x: 50, y: 40 - 22 });
     const c = turnCentre(shape(house.id).points);
     press(h.x, h.y);

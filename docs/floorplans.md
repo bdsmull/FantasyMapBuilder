@@ -88,8 +88,8 @@ In the **Shapes** tool (`7`):
 | Delete it | **Delete copy**, or `Delete`. The plan stays in the library |
 
 The first four also work in **Floor plan** mode, on the copy you've just placed. A copy's corners
-come from its plan, so they can't be edited; where a plan's outline has several pieces, click its
-largest one. Copies are placed on maps, not on a floor plan's own levels.
+come from its plan, so they can't be edited. Separate pieces, such as an outbuilding, belong to the
+copy: click or drag any of them. Copies are placed on maps, not on a floor plan's own levels.
 
 ### Opening a copy
 

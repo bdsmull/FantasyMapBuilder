@@ -15,6 +15,8 @@ import { getTileInfo } from './canvasUtils';
 import { drawIfLocation, drawLabel, drawObjectNames, drawObjectShape, isEditorDrawn } from './tileRenderer';
 import { BUILTIN_LOCATION_KINDS } from '../data/locationKinds';
 import type { LocationKind } from '../data/locationKinds';
+import { readGroupRules } from '../utils/locations';
+import type { GroupRule } from '../utils/locations';
 import type { HexLayout } from './hexGeometry';
 import { hexLayout, hexTopLeft, hexPolygon } from './hexGeometry';
 import { MIN_SYMBOL_CELL_PX, symbolInk, symbolStamp, tileSymbol } from './terrainSymbols';
@@ -112,6 +114,7 @@ export function renderHexMap(
 ): void {
   const { view, showGrid, showSymbols, onImageLoad, afterTileLayers, lineStyle, part } = options;
   const kinds = options.locationKinds ?? BUILTIN_LOCATION_KINDS;
+  const rules = readGroupRules(map);
   const { zoom, pan } = view;
   const layout = hexLayout(map);
 
@@ -136,7 +139,7 @@ export function renderHexMap(
       if (isTileLayer(layer)) {
         drawHexTileLayer(ctx, map, layer, layout, zoom, onImageLoad, vis, !!showSymbols);
       } else if (isObjectLayer(layer)) {
-        drawHexObjectLayer(ctx, layer, zoom, kinds, lineStyle, options.unusedLocations);
+        drawHexObjectLayer(ctx, layer, zoom, kinds, rules, lineStyle, options.unusedLocations);
       }
       ctx.globalAlpha = 1;
     }
@@ -253,6 +256,7 @@ function drawHexObjectLayer(
   layer: TmjObjectLayer,
   zoom: number,
   kinds: LocationKind[],
+  rules: Record<string, GroupRule>,
   lineStyle?: LineStyleFn,
   unused?: ReadonlySet<number>,
 ): void {
@@ -263,7 +267,7 @@ function drawHexObjectLayer(
       if (style) drawLine(ctx, obj, zoom, style.cls, style.pixelsPerMeter, { exclude: style.exclude });
       continue;
     }
-    if (drawIfLocation(ctx, obj, kinds, zoom, unused?.has(obj.id))) continue;
+    if (drawIfLocation(ctx, obj, kinds, rules, zoom, unused?.has(obj.id))) continue;
     drawObjectShape(ctx, obj, 6, zoom);
   }
   drawObjectNames(ctx, layer.objects, zoom, kinds);

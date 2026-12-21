@@ -90,7 +90,9 @@ Start with the verdict on its own line:
 - **Fix first**: has blockers or should-fix findings.
 - **Rethink**: the approach itself is the problem.
 
-Follow it with one or two sentences on why. Then list the findings, worst first, each with:
+Follow it with one or two sentences on why, then a two-line heckle of the change (never the author) by
+Statler and Waldorf from the balcony; keep the jokes out of the findings. Then list the findings,
+worst first, each with:
 
 - a number, the severity and a one-line claim
 - **Where:** `path:line`

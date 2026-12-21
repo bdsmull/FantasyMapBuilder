@@ -31,7 +31,7 @@ import { roadsTool } from '../tools/lineTool';
 import { regionTool } from '../tools/regionTool';
 import { copyToPlace, shapeTool as freeShapeTool, turnHandle } from '../tools/shapeTool';
 import { drawCopies, drawCopy } from '../canvas/copyRenderer';
-import { planOf, withCopyFields } from '../utils/planCopies';
+import { planOf, withCopyFields, withPieces } from '../utils/planCopies';
 import { describeMapName, levelMapName, parseLevelMapName } from '../utils/floorPlans';
 import { waterTool } from '../tools/waterTool';
 import { readLines, shownLines, linePoints, pixelsPerMeter } from '../utils/lines';
@@ -58,7 +58,7 @@ import { readSpots } from '../utils/spotHeights';
 import { readContours, contourPath } from '../utils/contours';
 import { readCeilings, ceilingPath, headroomGrid, mapHeadroomCm } from '../utils/ceilings';
 import { readRegions, regionPath, regionHue, labelPoint } from '../utils/regions';
-import { readShapes, shapeAt, withShapePoints } from '../utils/shapes';
+import { outlinesOf, readShapes, shapeAt, withShapePoints } from '../utils/shapes';
 import type { RegionArea } from '../utils/regions';
 import { renderHeadroomOverlay } from '../canvas/headroomOverlay';
 import { useCeilingContext } from './useCeilings';
@@ -801,7 +801,9 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
       // a rectangle being drawn
       if (shapesMode && (selectedShapeId !== null || shapeDrag)) {
         const z = view.zoom;
-        const sel = shapeDrag ?? (selectedShapeId !== null ? readShapes(map).find((s) => s.id === selectedShapeId) : undefined);
+        // A copy of a floor plan is read from the map, where it's drawn as dragged, with all its pieces
+        const shape = shapeDrag && !shapeDrag.copy ? undefined : withPieces(readShapes(map), floorPlans, ppm).find((s) => s.id === selectedShapeId);
+        const sel = shape ?? shapeDrag;
         if (sel) {
           const pts = sel.points;
           ctx.save();
@@ -810,12 +812,14 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
           ctx.lineWidth = 1.5;
           ctx.setLineDash([4, 3]);
           ctx.beginPath();
-          pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x * z, p.y * z) : ctx.lineTo(p.x * z, p.y * z)));
-          ctx.closePath();
+          for (const ring of outlinesOf(sel)) {
+            ring.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x * z, p.y * z) : ctx.lineTo(p.x * z, p.y * z)));
+            ctx.closePath();
+          }
           ctx.stroke();
           ctx.setLineDash([]);
           // A copy of a floor plan has no corners to edit, and turns where it's placed too
-          const isCopy = sel.id >= 0 && map.layers.some((l) => l.type === 'objectgroup' && l.objects.some((o) => o.id === sel.id && planOf(o) !== null));
+          const isCopy = !!shape && planOf(shape.object) !== null;
           if (sel.id >= 0 && (shapeMode === 'select' || (shapeMode === 'floorplan' && isCopy))) {
             for (let i = 0; i < pts.length && !isCopy; i++) {
               const a = pts[i], b = pts[(i + 1) % pts.length];
@@ -832,11 +836,11 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
               ctx.strokeRect(p.x * z - 4, p.y * z - 4, 8, 8);
             });
             // The turn handle, on a stalk above the shape's top
-            const t = turnHandle(pts, z);
+            const t = turnHandle(sel, z);
             ctx.strokeStyle = 'rgba(255, 212, 0, 0.95)';
             ctx.beginPath();
             ctx.moveTo(t.x * z, t.y * z);
-            ctx.lineTo(t.x * z, Math.min(...pts.map((p) => p.y)) * z);
+            ctx.lineTo(t.x * z, Math.min(...outlinesOf(sel).flat().map((p) => p.y)) * z);
             ctx.stroke();
             ctx.beginPath();
             ctx.arc(t.x * z, t.y * z, 5, 0, Math.PI * 2);
@@ -1078,9 +1082,11 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     const { selectedTool: tool, mapData: map } = store;
     if (!map || !shownOverlays(useViewStore.getState()).footprints || (tool !== 'terrain' && tool !== 'height' && tool !== 'water')) return hits;
     if (tool === 'water' && useViewStore.getState().waterMode === 'rivers') return hits;
-    const plans = new Set(useWorldSetStore.getState().floorPlans.map((p) => p.name));
-    const copies = readShapes(map).filter((s) => plans.has(planOf(s.object) ?? ''));
-    if (!copies.length) return hits;
+    const { floorPlans } = useWorldSetStore.getState();
+    const plans = new Set(floorPlans.map((p) => p.name));
+    const shapes = readShapes(map).filter((s) => plans.has(planOf(s.object) ?? ''));
+    if (!shapes.length) return hits;
+    const copies = withPieces(shapes, floorPlans, pixelsPerMeter(map, resolveMetersPerUnit(map, defaultUnits)));
     const pos = pointerToMap(e);
     const copy = reachShifts(map).map((s) => shapeAt(copies, pos.x + s, pos.y)).find(Boolean);
     return copy ? [...hits, levelMapName(planOf(copy.object)!, 0)] : hits;

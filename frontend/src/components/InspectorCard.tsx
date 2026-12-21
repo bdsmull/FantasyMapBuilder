@@ -10,6 +10,7 @@ import type { UnitSystem } from '../data/mapScales';
 import { formatHeight, heightAt } from '../utils/heightGrid';
 import { surfaceAt, pixelToCell, turnShifts } from '../utils/worldSurface';
 import { inspectAt } from '../utils/inspect';
+import { pixelsPerMeter } from '../utils/lines';
 import { levelMapName } from '../utils/floorPlans';
 import { FLOORPLAN_PROPERTY } from '../utils/planCopies';
 import type { ChildRect } from '../utils/worldSetUtils';
@@ -63,9 +64,9 @@ export const InspectorCard: React.FC<Props> = ({ footprints, onOpenMap }) => {
   useEffect(() => { setCopied(false); }, [inspected]);
   if (!mapData || !inspected) return null;
 
-  const info = inspectAt(mapData, inspected.x, inspected.y, _PICK_RADIUS_PX / zoom);
-  const units = resolveUnits(mapData, defaultUnits);
   const mpu = resolveMetersPerUnit(mapData, defaultUnits);
+  const info = inspectAt(mapData, inspected.x, inspected.y, _PICK_RADIUS_PX / zoom, floorPlans, pixelsPerMeter(mapData, mpu));
+  const units = resolveUnits(mapData, defaultUnits);
 
   let elevation: { cm: number; source: string; handSet: boolean } | null = null;
   if (heights && info) {

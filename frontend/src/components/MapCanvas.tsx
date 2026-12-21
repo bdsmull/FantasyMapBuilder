@@ -74,6 +74,7 @@ import { renderFootprintOverlay, footprintAtPoint } from '../canvas/footprintOve
 import { childRect, placementAt } from '../utils/worldSetUtils';
 import type { ChildRect } from '../utils/worldSetUtils';
 import { pixelToCell } from '../utils/worldSurface';
+import type { MapPlacing } from './InspectorCard';
 import type { RenderedFootprint } from '../canvas/footprintOverlay';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { navigateToMap } from '../utils/navigation';
@@ -104,6 +105,8 @@ const ZOOM_STEP = 1.2;
 
 interface MapCanvasProps {
   onOpenWorldSetDialog: (args: OpenWorldSetDialogArgs) => void;
+  /** New map under the open map, centred at a map pixel (NewMapDialog). */
+  onNewMap?: (parent: string, at: { x: number; y: number }) => void;
 }
 
 const _NO_MISMATCHES: TerrainMismatch[] = [];
@@ -1403,6 +1406,30 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     store.setPan(newPan);
   }, [store]);
 
+  // Placing maps on this one: the canvas menu, and Inspect's card on touch screens
+  const inWorldSet = !!mapName && store.mapWorldSet === activeWorldSetName && !!worldSetStore.activeWorldSet?.nodes.some((n) => n.mapName === mapName);
+  const parentMPU = resolveMetersPerUnit(store.mapData ?? undefined, defaultUnits);
+  const placing: MapPlacing = {
+    newMapAt: (x, y) => { if (mapName) props.onNewMap?.(mapName, { x, y }); },
+    placeMapAt: (col, row) => props.onOpenWorldSetDialog({
+      initialView: 'configure', initialParentMapName: mapName, initialAnchor: { col, row }, hideParent: true,
+    }),
+    // Children whose size is known can be centred exactly on a point
+    movable: !parentMPU ? [] : (mapName ? worldSetStore.childrenOf(mapName) : []).filter((c) => {
+      const data = childMapCacheRef.current.get(cacheKey(c.mapName));
+      return c.parentAnchor && data && resolveMetersPerUnit(data, defaultUnits);
+    }).map((c) => c.mapName),
+    moveChildTo: async (name, x, y) => {
+      const data = childMapCacheRef.current.get(cacheKey(name));
+      const childMPU = data && resolveMetersPerUnit(data, defaultUnits);
+      if (!store.mapData || !parentMPU || !data || !childMPU) return;
+      const { u, v } = pixelToCell(store.mapData, x, y);
+      const { anchor, offset } = placementAt(data.width, data.height, childMPU, parentMPU, u, v);
+      worldSetStore.updateNode(name, { parentAnchor: anchor, parentOffset: offset });
+      await worldSetStore.saveWorldSet();
+    },
+  };
+
   const cursor = store.mapData
     ? (hoveredFootprint !== null ? 'pointer' : (TOOLS[store.selectedTool]?.cursor ?? 'default'))
     : 'default';
@@ -1478,6 +1505,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
       {inspecting && (
         <InspectorCard
           footprints={footprintMap}
+          placing={inWorldSet ? placing : undefined}
           onOpenMap={(name) => {
             if (store.isDirty) setDirtyGuardTarget(name);
             else navigateToMap(name, { saveFirst: false }).catch(console.error);
@@ -1526,54 +1554,25 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
           onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
         >
-          <li
-            role="menuitem"
-            onClick={() => {
-              setCanvasCtxMenu(null);
-              props.onOpenWorldSetDialog({
-                initialView: 'configure',
-                initialParentMapName: mapName,
-                initialAnchor: { col: canvasCtxMenu.col, row: canvasCtxMenu.row },
-                hideParent: true,
-              });
-            }}
-          >
-            Add child map here
+          <li role="menuitem" title="Make a new map, placed with its centre here, and open it"
+            onClick={() => { setCanvasCtxMenu(null); placing.newMapAt(canvasCtxMenu.mapX, canvasCtxMenu.mapY); }}>
+            New map here…
           </li>
-          {(() => {
-            // Move a child map so its centre sits exactly here (or on the marker clicked)
-            const parentMPU = resolveMetersPerUnit(store.mapData ?? undefined, defaultUnits);
-            const movable = (mapName ? worldSetStore.childrenOf(mapName) : []).filter((c) => {
-              const data = childMapCacheRef.current.get(cacheKey(c.mapName));
-              return c.parentAnchor && data && resolveMetersPerUnit(data, defaultUnits);
-            });
-            if (!store.mapData || !parentMPU || movable.length === 0) return null;
-            const map = store.mapData;
-            const where = canvasCtxMenu.snapName ? `to ${canvasCtxMenu.snapName}` : 'here';
-            return (
-              <>
-                <li role="separator" className="separator" />
-                {movable.map((c) => (
-                  <li
-                    key={c.mapName}
-                    role="menuitem"
-                    title="Centre this child map exactly on this point (saved with the world set)"
-                    onClick={async () => {
-                      setCanvasCtxMenu(null);
-                      const data = childMapCacheRef.current.get(cacheKey(c.mapName))!;
-                      const childMPU = resolveMetersPerUnit(data, defaultUnits)!;
-                      const { u, v } = pixelToCell(map, canvasCtxMenu.mapX, canvasCtxMenu.mapY);
-                      const { anchor, offset } = placementAt(data.width, data.height, childMPU, parentMPU, u, v);
-                      worldSetStore.updateNode(c.mapName, { parentAnchor: anchor, parentOffset: offset });
-                      await worldSetStore.saveWorldSet();
-                    }}
-                  >
-                    Move {c.mapName} {where}
-                  </li>
-                ))}
-              </>
-            );
-          })()}
+          <li role="menuitem" title="Place a map of the world set here"
+            onClick={() => { setCanvasCtxMenu(null); placing.placeMapAt(canvasCtxMenu.col, canvasCtxMenu.row); }}>
+            Place a map here…
+          </li>
+          {placing.movable.length > 0 && (
+            <>
+              <li role="separator" className="separator" />
+              {placing.movable.map((name) => (
+                <li key={name} role="menuitem" title="Centre this child map exactly on this point (saved with the world set)"
+                  onClick={() => { setCanvasCtxMenu(null); void placing.moveChildTo(name, canvasCtxMenu.mapX, canvasCtxMenu.mapY); }}>
+                  Move {name} {canvasCtxMenu.snapName ? `to ${canvasCtxMenu.snapName}` : 'here'}
+                </li>
+              ))}
+            </>
+          )}
           {canvasCtxMenu.footprintMapName && (
             <>
               <li role="separator" className="separator" />

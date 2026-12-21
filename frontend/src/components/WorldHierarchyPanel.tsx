@@ -18,6 +18,8 @@ import { useTerrainCheckStore } from '../store/terrainCheckStore';
 import { surfaceKey } from '../store/worldSurfaceStore';
 import { CursorTooltip } from './CursorTooltip';
 import { Caret } from './Caret';
+import { WithRowMenu } from './RowMenu';
+import type { RowMenu } from './RowMenu';
 import { FloorPlansSection } from './FloorPlansSection';
 import { closeOnBackdrop } from '../utils/backdrop';
 
@@ -30,6 +32,8 @@ export interface OpenWorldSetDialogArgs {
 }
 
 interface Props {
+  /** New map under a map: placed on it, made and opened (NewMapDialog). */
+  onNewMap?: (parent: string) => void;
   /** Called when context menu items need to open the management dialog (D-07). */
   onOpenWorldSetDialog: (args: OpenWorldSetDialogArgs) => void;
   /** The section is collapsed to its header (remembered by the left panel, like Layers and Show). */
@@ -41,7 +45,7 @@ type ContextMenuState = { mapName: string; x: number; y: number } | null;
 type DirtyGuardState = { targetMap: string } | null;
 type TooltipState = { warnings: string[]; x: number; y: number } | null;
 
-export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, collapsed: sectionCollapsed, onToggleCollapsed }) => {
+export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, collapsed: sectionCollapsed, onToggleCollapsed, onNewMap }) => {
   const {
     activeWorldSetName,
     activeWorldSet,
@@ -240,7 +244,13 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, col
     defaultUnits: activeWorldSet?.units,
   };
 
-  const renderNode = (node: WorldSetNode, depth: number): React.ReactNode => {
+  const renderNode = (node: WorldSetNode, depth: number): React.ReactNode => (
+    <WithRowMenu key={node.mapName} label={`More for ${node.mapName}`} open={(x, y) => setContextMenu({ mapName: node.mapName, x, y })}>
+      {(menu) => renderRow(node, depth, menu)}
+    </WithRowMenu>
+  );
+
+  const renderRow = (node: WorldSetNode, depth: number, menu: RowMenu): React.ReactNode => {
     const children = childrenOf(node.mapName);
     const collapsed = isNodeCollapsed(collapseState, activeWorldSetName, node.mapName);
     const warnings = getWarnings(node, ctx);
@@ -254,6 +264,7 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, col
           style={{ paddingLeft: `calc(12px + ${depth} * 16px)` }}
           onClick={() => handleNodeClick(node.mapName)}
           onContextMenu={(e) => handleContextMenu(e, node.mapName)}
+          {...menu.hold}
         >
           <button
             type="button"
@@ -275,6 +286,7 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, col
               ⚠
             </span>
           )}
+          {menu.button}
         </li>
         {!collapsed && hasChildren && children.map((child) => renderNode(child, depth + 1))}
       </React.Fragment>
@@ -326,7 +338,8 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, col
           onClick={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
         >
-          <li role="menuitem" onClick={() => handleAddChild(contextMenu.mapName)}>Add child here</li>
+          <li role="menuitem" onClick={() => { setContextMenu(null); onNewMap?.(contextMenu.mapName); }}>New map under this…</li>
+          <li role="menuitem" onClick={() => handleAddChild(contextMenu.mapName)}>Place a map under this…</li>
           <li role="menuitem" onClick={() => handleChangeParent(contextMenu.mapName)}>Change parent</li>
           <li role="menuitem" className="danger" onClick={() => handleRemove(contextMenu.mapName)}>
             Remove from world set

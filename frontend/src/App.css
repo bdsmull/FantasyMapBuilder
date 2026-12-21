@@ -572,6 +572,17 @@ button { cursor: pointer; }
   min-height: 28px;
 }
 .hierarchy-node:hover { background: #2a2a2a; }
+/* A long press opens a row's menu on touch screens: no text selection or callout */
+.hierarchy-node { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* A row's ⋯ menu button: on hover with a mouse, always on touch screens */
+.row-menu-btn {
+  margin-left: auto; flex: 0 0 auto; align-self: stretch; margin-top: -8px; margin-bottom: -8px;
+  padding: 0 8px; background: none; border: none; color: #aaa; font-size: 16px; line-height: 1; cursor: pointer;
+  visibility: hidden;
+}
+.hierarchy-node:hover .row-menu-btn, .row-menu-btn:focus-visible { visibility: visible; }
+.row-menu-btn:hover { color: #fff; }
+@media (pointer: coarse) { .row-menu-btn { visibility: visible; padding: 0 12px; } }
 .hierarchy-node.active { background: #283a50; }
 
 .hierarchy-toggle {

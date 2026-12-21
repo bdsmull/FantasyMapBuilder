@@ -57,7 +57,7 @@ Every tool works on a level as on any map, including heights. Each level is cent
 
 ### Editing, renaming and deleting
 
-Right-click a plan for:
+Right-click a plan for (on a touch screen, press and hold it or tap its **⋯**):
 
 - **Edit…**: its name, its type and a label for each level ("Ground", "Upstairs", "Cellar").
   Renaming moves its folder, and its copies on maps follow; a level that's open stays open.

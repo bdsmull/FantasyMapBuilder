@@ -51,18 +51,29 @@ footprint shows as a placeholder) and can't use generation.
     **Import map…** and **Remove**.
   - **Delete** moves the folder to the data folder's `.trash`, where it can be recovered by hand.
 - The **hierarchy panel** shows the active world set as a tree. Click a map to open it.
-  Right-click a map for **Add child here**, **Change parent** and **Remove from world set**.
+  Right-click a map for **New map under this…**, **Place a map under this…**, **Change parent** and
+  **Remove from world set**. On a touch screen, press and hold the map, or tap its **⋯** button.
 - A map can exist in the world set's folder without being placed in the hierarchy ("unplaced");
   that's useful for drafts and imported maps.
 
 ### Placing a child map
 
-Any of these:
+**A new map**, placed as it's made, centred on a spot and a scale finer than its parent:
 
-- On the parent map, right-click where the child should go → **Add child map here**.
+- **File → New Map…**: **Place under** starts at the open map, and the new map goes in the
+  middle of your view. Pick **Nothing (top level)** for a map of its own, outside the hierarchy's maps.
+- On the parent map, right-click the spot → **New map here…**.
+- With **Inspect** (`I`), tap or click the spot: the card has **New map here…** (handiest on a tablet).
+- In the hierarchy panel, **New map under this…** on the parent: in the middle of the view when it's open.
+
+The new map opens; the status bar's **↑** link goes back to the parent. Move it later as below.
+
+**A map that already exists:**
+
+- On the parent map, right-click the spot → **Place a map here…**, or **Place a map here…** in Inspect's card.
+- In the hierarchy panel, **Place a map under this…** on the parent.
 - In **File → World Sets… → Manage… → Add map node**, choose the map, its **Parent**,
   **Anchor col/row** (the parent cell it sits on) and **Z level**.
-- In the hierarchy panel, right-click the parent → **Add child here**.
 
 **Add** places the map and closes the dialog. **Create new map…** (beside it) makes a new map
 instead, places it as set in the form, opens it and closes the dialogs.
@@ -108,6 +119,9 @@ roads meet. On the parent map:
 
 1. Right-click the exact spot, or right-click a **point object** (it snaps to it).
 2. Choose **Move &lt;child&gt; here**, or **Move &lt;child&gt; to &lt;point name&gt;**.
+
+On a touch screen, use **Inspect** (`I`): tap the spot, pick the child in the card's
+**Maps here** and tap **Move here**.
 
 The world set is saved right away. Elevation, roads and rivers, and generation all use the new
 position. Changing the anchor cell later in the World Sets dialog re-centres the child on

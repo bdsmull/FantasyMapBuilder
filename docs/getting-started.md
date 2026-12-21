@@ -133,10 +133,10 @@ from its header; the editor remembers which ones you closed.
    walls…) for Site scale and smaller. Town, City and Local maps get both, so you can paint
    roads, ponds and fields into the landscape.
 
-The new map opens as soon as you click **Create**. If it's the first map in its world set, it
-becomes the top of the world set's hierarchy; to make a map inside another one, right-click the
-parent map → **Add child map here** → **Create new map…** (see
-[Placing a child map](world-sets.md#placing-a-child-map)).
+The new map opens as soon as you click **Create**. **Place under** puts it inside a map of the
+world set: it starts at the open map, and the new map is centred in your view there, at the next
+finer scale. **Nothing (top level)** keeps it outside the other maps; a world set's first map is its top.
+To place it at a particular spot, see [Placing a child map](world-sets.md#placing-a-child-map).
 
 **File → Open…** (`Ctrl+O`) lists the maps of the active world set, or of **All world sets**.
 You can also upload a `.tmj` file from your device.

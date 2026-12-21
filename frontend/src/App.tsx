@@ -47,6 +47,13 @@ export const App: React.FC = () => {
   // The world set section collapses to its header, like Layers and Show (#4)
   const [worldSetCollapsed, toggleWorldSetCollapsed] = usePanelCollapsed('left.worldSet');
   const leftPanelRef = useRef<HTMLElement>(null);
+  // New map from the map or the map tree: where it's placed
+  const [newMapUnder, setNewMapUnder] = useState<{ parent: string; at?: { x: number; y: number } } | undefined>();
+  const newMapAt = useCallback((parent: string, at?: { x: number; y: number }) => {
+    setNewMapUnder({ parent, at });
+    setLeftPanelOpen(false);
+    setActiveDialog('new');
+  }, []);
   const [worldSetDialogArgs, setWorldSetDialogArgs] = useState<OpenWorldSetDialogArgs>({});
   const [worldSetDialogKey, setWorldSetDialogKey] = useState<number>(0);
   const { mapData, undo, redo, setTool, setShowGrid, showGrid } = useMapStore();
@@ -192,6 +199,7 @@ export const App: React.FC = () => {
               <div style={{ flex: worldSetCollapsed ? 'none' : `0 0 ${hierarchyHeight}px`, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
                 <WorldHierarchyPanel
                   onOpenWorldSetDialog={handleOpenWorldSetDialog}
+                  onNewMap={(parent) => newMapAt(parent)}
                   collapsed={worldSetCollapsed}
                   onToggleCollapsed={toggleWorldSetCollapsed}
                 />
@@ -204,7 +212,7 @@ export const App: React.FC = () => {
           </div>
         </aside>
         <main className="canvas-area">
-          <MapCanvas onOpenWorldSetDialog={handleOpenWorldSetDialog} />
+          <MapCanvas onOpenWorldSetDialog={handleOpenWorldSetDialog} onNewMap={newMapAt} />
           {!mapData && (
             <div className="canvas-placeholder">
               <div>
@@ -227,7 +235,7 @@ export const App: React.FC = () => {
       {showStatusBar && <StatusBar />}
 
       {activeDialog === 'new' && (
-        <NewMapDialog onClose={() => setActiveDialog(null)} />
+        <NewMapDialog onClose={() => { setActiveDialog(null); setNewMapUnder(undefined); }} placeUnder={newMapUnder} />
       )}
       {activeDialog === 'open' && <OpenMapDialog onClose={() => setActiveDialog(null)} />}
       {activeDialog === 'tilesets' && mapData && <TilesetDialog onClose={() => setActiveDialog(null)} />}

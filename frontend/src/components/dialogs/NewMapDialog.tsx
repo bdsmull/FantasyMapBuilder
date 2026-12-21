@@ -9,7 +9,8 @@ import type { UnitSystem } from '../../data/mapScales';
 import { UnitsSelect } from './UnitsSelect';
 import { blankMap } from '../../utils/blankMap';
 import { closeOnBackdrop } from '../../utils/backdrop';
-import { childNodeAt, finerScale, viewCentre } from '../../utils/newMapPlacement';
+import { childNodeAt, finerScale, viewCentre, withParentTerrain } from '../../utils/newMapPlacement';
+import type { WorldSetNode } from '../../types/worldSet';
 
 interface Props {
   onClose: () => void;
@@ -113,7 +114,20 @@ export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated, placeUnder }
         tilesets.push({ ...ts, firstgid: last ? last.firstgid + last.tilecount : 1 });
       }
     }
-    const mapData = blankMap({ scale, units, hex: isHex, width, height, tileW, tileH, hexSize, tilesets });
+    let mapData = blankMap({ scale, units, hex: isHex, width, height, tileW, tileH, hexSize, tilesets });
+
+    // Placed under a map: where it goes, and the parent's terrain to start from
+    let node: WorldSetNode | null = null;
+    if (!onCreated && placing && parentData && targetWorldSet === activeWorldSetName) {
+      const wsUnits = useWorldSetStore.getState().activeWorldSet?.units;
+      const open = useMapStore.getState();
+      let at = placeUnder?.parent === parent ? placeUnder.at : undefined;
+      const canvas = typeof document !== 'undefined' ? document.querySelector('.canvas-area canvas') : null;
+      if (!at && open.mapName === parent && canvas) at = viewCentre(open.zoom, open.pan, { width: canvas.clientWidth, height: canvas.clientHeight });
+      const childMPU = resolveMetersPerUnit(mapData, wsUnits), parentMPU = resolveMetersPerUnit(parentData, wsUnits);
+      node = childNodeAt(name.trim(), mapData, childMPU, parent, parentData, parentMPU, at);
+      mapData = withParentTerrain(mapData, childMPU, node, parentData, parentMPU);
+    }
 
     const mapName = name.trim();
     try {
@@ -133,13 +147,8 @@ export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated, placeUnder }
         // the top level (the first map is the top of the hierarchy)
         const ws = useWorldSetStore.getState();
         if (ws.activeWorldSetName === targetWorldSet) {
-          if (placing && parentData) {
-            const wsUnits = ws.activeWorldSet?.units;
-            const open = useMapStore.getState();
-            let at = placeUnder?.parent === parent ? placeUnder.at : undefined;
-            const canvas = typeof document !== 'undefined' ? document.querySelector('.canvas-area canvas') : null;
-            if (!at && open.mapName === parent && canvas) at = viewCentre(open.zoom, open.pan, { width: canvas.clientWidth, height: canvas.clientHeight });
-            ws.addNode(childNodeAt(mapName, mapData, resolveMetersPerUnit(mapData, wsUnits), parent, parentData, resolveMetersPerUnit(parentData, wsUnits), at));
+          if (node) {
+            ws.addNode(node);
           } else {
             ws.addNode({ mapName, parentMapName: null, parentAnchor: null, z: 0, zLabel: null });
           }

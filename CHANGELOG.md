@@ -11,7 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 - **Adding maps on a tablet** (and quicker everywhere): **File → New Map…** has **Place under**,
   starting at the open map, so a new map is placed in the middle of the view at the next finer
-  scale and opened. **New map here…** on the map's right-click menu and in **Inspect**'s card
+  scale, with the parent's terrain under it to paint into, and opened. **New map here…** on the map's right-click menu and in **Inspect**'s card
   makes one centred on a spot; the card also has **Place a map here…** and **Move here** for
   child maps. In the hierarchy and floor plan lists, press and hold a row, or tap its **⋯**
   button, for the menus that had needed a right-click. A new map is always listed in the world

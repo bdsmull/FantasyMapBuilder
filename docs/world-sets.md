@@ -66,7 +66,8 @@ footprint shows as a placeholder) and can't use generation.
 - With **Inspect** (`I`), tap or click the spot: the card has **New map here…** (handiest on a tablet).
 - In the hierarchy panel, **New map under this…** on the parent: in the middle of the view when it's open.
 
-The new map opens; the status bar's **↑** link goes back to the parent. Move it later as below.
+The new map starts with its parent's terrain (see [Starting from the parent's terrain](#starting-from-the-parents-terrain)) and
+opens; the status bar's **↑** link goes back to the parent. Move it later as below.
 
 **A map that already exists:**
 

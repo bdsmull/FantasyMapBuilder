@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { childNodeAt, finerScale, viewCentre } from '../utils/newMapPlacement';
+import { childNodeAt, finerScale, viewCentre, withParentTerrain } from '../utils/newMapPlacement';
 import { childRect } from '../utils/worldSetUtils';
 import type { TmjMap } from '../types/tmj';
 
@@ -37,5 +37,22 @@ describe('placing a new map as it is made', () => {
     const plain = childNodeAt('x', child, undefined, 'town', parent, 50, { x: 125, y: 83 });
     expect(plain.parentAnchor).toEqual({ col: 12, row: 8 });
     expect(plain.parentOffset).toBeUndefined();
+  });
+
+  it("starts with its parent's terrain when it's blank", () => {
+    const tileset = { firstgid: 1, name: 'T', tilewidth: 10, tileheight: 10, tilecount: 2, columns: 2, image: '', imagewidth: 0, imageheight: 0,
+      tiles: [{ id: 0, type: 'Grass', properties: [] }, { id: 1, type: 'Water', properties: [] }] };
+    const ground = (w: number, h: number, data: number[]) => ({ type: 'tilelayer' as const, id: 1, name: 'Ground', visible: true, opacity: 1, offsetx: 0, offsety: 0, width: w, height: h, data });
+    // Parent: 4 × 4 cells of 50 m, water in the right half
+    const parent = { ...square(4, 4), tilesets: [tileset], layers: [ground(4, 4, [1, 1, 2, 2, 1, 1, 2, 2, 1, 1, 2, 2, 1, 1, 2, 2])] } as TmjMap;
+    // Child: 20 × 20 cells of 5 m (100 m square), centred where the halves meet
+    const child = { ...square(20, 20), tilesets: [tileset], layers: [ground(20, 20, new Array(400).fill(0))] } as TmjMap;
+    const node = childNodeAt('c', child, 5, 'p', parent, 50, { x: 20, y: 20 });
+    const filled = withParentTerrain(child, 5, node, parent, 50);
+    const data = (filled.layers[0] as { data: number[] }).data;
+    expect(data.slice(0, 20)).toEqual([...new Array(10).fill(1), ...new Array(10).fill(2)]);
+    expect(data.every((g) => g > 0)).toBe(true);
+    expect(withParentTerrain(filled, 5, node, parent, 50)).toBe(filled); // not blank: left alone
+    expect(withParentTerrain(child, undefined, node, parent, 50)).toBe(child);
   });
 });

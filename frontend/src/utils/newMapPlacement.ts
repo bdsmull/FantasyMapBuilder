@@ -7,6 +7,8 @@ import { MAP_SCALES } from '../data/mapScales';
 import { placementAt } from './worldSetUtils';
 import { pixelToCell } from './worldSurface';
 import type { WorldSetNode } from '../types/worldSet';
+import { applyFill, fillFromParent, isBlank } from './terrainFill';
+import { childToParent } from './crossScaleLines';
 
 /** The next finer scale than a map's (a town under a city), or null for the finest or none. */
 export function finerScale(scale: string | undefined): string | null {
@@ -33,4 +35,15 @@ export function childNodeAt(
     ? placementAt(child.width, child.height, childMPU, parentMPU, cu, cv)
     : { anchor: { col: Math.floor(cu), row: Math.floor(cv) }, offset: null };
   return { mapName: name, parentMapName: parentName, parentAnchor: anchor, ...(offset ? { parentOffset: offset } : {}), z: 0, zLabel: null };
+}
+
+/**
+ * A blank new map placed by `node` with its parent's terrain, as placing a blank map does in
+ * the World Sets dialog: each cell gets the terrain of the parent cell under its centre.
+ * The same map when it has tiles already, or either cell size is unknown.
+ */
+export function withParentTerrain(child: TmjMap, childMPU: number | undefined, node: WorldSetNode, parent: TmjMap, parentMPU: number | undefined): TmjMap {
+  if (!childMPU || !parentMPU || !node.parentAnchor || !isBlank(child)) return child;
+  const fill = fillFromParent(parent, child, childToParent(child, childMPU, parent, parentMPU, node.parentAnchor, node.parentOffset ?? null));
+  return fill.changes.length ? applyFill(child, fill.changes) : child;
 }

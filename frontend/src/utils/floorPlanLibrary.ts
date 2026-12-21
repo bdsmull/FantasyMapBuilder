@@ -94,7 +94,7 @@ export async function makeUnique(objectId: number, newName: string): Promise<voi
   await copyFloorPlan(ws, plan, name);
   await reload();
   const object = find();
-  if (object) useMapStore.getState().updateShape(objectId, { copy: { properties: copyProperties(name, readCopy(object)!, object.properties) } });
+  if (object) useMapStore.getState().updateShape(objectId, { copy: { properties: copyProperties(name, readCopy(object)!.mirror, object.properties) } });
 }
 
 /** Whether the open map is one of the plan's levels (or the given level). */

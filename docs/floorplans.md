@@ -81,7 +81,7 @@ In the **Shapes** tool (`7`):
 | Place copies | Press **Floor plan**, pick the plan, and click the map for each copy. A faint copy shows where it will go. It's turned and mirrored like the selected copy, so set up the first house of a row and click along the street |
 | Move a copy | Drag it |
 | Turn it | Drag the round handle above it, or type degrees in **Turn °** |
-| Mirror it | Tick **Left–right** or **Top–bottom** (as seen on the plan, before turning) |
+| Mirror it | Tick **Mirror**: it flips left to right, as seen on the plan before turning. To flip it top to bottom, also add 180° to its turn |
 | Name it | **Name** in the panel: "The Old Well" instead of "Tavern B" |
 | Swap its plan | Pick another **Plan** |
 | Change only this building | **Make unique…** copies the plan under a new name, and this copy uses it |

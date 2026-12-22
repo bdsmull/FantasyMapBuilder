@@ -8,6 +8,7 @@ import { useCrossScaleLines } from './components/useCrossScaleLines';
 import { useTerrainChecks } from './components/useTerrainChecks';
 import { useCeilings } from './components/useCeilings';
 import { useFloorPlanCopies } from './components/useFloorPlanCopies';
+import { MapHistoryKeeper } from './components/MapHistoryKeeper';
 import { useWorldAncestors } from './components/useWorldFrame';
 import { ToolPanel } from './components/ToolPanel';
 import { Toolbar } from './components/Toolbar';
@@ -233,6 +234,7 @@ export const App: React.FC = () => {
         {showPalette && <PanelSizer id="tools" label="Tool panel height" />}
       </div>
       {showStatusBar && <StatusBar />}
+      <MapHistoryKeeper />
 
       {activeDialog === 'new' && (
         <NewMapDialog onClose={() => { setActiveDialog(null); setNewMapUnder(undefined); }} placeUnder={newMapUnder} />

@@ -108,6 +108,12 @@ On a parent map, each child shows as its **footprint**: its real area, with its 
   A region, contour or ceiling you have started goes across them too, and their corners and
   outlines can be dragged there.
 - The **status bar** shows a link to the parent map; click it to go back up.
+- **‹ Back** and **› Forward**, at the start of the status bar, go through the maps you've opened
+  in order, like a web browser's: from a floor plan's upper level back to the level you came
+  from, or from a map you opened in the hierarchy back to the one you were on. The browser's own
+  Back and Forward do the same (Alt+← and Alt+→, a mouse's side buttons, an iPad's edge swipe).
+  Hover over a button to see which map it opens. The list belongs to the browser tab, and after a
+  reload the tab reopens the map it had open.
 - **Hide them** with **Show → Maps below → Footprints** (or the whole **Maps below** group) to
   work on the parent's own cells under a child map. Footprints are then neither drawn nor
   clicked, so painting, filling and the other tools work there as anywhere else. Open a child

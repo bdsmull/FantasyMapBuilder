@@ -69,6 +69,21 @@ export async function navigateToMap(
 
 
 /**
+ * Open a map of any world set (going back to one, say): like navigateToMap, making its world
+ * set active first when it isn't. The open map is saved first, or its changes discarded, as
+ * `saveFirst` says.
+ */
+export async function openMapIn(worldSet: string, name: string, options: NavigateOptions): Promise<void> {
+  const { isDirty, saveMapToServer, mapData, closeMap } = useMapStore.getState();
+  if (isDirty && options.saveFirst) await saveMapToServer();
+  if (worldSet !== useWorldSetStore.getState().activeWorldSetName) {
+    if (mapData) closeMap();
+    await activateWorldSet(worldSet);
+  }
+  await navigateToMap(name, { saveFirst: false });
+}
+
+/**
  * Open a world set: make it active and open its top map (its first map without a parent),
  * unless one of its maps is already open. A world set with no maps is just made active.
  *

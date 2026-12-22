@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Back and forward between maps**: **‹** and **›** at the start of the status bar step through
+  the maps you've opened, one at a time, like a web browser. So do the browser's own Back and
+  Forward, a mouse's side buttons and an iPad's edge swipe, which used to leave the editor.
+  Unsaved changes are asked about first. After a reload, the tab reopens the map it had open.
 - **Adding maps on a tablet** (and quicker everywhere): **File → New Map…** has **Place under**,
   starting at the open map, so a new map is placed in the middle of the view at the next finer
   scale, with the parent's terrain under it to paint into, and opened. **New map here…** on the map's right-click menu and in **Inspect**'s card

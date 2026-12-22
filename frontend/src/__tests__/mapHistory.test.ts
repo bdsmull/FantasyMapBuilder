@@ -107,6 +107,15 @@ describe('map history', () => {
     expect(near()).toEqual(['b', null]);
   });
 
+  it('an entry for the map already open just moves there: nothing is read again', () => {
+    ['a', 'b', 'a'].forEach(openNew); // a again, from the hierarchy
+    browser.go(-2);
+    expect([loading.length, state().index, state().shown, near()]).toEqual([0, 0, 0, [null, 'b']]);
+    renameMaps('W', (m) => (m === 'b' ? null : undefined));
+    goBy(1); // over b, gone, to the other entry for a
+    expect([loading.length, state().shown]).toEqual([0, 2]);
+  });
+
   it('a map that no longer exists is passed over, and marked so the buttons skip it', () => {
     ['a', 'b', 'c'].forEach(openNew);
     goBy(-1);

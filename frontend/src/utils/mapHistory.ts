@@ -138,10 +138,16 @@ export function popped(state: unknown): void {
     _undoing = null;
     if (undone) return;
   }
-  const { shown } = useMapHistory.getState();
-  _set({ index: to });
-  if (to === shown) _drop(); // back where the open map is: nothing to open
-  else _start(to);
+  const { entries, shown } = useMapHistory.getState();
+  if (to === shown || (shown !== null && _same(entries[shown], entries[to]))) {
+    // The open map's own entry, or another entry for it: nothing to open (reading it again
+    // would lose its unsaved changes)
+    _drop();
+    _set({ index: to, shown: to });
+  } else {
+    _set({ index: to });
+    _start(to);
+  }
 }
 
 /** The next entry from `from` in direction `dir` whose map isn't known to be gone; null if none. */

@@ -775,7 +775,10 @@ button { cursor: pointer; }
 }
 .status-history-btn:hover:not(:disabled) { background: #333; color: #b5d3f2; }
 .status-history-btn:disabled { color: #444; cursor: default; }
-@media (pointer: coarse) { .status-history-btn { min-width: 32px; font-size: 20px; } }
+@media (pointer: coarse) {
+  .status-history { gap: 10px; }
+  .status-history-btn { min-width: 40px; min-height: 32px; font-size: 22px; background: #2e2e2e; }
+}
 
 @media (max-width: 1024px) {
   .status-breadcrumb-link {

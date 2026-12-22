@@ -69,18 +69,25 @@ export async function navigateToMap(
 
 
 /**
- * Open a map of any world set (going back to one, say): like navigateToMap, making its world
- * set active first when it isn't. The open map is saved first, or its changes discarded, as
- * `saveFirst` says.
+ * Open a map of any world set (going back to one, say), making its world set active when it
+ * isn't. The map is read first, so nothing changes if it can't be; then the open map is saved,
+ * or its changes discarded, as `saveFirst` says. Returns false, changing nothing, when
+ * `stillWanted` says no by then (another map was asked for meanwhile).
+ *
+ * @throws if the map can't be read ("HTTP 404: …" when it doesn't exist), or saving fails.
  */
-export async function openMapIn(worldSet: string, name: string, options: NavigateOptions): Promise<void> {
-  const { isDirty, saveMapToServer, mapData, closeMap } = useMapStore.getState();
+export async function openMapIn(worldSet: string, name: string, options: NavigateOptions & { stillWanted?: () => boolean }): Promise<boolean> {
+  const data = await apiGetMap(worldSet, name);
+  if (options.stillWanted && !options.stillWanted()) return false;
+  const { isDirty, saveMapToServer } = useMapStore.getState();
   if (isDirty && options.saveFirst) await saveMapToServer();
   if (worldSet !== useWorldSetStore.getState().activeWorldSetName) {
-    if (mapData) closeMap();
+    if (useMapStore.getState().mapData) useMapStore.getState().closeMap();
     await activateWorldSet(worldSet);
   }
-  await navigateToMap(name, { saveFirst: false });
+  if (options.stillWanted && !options.stillWanted()) return false;
+  useMapStore.getState().loadMap(data, name, worldSet);
+  return true;
 }
 
 /**

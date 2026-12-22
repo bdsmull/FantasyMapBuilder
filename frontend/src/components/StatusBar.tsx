@@ -51,19 +51,23 @@ export const StatusBar: React.FC = () => {
     }
   };
 
+  const historyButtons = (
+    <span className="status-history">
+      <button className="status-history-btn" disabled={!history.back} onClick={() => goBy(-1)} aria-label="Back"
+        title={history.back ? `Back to ${describe(history.back)} (Alt+←)` : 'Back: the map you had open before'}>‹</button>
+      <button className="status-history-btn" disabled={!history.forward} onClick={() => goBy(1)} aria-label="Forward"
+        title={history.forward ? `Forward to ${describe(history.forward)} (Alt+→)` : 'Forward'}>›</button>
+    </span>
+  );
+
   if (!mapData) {
-    return <div className="status-bar"><span>No map open</span></div>;
+    return <div className="status-bar">{historyButtons}<span>No map open</span></div>;
   }
 
   return (
     <>
       <div className="status-bar">
-        <span className="status-history">
-          <button className="status-history-btn" disabled={!history.back} onClick={() => goBy(-1)} aria-label="Back"
-            title={history.back ? `Back to ${describe(history.back)} (Alt+←)` : 'Back: the map you had open before'}>‹</button>
-          <button className="status-history-btn" disabled={!history.forward} onClick={() => goBy(1)} aria-label="Forward"
-            title={history.forward ? `Forward to ${describe(history.forward)} (Alt+→)` : 'Forward'}>›</button>
-        </span>
+        {historyButtons}
         {back !== null && (
           <span className="status-breadcrumb">
             <span>&#8593;</span>

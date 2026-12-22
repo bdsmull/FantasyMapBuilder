@@ -17,6 +17,7 @@ import type { FloorPlan } from '../types/floorPlan';
 import { isObjectLayer } from '../types/tmj';
 import { levelMapName, parseLevelMapName } from './floorPlans';
 import { copyProperties, planOf, readCopy } from './planCopies';
+import { renameMaps } from './mapHistory';
 
 function activeWorldSet(): string {
   const name = useWorldSetStore.getState().activeWorldSetName;
@@ -53,7 +54,7 @@ export async function addLevel(planName: string, nextTo: number, side: 'above' |
   const ws = activeWorldSet();
   if (openIs(planName) && useMapStore.getState().isDirty) await useMapStore.getState().saveMapToServer();
   const { z, moved } = await addFloorPlanLevel(ws, planName, nextTo, side);
-  followMoves(planName, moved);
+  followMoves(ws, planName, moved);
   await reload();
   return levelMapName(planName, z);
 }
@@ -65,6 +66,7 @@ export async function editFloorPlan(planName: string, changes: { name: string; t
   const newName = changes.name.trim();
   if (newName && newName !== plan.name) {
     plan = await apiRenameFloorPlan(ws, plan.name, newName);
+    renameMaps(ws, (m) => (parseLevelMapName(m)?.plan === planName ? levelMapName(newName, parseLevelMapName(m)!.z) : undefined));
     const level = parseLevelMapName(useMapStore.getState().mapName);
     if (level && openIs(planName)) renameOpenLevel(levelMapName(newName, level.z));
     if (useMapStore.getState().mapWorldSet === ws) useMapStore.getState().renamePlanCopies(planName, newName);
@@ -118,8 +120,16 @@ function renameOpenLevel(name: string): void {
   }));
 }
 
-/** After a plan's levels were renumbered: the open level, if it's one of them, stays open under its new number. */
-function followMoves(planName: string, moved: LevelMoves): void {
+/**
+ * After a plan's levels were renumbered: the open level, if it's one of them, stays open under
+ * its new number, and the map history follows them. `gone`: a level deleted.
+ */
+function followMoves(ws: string, planName: string, moved: LevelMoves, gone?: number): void {
+  renameMaps(ws, (m) => {
+    const l = parseLevelMapName(m);
+    if (l?.plan !== planName) return undefined;
+    return l.z === gone ? null : moved[l.z] !== undefined ? levelMapName(planName, moved[l.z]) : undefined;
+  });
   const level = parseLevelMapName(useMapStore.getState().mapName);
   if (level && openIs(planName) && moved[level.z] !== undefined) renameOpenLevel(levelMapName(planName, moved[level.z]));
 }
@@ -129,6 +139,7 @@ export async function deleteFloorPlan(planName: string): Promise<void> {
   const ws = activeWorldSet();
   if (openIs(planName)) useMapStore.getState().closeMap();
   await apiDeleteFloorPlan(ws, planName);
+  renameMaps(ws, (m) => (parseLevelMapName(m)?.plan === planName ? null : undefined));
   await reload();
 }
 
@@ -140,6 +151,6 @@ export async function deleteLevel(planName: string, z: number): Promise<void> {
   if (z === 0) throw new Error("Level 0 can't be deleted: it gives the floor plan's outline");
   const ws = activeWorldSet();
   if (openIs(planName, z)) useMapStore.getState().closeMap();
-  followMoves(planName, await deleteFloorPlanLevel(ws, levelMapName(planName, z)));
+  followMoves(ws, planName, await deleteFloorPlanLevel(ws, levelMapName(planName, z)), z);
   await reload();
 }

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { finish, goBy, mapOpened, neighbours, popped, setOpener, useMapHistory, _useForTests } from '../utils/mapHistory';
+import {
+  finish, goBy, isCurrent, mapClosed, mapOpened, neighbours, popped, renameMaps, reopen, setOpener, useMapHistory, _useForTests,
+} from '../utils/mapHistory';
 import type { BrowserHistory, HistoryEntry } from '../utils/mapHistory';
 
 /** A browser's history: its entries' states and where it is; `go` moves and pops, as a browser does. */
@@ -13,77 +15,143 @@ class FakeBrowser implements BrowserHistory {
 }
 
 const e = (map: string, worldSet = 'W'): HistoryEntry => ({ worldSet, map });
-const where = () => { const s = useMapHistory.getState(); return { maps: s.entries.map((x) => x.map), at: s.index }; };
+const maps = () => useMapHistory.getState().entries.map((x) => x.map);
+const state = () => useMapHistory.getState();
+const near = () => { const n = neighbours(state()); return [n.back?.map ?? null, n.forward?.map ?? null]; };
 
 describe('map history', () => {
-  let browser: FakeBrowser, storage: Map<string, string>, asked: HistoryEntry[];
+  let browser: FakeBrowser, storage: Map<string, string>;
+  /** Moves asked of the opener, not yet finished: the editor loading those maps. */
+  let loading: { entry: HistoryEntry; token: number }[];
+  /** The map the editor has open. */
+  let open: string | null;
   const store = () => ({ getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => { storage.set(k, v); } });
+  /** A load finishing: the map opens, if the move is still wanted (as openMapIn checks). */
+  const load = (map: string) => {
+    const i = loading.findIndex((x) => x.entry.map === map);
+    const { entry, token } = loading.splice(i, 1)[0];
+    if (isCurrent(token)) { open = entry.map; mapOpened(entry); } else finish(token, 'kept');
+  };
+  const openNew = (map: string) => { open = map; mapOpened(e(map)); }; // from the hierarchy, say
   beforeEach(() => {
     browser = new FakeBrowser();
     storage = new Map();
-    asked = [];
+    loading = [];
+    open = null;
     _useForTests(browser, store());
-    setOpener((entry) => asked.push(entry));
+    setOpener((entry, token) => loading.push({ entry, token }));
   });
-  /** The opener opens what it's asked for, as the editor does. */
-  const opening = () => setOpener((entry) => { asked.push(entry); mapOpened(entry); finish(true); });
 
   it('each map opened is an entry, on top of the browser page', () => {
-    mapOpened(e('dungeon'));
-    mapOpened(e('dungeon')); // the same one again: no entry
-    mapOpened(e('House@1'));
-    mapOpened(e('Bridge@0'));
-    expect(where()).toEqual({ maps: ['dungeon', 'House@1', 'Bridge@0'], at: 2 });
+    ['dungeon', 'dungeon', 'House@1', 'Bridge@0'].forEach(openNew);
+    expect(maps()).toEqual(['dungeon', 'House@1', 'Bridge@0']);
     expect(browser.states).toHaveLength(3); // the first replaced the page's own entry
-    expect(neighbours(useMapHistory.getState())).toEqual({ back: e('House@1'), forward: null });
+    expect(near()).toEqual(['House@1', null]);
   });
 
-  it('back and forward open the maps one at a time; opening another drops the ones ahead', () => {
-    opening();
-    ['dungeon', 'House@1', 'Bridge@0'].forEach((m) => mapOpened(e(m)));
+  it('back and forward go one map at a time; opening another drops the ones ahead', () => {
+    ['dungeon', 'House@1', 'Bridge@0'].forEach(openNew);
     goBy(-1);
-    expect(asked.map((x) => x.map)).toEqual(['House@1']); // not all the way back to the dungeon
-    expect(where().at).toBe(1);
-    goBy(-1);
-    goBy(-1); // nothing before the first
-    expect(where().at).toBe(0);
+    load('House@1');
+    expect([open, state().shown, near()]).toEqual(['House@1', 1, ['dungeon', 'Bridge@0']]);
     goBy(1);
-    expect(where()).toEqual({ maps: ['dungeon', 'House@1', 'Bridge@0'], at: 1 });
-    mapOpened(e('room')); // from the hierarchy, say
-    expect(where()).toEqual({ maps: ['dungeon', 'House@1', 'room'], at: 2 });
+    load('Bridge@0');
+    goBy(-1);
+    load('House@1');
+    openNew('room');
+    expect(maps()).toEqual(['dungeon', 'House@1', 'room']);
     expect(browser.states).toHaveLength(3);
-    goBy(1); // nothing ahead now
-    expect(where().at).toBe(2);
+    expect(near()).toEqual(['House@1', null]);
   });
 
-  it("the browser's own Back, several entries at once, works the same", () => {
-    opening();
-    ['a', 'b', 'c'].forEach((m) => mapOpened(e(m)));
-    browser.at = 0;
-    popped(browser.state);
-    expect(where().at).toBe(0);
-    expect(asked.map((x) => x.map)).toEqual(['a']);
+  it('a second Back before the first map has loaded goes on, and only its map opens, in either order', () => {
+    for (const order of [['b', 'a'], ['a', 'b']]) {
+      browser = new FakeBrowser();
+      _useForTests(browser, store());
+      setOpener((entry, token) => loading.push({ entry, token }));
+      loading = [];
+      ['a', 'b', 'c'].forEach(openNew);
+      goBy(-1);
+      goBy(-1);
+      expect(state().index).toBe(0);
+      order.forEach(load);
+      expect([open, maps(), state().shown, browser.at]).toEqual(['a', ['a', 'b', 'c'], 0, 0]);
+      expect(near()).toEqual([null, 'b']);
+    }
+  });
+
+  it('opening a map another way while a Back is loading wins, and the Back is dropped', () => {
+    ['a', 'b', 'c'].forEach(openNew);
+    goBy(-1);
+    openNew('d');
+    load('b'); // arrives late: not opened
+    expect([open, maps(), state().index]).toEqual(['d', ['a', 'b', 'd'], 2]);
   });
 
   it("a move that doesn't open its map (kept editing, or it failed) puts the browser back", () => {
-    ['a', 'b'].forEach((m) => mapOpened(e(m)));
+    ['a', 'b'].forEach(openNew);
     goBy(-1);
-    expect(asked).toEqual([e('a')]);
-    finish(false);
-    expect(browser.at).toBe(1);
-    expect(where().at).toBe(1);
-    expect(asked).toHaveLength(1); // going back to "b" opened nothing
+    finish(loading[0].token, 'kept');
+    expect([browser.at, state().index, state().shown, loading.length]).toEqual([1, 1, 1, 1]);
     goBy(-1); // and the next try asks again
-    expect(asked).toHaveLength(2);
+    expect(loading.map((x) => x.entry.map)).toEqual(['a', 'a']);
   });
 
-  it('remembers its entries across a reload of the page', () => {
-    ['a', 'b', 'c'].forEach((m) => mapOpened(e(m, m === 'c' ? 'Other' : 'W')));
-    browser.at = 1;
-    _useForTests(browser, store()); // reloaded, on the second entry
-    expect(where()).toEqual({ maps: ['a', 'b', 'c'], at: 1 });
-    expect(useMapHistory.getState().entries[2]).toEqual(e('c', 'Other'));
+  it('going back where the open map is, while its question is up, drops the move', () => {
+    let dropped = 0;
+    setOpener((entry, token) => loading.push({ entry, token }), () => dropped++);
+    ['a', 'b', 'c'].forEach(openNew);
+    goBy(-1); // "Unsaved changes?"…
+    browser.go(1); // …and the browser's Forward meanwhile
+    expect([dropped, state().index, isCurrent(loading[0].token)]).toEqual([1, 2, false]);
+    expect(near()).toEqual(['b', null]);
+  });
+
+  it('a map that no longer exists is passed over, and marked so the buttons skip it', () => {
+    ['a', 'b', 'c'].forEach(openNew);
+    goBy(-1);
+    finish(loading[0].token, 'missing'); // b was deleted
+    expect(loading.map((x) => x.entry.map)).toEqual(['b', 'a']);
+    load('a');
+    expect([open, near()]).toEqual(['a', [null, 'c']]);
+  });
+
+  it('follows maps that are renamed, without taking the open one for another map', () => {
+    ['dungeon', 'House@0', 'House@1'].forEach(openNew);
+    renameMaps('W', (m) => (m.startsWith('House@') ? m.replace('House', 'Manor') : undefined));
+    openNew('Manor@1'); // the open level, renamed
+    expect(maps()).toEqual(['dungeon', 'Manor@0', 'Manor@1']);
+    renameMaps('W', (m) => (m === 'Manor@0' ? null : undefined)); // deleted
+    expect(near()).toEqual(['dungeon', null]);
+    renameMaps('Other', () => null);
+    expect(maps()).toHaveLength(3);
+  });
+
+  it('with no map open, Back reopens the last one', () => {
+    ['a', 'b'].forEach(openNew);
+    open = null;
+    mapClosed();
+    expect(near()).toEqual(['b', null]);
+    goBy(-1);
+    load('b');
+    expect([open, browser.at, near()]).toEqual(['b', 1, ['a', null]]);
+  });
+
+  it('after a reload: the same list, and the map that was open, unless it was closed', () => {
+    ['a', 'b', 'c'].forEach((m) => { open = m; mapOpened(e(m, m === 'c' ? 'Other' : 'W')); });
+    browser.go(-1);
+    load('b');
+    _useForTests(browser, store()); // reloaded, on b
+    setOpener((entry, token) => loading.push({ entry, token }));
+    expect([maps(), state().index, state().entries[2]]).toEqual([['a', 'b', 'c'], 1, e('c', 'Other')]);
+    reopen();
+    load('b');
+    expect([open, state().shown]).toEqual(['b', 1]);
+    mapClosed();
+    _useForTests(browser, store());
+    reopen();
+    expect(loading).toHaveLength(0);
     _useForTests(new FakeBrowser(), store()); // a new tab
-    expect(where()).toEqual({ maps: [], at: -1 });
+    expect(maps()).toEqual([]);
   });
 });

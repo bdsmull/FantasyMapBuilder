@@ -32,7 +32,7 @@ import json
 import re
 import shutil
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Iterator, Optional
 
 from fastapi import HTTPException
 
@@ -51,6 +51,9 @@ _Z_RANGE = range(-99, 100)
 _TILESETS_FROM_MAPS = "../tilesets/"
 _TILESETS_FROM_LEVEL = "../../../tilesets/"
 _HEIGHTS_PROPERTY = "heights"
+
+# On a map's polygon object: the plan it's a copy of
+_COPY_PROPERTY = "floorplan"
 
 
 def split_level(name: str) -> Optional[tuple[str, int]]:
@@ -242,7 +245,7 @@ def delete_plan(world_set_dir: Path, plan: str) -> None:
 
 
 def rename_plan(world_set_dir: Path, plan: str, new_name: str) -> dict:
-    """Rename a plan: its folder and manifest. Its levels keep their files."""
+    """Rename a plan: its folder and manifest. Its levels keep their files; its copies on maps follow."""
     data = existing_manifest(world_set_dir, plan)
     old_dir, new_dir = plan_dir(world_set_dir, plan), plan_dir(world_set_dir, new_name)
     if new_dir.exists() and new_dir.resolve() != old_dir.resolve():
@@ -252,7 +255,68 @@ def rename_plan(world_set_dir: Path, plan: str, new_name: str) -> dict:
     moved = new_dir / old_manifest.name
     if moved.exists():
         moved.unlink()
+    out = write_manifest(world_set_dir, new_name, data)
+    rename_copies(world_set_dir, old_dir.name, out["name"])
+    return out
+
+
+def copy_plan(world_set_dir: Path, plan: str, new_name: str) -> dict:
+    """Copy a plan, with its levels and heights, under a new name; returns the new manifest."""
+    data = existing_manifest(world_set_dir, plan)
+    new_dir = plan_dir(world_set_dir, new_name)
+    if new_dir.exists():
+        raise HTTPException(status_code=409, detail=f"Floor plan '{new_name}' already exists")
+    shutil.copytree(plan_dir(world_set_dir, plan), new_dir,
+                    ignore=shutil.ignore_patterns(f"*{MANIFEST_SUFFIX}"))
     return write_manifest(world_set_dir, new_name, data)
+
+
+# ---------------------------------------------------------------------------
+# Copies on maps: polygon objects with a ``floorplan`` property (the plan's name)
+# ---------------------------------------------------------------------------
+
+def _maps_with_copies(world_set_dir: Path) -> Iterator[tuple[Path, dict, list[dict]]]:
+    """Each map with copies on it: its file, its data and the copies' ``floorplan`` properties (in the data)."""
+    for path in sorted((world_set_dir / "maps").glob("*.tmj")):
+        try:
+            text = path.read_text(encoding="utf-8")
+            if f'"{_COPY_PROPERTY}"' not in text:  # most maps have none: no need to parse them
+                continue
+            data = json.loads(text)
+        except (OSError, ValueError):
+            continue
+        found = [
+            p
+            for layer in (data.get("layers") or [] if isinstance(data, dict) else [])
+            if isinstance(layer, dict) and layer.get("type") == "objectgroup"
+            for o in layer.get("objects") or [] if isinstance(o, dict) and len(o.get("polygon") or []) >= 3
+            for p in o.get("properties") or []
+            if isinstance(p, dict) and p.get("name") == _COPY_PROPERTY and isinstance(p.get("value"), str) and p["value"].strip()
+        ]
+        if found:
+            yield path, data, found
+
+
+def count_copies(world_set_dir: Path) -> dict[str, dict[str, int]]:
+    """Copies of each plan on the saved maps: ``{plan: {map: count}}``."""
+    out: dict[str, dict[str, int]] = {}
+    for path, _, found in _maps_with_copies(world_set_dir):
+        for p in found:
+            maps = out.setdefault(p["value"], {})
+            maps[path.stem] = maps.get(path.stem, 0) + 1
+    return out
+
+
+def rename_copies(world_set_dir: Path, old: str, new: str) -> None:
+    """Make every copy of plan ``old`` on the saved maps a copy of ``new``."""
+    from server.api.maps import format_tmj  # local import: avoids an import cycle
+
+    for path, data, found in _maps_with_copies(world_set_dir):
+        mine = [p for p in found if p["value"] == old]
+        if mine:
+            for p in mine:
+                p["value"] = new
+            path.write_text(format_tmj(data), encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------

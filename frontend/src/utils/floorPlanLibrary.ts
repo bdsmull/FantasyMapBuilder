@@ -7,14 +7,16 @@
 import { useMapStore } from '../store/mapStore';
 import { useWorldSetStore } from '../store/worldSetStore';
 import {
-  addFloorPlanLevel, deleteFloorPlan as apiDeleteFloorPlan, deleteFloorPlanLevel, renameFloorPlan as apiRenameFloorPlan,
+  addFloorPlanLevel, copyFloorPlan, deleteFloorPlan as apiDeleteFloorPlan, deleteFloorPlanLevel, renameFloorPlan as apiRenameFloorPlan,
   saveFloorPlan, saveMap,
 } from '../api/client';
 import type { LevelMoves } from '../api/client';
 import { HEIGHTS_PROPERTY, heightsPropertyValue } from './heightGrid';
 import type { TmjMap } from '../types/tmj';
 import type { FloorPlan } from '../types/floorPlan';
+import { isObjectLayer } from '../types/tmj';
 import { levelMapName, parseLevelMapName } from './floorPlans';
+import { copyProperties, planOf, readCopy } from './planCopies';
 
 function activeWorldSet(): string {
   const name = useWorldSetStore.getState().activeWorldSetName;
@@ -65,6 +67,7 @@ export async function editFloorPlan(planName: string, changes: { name: string; t
     plan = await apiRenameFloorPlan(ws, plan.name, newName);
     const level = parseLevelMapName(useMapStore.getState().mapName);
     if (level && openIs(planName)) renameOpenLevel(levelMapName(newName, level.z));
+    if (useMapStore.getState().mapWorldSet === ws) useMapStore.getState().renamePlanCopies(planName, newName);
   }
   await saveFloorPlan(ws, {
     ...plan,
@@ -72,6 +75,26 @@ export async function editFloorPlan(planName: string, changes: { name: string; t
     levels: plan.levels.map((l) => ({ z: l.z, label: changes.labels[l.z]?.trim() || undefined })),
   });
   await reload();
+}
+
+/**
+ * Make a copy on the open map unique: its plan is copied under `newName`, and it becomes a
+ * copy of that one (an undo step; the new plan stays in the library).
+ */
+export async function makeUnique(objectId: number, newName: string): Promise<void> {
+  const ws = activeWorldSet();
+  const name = newName.trim();
+  const find = () => useMapStore.getState().mapData?.layers.flatMap((l) => (isObjectLayer(l) ? l.objects : [])).find((o) => o.id === objectId);
+  const plan = find() && planOf(find()!);
+  if (!plan) throw new Error('No copy selected');
+  if (!name) throw new Error('A new name is required');
+  if (useWorldSetStore.getState().floorPlans.some((p) => p.name.toLowerCase() === name.toLowerCase())) {
+    throw new Error(`A floor plan named "${name}" already exists`);
+  }
+  await copyFloorPlan(ws, plan, name);
+  await reload();
+  const object = find();
+  if (object) useMapStore.getState().updateShape(objectId, { copy: { properties: copyProperties(name, readCopy(object)!.mirror, object.properties) } });
 }
 
 /** Whether the open map is one of the plan's levels (or the given level). */

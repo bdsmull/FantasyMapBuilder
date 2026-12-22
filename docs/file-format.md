@@ -302,6 +302,34 @@ tilesets are the world set's (`../../../tilesets/<name>.tsj`) and its `heights` 
 | `levels` | Every level with a map, by `z`, with an optional `label`. Kept by the server: a level is listed when its map is first saved, and dropped when it's deleted. Numbered without gaps: adding or deleting a level renumbers the ones beyond it, files included |
 | `outline` | Level 0's filled cells (a tile in any tile layer), in meters from the centre of level 0, `x` east and `y` north: one or more pieces, largest first, each an `outer` ring (counter-clockwise) and any `holes` (clockwise). Cells touching only at a corner are separate pieces. Traced by the server whenever level 0 is saved; absent until then. Square levels only so far |
 
+### Copies on maps
+
+A copy of a floor plan is a polygon object on an object layer:
+
+```json
+{
+  "id": 12, "name": "The Old Well", "type": "house", "x": 512, "y": 320, "rotation": 90,
+  "width": 0, "height": 0, "visible": true,
+  "polygon": [{ "x": -64, "y": 16 }, { "x": -16, "y": 16 }, { "x": -16, "y": -16 }],
+  "properties": [
+    { "name": "floorplan", "type": "string", "value": "House A" },
+    { "name": "mirror", "type": "bool", "value": true }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `floorplan` | The plan's name. Renaming a plan in the editor changes it on every map |
+| `mirror` | Flipped left to right, before turning; left out when false |
+| `x`, `y` | Where the plan's origin (the centre of level 0) is, in map pixels |
+| `rotation` | Degrees clockwise about (`x`, `y`), as in Tiled |
+| `name` | The building's own name; empty shows the plan's |
+| `polygon`, `type` | The largest piece of the plan's outline, mirrored and at the map's scale, and the plan's type. They're for Tiled: the editor takes them from the plan whenever it opens the map, and stores them on the next save |
+
+A spot `(east, north)` on the plan, in meters, is on the map at: negate `east` if `mirror`, multiply by
+the map's pixels per meter (`y` down), turn by `rotation`, add `x`, `y`.
+
 ---
 
 ## World set folders and `.mapset` packages

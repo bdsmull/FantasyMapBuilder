@@ -18,6 +18,7 @@ Choose the **Shapes** tool (`7`). The buttons at the top of its panel set what a
 |---|---|
 | **Polygon** | Click to add corners. Click the first corner, double-click or press `Enter` to close the shape (three corners or more). `Backspace` removes the last corner, `Esc` cancels. Clicks inside other shapes add corners too, so a house can be drawn inside a field |
 | **Rectangle** | Drag from one corner to the other. Turn it afterwards in **Select** |
+| **Floor plan** | Click to place a copy of a floor plan from the world set's library: see [Copies on a map](floorplans.md#copies-on-a-map) |
 
 Set the **Type** for new shapes first: `house`, `field`, `square` … The menu lists common types
 and those already on the map; **New type…** lets you type another. A new shape is unnamed and selected, so you can name it

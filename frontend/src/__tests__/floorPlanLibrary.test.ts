@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../api/client', async (original) => ({
   ...(await original<typeof import('../api/client')>()),
   listFloorPlans: vi.fn(async () => []),
+  listFloorPlanUses: vi.fn(async () => ({})),
   addFloorPlanLevel: vi.fn(),
   deleteFloorPlanLevel: vi.fn(),
   renameFloorPlan: vi.fn(async (_ws: string, _name: string, newName: string) => ({ name: newName, levels: [{ z: 2 }] })),

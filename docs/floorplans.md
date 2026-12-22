@@ -4,9 +4,9 @@ A **floor plan** is a building (or a ship, a caravan, the dungeon under a castle
 and used many times: one or more **levels**, each a map of its own. A town can use a handful of
 floor plans ("House A", "House B", "Shop") across many streets.
 
-Floor plans live in the world set's **library**, outside the hierarchy of maps. Placing them on
-maps as linked copies, which you can move, turn and mirror, comes next
-([issue #86](https://github.com/bdsmull/FantasyMapBuilder/issues/86)).
+Floor plans live in the world set's **library**, outside the hierarchy of maps. You place them on
+maps as linked **copies**, which you can move, turn and mirror: change the plan, and every copy
+follows.
 
 ---
 
@@ -60,17 +60,55 @@ Every tool works on a level as on any map, including heights. Each level is cent
 Right-click a plan for:
 
 - **Edit…**: its name, its type and a label for each level ("Ground", "Upstairs", "Cellar").
-  Renaming moves its folder; a level that's open stays open.
-- **Delete floor plan**: the plan and all its levels, after asking.
+  Renaming moves its folder, and its copies on maps follow; a level that's open stays open.
+- **Place on this map**: picks the Shapes tool, ready to place copies of it.
+- **Delete floor plan**: the plan and all its levels, after asking (it says where the plan is
+  used). Copies on maps keep their outlines, dashed, but there's nothing to open.
+
+**×37** beside a plan is how many copies it has on the world set's maps; hover over it to see which.
+
+---
+
+## Copies on a map
+
+A copy shows the plan's outline, tinted by its type, above the ground and roads and below points
+and labels, with its own name or else the plan's. The map needs a scale, so the copy's size is known.
+
+In the **Shapes** tool (`7`):
+
+| Task | How |
+|---|---|
+| Place copies | Press **Floor plan**, pick the plan, and click the map for each copy. A faint copy shows where it will go. It's turned and mirrored like the selected copy, so set up the first house of a row and click along the street |
+| Move a copy | Drag it |
+| Turn it | Drag the round handle above it, or type degrees in **Turn °** |
+| Mirror it | Tick **Mirror**: it flips left to right, as seen on the plan before turning. To flip it top to bottom, also add 180° to its turn |
+| Name it | **Name** in the panel: "The Old Well" instead of "Tavern B" |
+| Swap its plan | Pick another **Plan** |
+| Change only this building | **Make unique…** copies the plan under a new name, and this copy uses it |
+| Delete it | **Delete copy**, or `Delete`. The plan stays in the library |
+
+The first four also work in **Floor plan** mode, on the copy you've just placed. A copy's corners
+come from its plan, so they can't be edited. Separate pieces, such as an outbuilding, belong to the
+copy: click or drag any of them. Copies are placed on maps, not on a floor plan's own levels.
+
+### Opening a copy
+
+With the **Terrain**, **Height** or **Water** tool, click a copy to open its plan at level 0, as
+you open a child map by its footprint (on a touch screen, tap twice). To work on the ground under
+the copies instead, hide their layer. **Inspect** shows an **Open** button, and the Shapes panel **Open plan**.
+
+While a level is open, the status bar says how many times the plan is used, as edits change every
+copy, and has a link back to the map you came from.
 
 ---
 
 ## The outline
 
-A floor plan's **outline** is the shape its copies will show on maps: level 0's filled cells
+A floor plan's **outline** is the shape its copies show on maps: level 0's filled cells
 (a tile in any layer). Empty cells around the building are left out, so draw the building
 only where it stands. A courtyard becomes a hole, and a separate outbuilding a second piece. The
-outline is worked out again each time level 0 is saved, so it always matches the building.
+outline is worked out again each time level 0 is saved, so it always matches the building, and
+copies show the new one the next time their map is opened.
 
 Upper levels may overhang level 0 (inside its size: see the note above); the outline still follows level 0.
 

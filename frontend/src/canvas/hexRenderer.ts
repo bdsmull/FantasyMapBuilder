@@ -6,6 +6,7 @@
  * the same thing in both).
  */
 
+import { planOf } from '../utils/planCopies';
 import { drawLine } from './lineRenderer';
 import type { LineStyleFn } from './lineRenderer';
 import type { TmjMap, TmjTileLayer, TmjObjectLayer } from '../types/tmj';
@@ -257,7 +258,7 @@ function drawHexObjectLayer(
   unused?: ReadonlySet<number>,
 ): void {
   for (const obj of layer.objects) {
-    if (!obj.visible || isEditorDrawn(obj)) continue;
+    if (!obj.visible || isEditorDrawn(obj) || planOf(obj) !== null) continue; // copies of floor plans: copyRenderer.ts
     if (obj.polyline) {
       const style = lineStyle?.(obj);
       if (style) drawLine(ctx, obj, zoom, style.cls, style.pixelsPerMeter, { exclude: style.exclude });

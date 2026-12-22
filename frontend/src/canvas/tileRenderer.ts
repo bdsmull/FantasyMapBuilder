@@ -3,6 +3,7 @@
  * Mirrors the functionality of map_editor/rendering/tile_renderer.py.
  */
 
+import { planOf } from '../utils/planCopies';
 import { drawLine } from './lineRenderer';
 import { drawLocation, isPlainLocation } from './locationRenderer';
 import { BUILTIN_LOCATION_KINDS, kindFor } from '../data/locationKinds';
@@ -17,7 +18,7 @@ import { WORLD_ORIGIN_TYPE } from '../utils/worldCoords';
 import type { TmjMap, TmjTileLayer, TmjObjectLayer } from '../types/tmj';
 import { isTileLayer, isObjectLayer } from '../types/tmj';
 import type { ViewState } from './canvasUtils';
-import { getTileInfo, isPointObject, objectColor } from './canvasUtils';
+import { getTileInfo, hexToRgba, isPointObject, objectColor } from './canvasUtils';
 import { MIN_SYMBOL_CELL_PX, symbolInk, symbolStamp, tileSymbol } from './terrainSymbols';
 
 const BACKGROUND = '#141414';
@@ -168,7 +169,7 @@ function drawObjectLayer(
   unused?: ReadonlySet<number>,
 ): void {
   for (const obj of layer.objects) {
-    if (!obj.visible || isEditorDrawn(obj)) continue;
+    if (!obj.visible || isEditorDrawn(obj) || planOf(obj) !== null) continue; // copies of floor plans: copyRenderer.ts
     if (obj.polyline) {
       const style = lineStyle?.(obj);
       if (style) drawLine(ctx, obj, zoom, style.cls, style.pixelsPerMeter, { exclude: style.exclude });
@@ -229,7 +230,7 @@ export function drawObjectNames(
 ): void {
   let fontSet = false;
   for (const obj of objects) {
-    const name = obj.name?.trim();
+    const name = obj.name?.trim() || planOf(obj); // an unnamed copy of a floor plan shows the plan's
     if (!name || !obj.visible || isEditorDrawn(obj) || obj.polyline || obj.gid !== undefined || isPointObject(obj) || drawsAsLocation(obj, kinds)) continue;
     let at: { x: number; y: number };
     let w: number;
@@ -391,11 +392,4 @@ export function drawLabel(ctx: CanvasRenderingContext2D, char: string, cx: numbe
   ctx.fillText(char, x + 1, y + 1);
   ctx.fillStyle = 'rgba(255,255,255,0.86)';
   ctx.fillText(char, x, y);
-}
-
-/** Parse a CSS rgb() string like 'rgb(255,80,80)' and add alpha. */
-function hexToRgba(color: string, alpha: number): string {
-  const m = color.match(/rgb\((\d+),(\d+),(\d+)\)/);
-  if (m) return `rgba(${m[1]},${m[2]},${m[3]},${alpha})`;
-  return color;
 }

@@ -44,14 +44,14 @@ FantasyMapBuilder/
 │   ├── map_scales.py            # Scale presets; writes each map's metersPerUnit on save
 │   ├── heightmap_image.py       # 16-bit heightmap PNG encode, heightmap image decode
 │   ├── map_import.py            # Single-map import planning (tileset merge, GID remap)
-│   ├── floorplans.py            # Floor plan library: folders, manifests, level names and paths
+│   ├── floorplans.py            # Floor plan library: folders, manifests, level names and paths, copies on maps
 │   ├── floorplan_outline.py     # A floor plan's outline, traced from level 0
 │   └── api/
 │       ├── maps.py              # Map CRUD, upload, download, Tiled-style formatting
 │       ├── world_sets.py        # World set CRUD, data folder info
 │       ├── tilesets.py          # Tileset image upload and serving
 │       ├── heights.py           # Binary height patch GET / PUT / DELETE
-│       ├── floorplans.py        # Floor plan manifests: list, get, put, delete, rename
+│       ├── floorplans.py        # Floor plan manifests: list, get, put, delete, rename, copy; use counts
 │       ├── heightmaps.py        # Engine heightmap image conversion (nothing stored)
 │       ├── world_heights.py     # World height rasters GET
 │       ├── mapsets.py           # .mapset export / import
@@ -75,12 +75,12 @@ FantasyMapBuilder/
 │   │   ├── viewStore.ts         # Tool panel, tool modes, inspector, selections, Show toggles
 │   │   └── cursorStore.ts       # Pointer position (for the status bar)
 │   ├── canvas/                  # tileRenderer, hexRenderer, hexGeometry, elevationOverlay,
-│   │                            # waterOverlay, lineRenderer, locationRenderer, footprintOverlay, canvasUtils
+│   │                            # waterOverlay, lineRenderer, locationRenderer, copyRenderer, footprintOverlay, canvasUtils
 │   ├── tools/                   # inspect, terrain (paint / fill / erase), height, water,
 │   │                            # line (roads, rivers), point, region, shape; shapeEditor (closed shapes)
 │   ├── utils/                   # heightGrid, heightBrush, terrainHeights, heightGeneration,
 │   │                            # spotHeights, contours, surfaceFit, water, flow, carve, elevationFit,
-│   │                            # worldSurface, worldHeights, worldSetUtils, worldWrap, ceilings, regions, shapes, locations, locationChoice, toolLayers, heightmap, floorPlans, floorPlanLibrary, blankMap,
+│   │                            # worldSurface, worldHeights, worldSetUtils, worldWrap, ceilings, regions, shapes, locations, locationChoice, toolLayers, heightmap, floorPlans, floorPlanLibrary, planCopies, blankMap,
 │   │                            # lines, crossScaleLines, terrainMismatch, terrainFill, inspect, importPlan, navigation, …
 │   ├── components/              # MapCanvas, LayerPanel + ShowPanel (left), ToolPanel (right:
 │   │                            # Terrain, HeightPanel, WaterPanel, LineControls, PointControls, RegionControls, ShapeControls, PropertiesEditor), dialogs, hooks
@@ -117,7 +117,9 @@ is named `<plan>@<z>` in the map and heights routes.
 | `GET` | `/tilesets/{path}` | Serve an image by absolute path (old maps) |
 | `GET` | `/world_sets/{ws}/floorplans` | The floor plan library: every manifest |
 | `GET` / `PUT` / `DELETE` | `/world_sets/{ws}/floorplans/{plan}` | A floor plan's manifest / create or update its type and level labels / delete it with its levels |
-| `POST` | `/world_sets/{ws}/floorplans/{plan}/rename` | Rename a floor plan (`{"name": …}`) |
+| `POST` | `/world_sets/{ws}/floorplans/{plan}/rename` | Rename a floor plan (`{"name": …}`), and its copies on maps |
+| `POST` | `/world_sets/{ws}/floorplans/{plan}/copy` | Copy a floor plan with its levels (`{"name": …}`) |
+| `GET` | `/world_sets/{ws}/floorplan_uses` | Copies of each plan on the saved maps: `{plan: {map: count}}` |
 | `GET` / `PUT` / `DELETE` | `/world_sets/{ws}/heights/{name}` | Height patch as binary: little-endian int32 cm, then one mask byte per sample; size in `X-Height-Cols` / `X-Height-Rows` headers |
 | `GET` | `/world_sets/{ws}/world_heights` | The world height rasters' grids (rebuilt first if their sources changed) |
 | `GET` | `/world_sets/{ws}/world_heights/{root}` | A root's world heights as binary: little-endian float32 meters, row-major from the north-west; size in `X-Height-Cols` / `X-Height-Rows` |

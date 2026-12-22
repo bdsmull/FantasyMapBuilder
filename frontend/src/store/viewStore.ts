@@ -3,6 +3,7 @@
  * the tools' modes, selections, and the point the Inspect tool last picked.
  */
 
+import type { CopyFields } from '../utils/planCopies';
 import { create } from 'zustand';
 import type { MapPoint } from '../tools/baseTool';
 import type { LineKind } from '../data/lineClasses';
@@ -35,8 +36,11 @@ function _store(key: string, show: boolean): void {
 const _REGIONS_KEY = 'showRegions';
 
 /** A remembered on/off setting (on unless stored as off). */
-/** What a click does in the Shapes tool: select and edit shapes, or draw a new one. */
-export type ShapeMode = 'select' | 'polygon' | 'rectangle';
+/** A shape being moved, turned or reshaped: its corners now, and for a copy of a floor plan its fields. */
+export interface ShapeDrag { id: number; points: MapPoint[]; copy?: CopyFields }
+
+/** What a click does in the Shapes tool: select and edit shapes, draw a new one, or place a copy of a floor plan. */
+export type ShapeMode = 'select' | 'polygon' | 'rectangle' | 'floorplan';
 
 const _SHAPE_TYPE_KEY = 'newShapeType';
 const _LOCATION_KIND_KEY = 'newLocationKind';
@@ -162,8 +166,14 @@ export interface ViewStore {
   newShapeType: string;
   setNewShapeType: (type: string) => void;
   /** Shapes tool: a shape being moved, turned or reshaped, as it is now (map pixels), or null. */
-  shapeDrag: { id: number; points: MapPoint[] } | null;
-  setShapeDrag: (drag: { id: number; points: MapPoint[] } | null) => void;
+  shapeDrag: ShapeDrag | null;
+  setShapeDrag: (drag: ShapeDrag | null) => void;
+  /** Shapes tool, Floor plan mode (#86): the plan a click places ('' or a plan that's gone: the first). */
+  placingPlan: string;
+  setPlacingPlan: (plan: string) => void;
+  /** The map the open floor plan level was opened from, for the way back (status bar). */
+  levelOpenedFrom: { map: string; worldSet: string } | null;
+  setLevelOpenedFrom: (from: { map: string; worldSet: string } | null) => void;
   /** The "Regions" toggle: region outlines and names (always shown in the Regions tool). Remembered in this browser. */
   showRegions: boolean;
   setShowRegions: (show: boolean) => void;
@@ -295,6 +305,10 @@ export const useViewStore = create<ViewStore>((set) => ({
   },
   shapeDrag: null,
   setShapeDrag: (drag) => set({ shapeDrag: drag }),
+  placingPlan: '',
+  setPlacingPlan: (plan) => set({ placingPlan: plan }),
+  levelOpenedFrom: null,
+  setLevelOpenedFrom: (from) => set({ levelOpenedFrom: from }),
   showRegions: _stored(_REGIONS_KEY),
   setShowRegions: (show) => {
     try { if (typeof localStorage !== 'undefined') localStorage.setItem(_REGIONS_KEY, String(show)); } catch { /* not stored */ }

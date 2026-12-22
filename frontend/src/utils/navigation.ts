@@ -72,18 +72,24 @@ export async function navigateToMap(
  * Open a map of any world set (going back to one, say), making its world set active when it
  * isn't. The map is read first, so nothing changes if it can't be; then the open map is saved,
  * or its changes discarded, as `saveFirst` says, and replaced (not closed first, as File → Open).
- * Don't use it to reopen the open map: the copy read would replace its unsaved changes. Returns false, changing nothing, when
- * `stillWanted` says no by then (another map was asked for meanwhile).
+ * Don't use it to reopen the open map: the copy read would replace its unsaved changes.
+ * Returns false, opening nothing, when `stillWanted` says no by then (another map was asked for
+ * meanwhile), or when the open map was edited while the new one was being read.
  *
  * @throws if the map can't be read ("HTTP 404: …" when it doesn't exist), or saving fails.
  */
 export async function openMapIn(worldSet: string, name: string, options: NavigateOptions & { stillWanted?: () => boolean }): Promise<boolean> {
+  const wanted = () => !options.stillWanted || options.stillWanted();
+  const wasDirty = useMapStore.getState().isDirty;
   const data = await apiGetMap(worldSet, name);
-  if (options.stillWanted && !options.stillWanted()) return false;
+  if (!wanted()) return false;
   const { isDirty, saveMapToServer } = useMapStore.getState();
+  // Edited while the map was being read: those changes weren't asked about
+  if (isDirty && !wasDirty && !options.saveFirst) return false;
   if (isDirty && options.saveFirst) await saveMapToServer();
+  if (!wanted()) return false;
   if (worldSet !== useWorldSetStore.getState().activeWorldSetName) await useWorldSetStore.getState().setActiveWorldSet(worldSet);
-  if (options.stillWanted && !options.stillWanted()) return false;
+  if (!wanted()) return false;
   useMapStore.getState().loadMap(data, name, worldSet);
   return true;
 }

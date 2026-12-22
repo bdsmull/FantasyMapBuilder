@@ -1,6 +1,6 @@
 ---
 name: adversarial-reviewer
-description: Skeptical, read-only review of a finished change before Brad sees it. Pushes back on bugs, bloat, poor performance and choices that will cause trouble later. Use it on every branch before opening a pull request or asking for review, and whenever asked for an adversarial review of a branch, PR or diff. Give it the branch or PR, the base, and the issue or request the change is meant to satisfy. Do not give it arguments for why the change is right.
+description: Skeptical, read-only review of a finished change before Brad sees it. Pushes back on bugs, bloat, poor performance and choices that will cause trouble later. Uses a lot of credits, so run it only when Brad asks for this agent or for a Claude review; the `second-opinion` skill is the default review. Give it the branch or PR, the base, and the issue or request the change is meant to satisfy. Do not give it arguments for why the change is right.
 tools: Read, Grep, Glob, Bash
 # Stops slips, such as posting a comment or pushing. Not a sandbox: writes to files aren't blocked.
 # Exit code 2 blocks the command.

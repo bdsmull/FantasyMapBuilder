@@ -9,6 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Adding maps on a tablet** (and quicker everywhere): **File → New Map…** has **Place under**,
+  starting at the open map, so a new map is placed in the middle of the view at the next finer
+  scale, with the parent's terrain under it to paint into, and opened. **New map here…** on the map's right-click menu and in **Inspect**'s card
+  makes one centred on a spot; the card also has **Place a map here…** and **Move here** for
+  child maps. In the hierarchy and floor plan lists, press and hold a row, or tap its **⋯**
+  button, for the menus that had needed a right-click. A new map is always listed in the world
+  set's hierarchy now (at the top level when not placed under a map).
 - **Copies of floor plans on maps** (issue #86, phase 2): the Shapes tool's **Floor plan** mode
   places a plan from the library with a click. Copies can be moved, turned, mirrored, named and
   swapped for another plan, and show the plan's outline, with courtyards, tinted by type. Changing

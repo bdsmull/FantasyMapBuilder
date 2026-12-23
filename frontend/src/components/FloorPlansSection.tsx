@@ -6,6 +6,7 @@ import { levelMapName, levelTitle, parseLevelMapName } from '../utils/floorPlans
 import { describeUses, planUses } from '../utils/planCopies';
 import { useViewStore } from '../store/viewStore';
 import { Caret } from './Caret';
+import { WithRowMenu } from './RowMenu';
 import { FloorPlanDialog } from './dialogs/FloorPlanDialog';
 
 const _OPEN_KEY = 'floorPlansOpen';
@@ -107,8 +108,9 @@ export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> 
             const isExpanded = expanded.has(plan.name);
             const uses = usesOf(plan.name);
             return (
-              <React.Fragment key={plan.name}>
-                <li className={`hierarchy-node${openLevel?.plan === plan.name && !isExpanded ? ' active' : ''}`}
+              <WithRowMenu key={plan.name} label={`More for ${plan.name}`} open={(x, y) => setMenu({ plan: plan.name, z: null, x, y })}>
+                {(planMenu) => <>
+                <li {...planMenu.hold} className={`hierarchy-node${openLevel?.plan === plan.name && !isExpanded ? ' active' : ''}`}
                   style={{ paddingLeft: 12 }} onClick={() => toggle(plan.name)}
                   onContextMenu={(e) => { e.preventDefault(); setMenu({ plan: plan.name, z: null, x: e.clientX, y: e.clientY }); }}
                   title="Click to show its levels; right-click for more">
@@ -118,19 +120,24 @@ export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> 
                   {uses.total > 0 && (
                     <span className="floorplans-type" title={`${describeUses(uses.total)[0].toUpperCase()}${describeUses(uses.total).slice(1)}: ${Object.entries(uses.maps).map(([m, n]) => `${m} (${n})`).join(', ')}`}>×{uses.total}</span>
                   )}
+                  {planMenu.button}
                 </li>
                 {isExpanded && [...plan.levels].reverse().map((level) => {
                   const name = levelMapName(plan.name, level.z);
                   return (
-                    <li key={name} className={`hierarchy-node${openName === name ? ' active' : ''}`}
+                    <WithRowMenu key={name} label={`More for ${levelTitle(level)}`} open={(x, y) => setMenu({ plan: plan.name, z: level.z, x, y })}>
+                    {(levelMenu) => <li {...levelMenu.hold} className={`hierarchy-node${openName === name ? ' active' : ''}`}
                       style={{ paddingLeft: 'calc(12px + 16px)' }} onClick={() => onOpen(name)}
                       onContextMenu={(e) => { e.preventDefault(); setMenu({ plan: plan.name, z: level.z, x: e.clientX, y: e.clientY }); }}>
                       <span className="hierarchy-toggle" style={{ visibility: 'hidden' }} aria-hidden />
                       <span className="layer-name">{levelTitle(level)}</span>
-                    </li>
+                      {levelMenu.button}
+                    </li>}
+                    </WithRowMenu>
                   );
                 })}
-              </React.Fragment>
+                </>}
+              </WithRowMenu>
             );
           })}
         </ul>

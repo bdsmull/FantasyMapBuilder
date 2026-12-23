@@ -39,14 +39,27 @@ function _distance(m: number, units: UnitSystem): string {
 const _section: React.CSSProperties = { borderTop: '1px solid #333', padding: '6px 0 2px' };
 const _label: React.CSSProperties = { color: '#888', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.05em' };
 
+/** Placing maps on the open map, at a point (the canvas menu's items, for Inspect's card). */
+export interface MapPlacing {
+  /** New map centred at a map pixel. */
+  newMapAt: (x: number, y: number) => void;
+  /** Place a map of the world set, anchored at a cell. */
+  placeMapAt: (col: number, row: number) => void;
+  /** Child maps that can be moved to a point. */
+  movable: string[];
+  moveChildTo: (name: string, x: number, y: number) => Promise<void>;
+}
+
 interface Props {
+  /** When the open map is in the active world set: placing maps on it. */
+  placing?: MapPlacing;
   /** Child map footprints on this map, to list the ones covering the inspected cell. */
   footprints: Map<string, ChildRect>;
   onOpenMap: (name: string) => void;
 }
 
 /** What is at the point the Inspect tool picked: cell, location, elevation, terrain, objects, child maps. */
-export const InspectorCard: React.FC<Props> = ({ footprints, onOpenMap }) => {
+export const InspectorCard: React.FC<Props> = ({ footprints, onOpenMap, placing }) => {
   const inspected = useViewStore((s) => s.inspected);
   const setInspected = useViewStore((s) => s.setInspected);
   // Heights inside child maps' footprints come from them while Show → Maps below → Elevation is on
@@ -61,6 +74,9 @@ export const InspectorCard: React.FC<Props> = ({ footprints, onOpenMap }) => {
   const ancestors = useAncestorFrames();
   const terrainChecks = useTerrainCheckStore();
   const [copied, setCopied] = useState(false);
+  const [moving, setMoving] = useState('');
+  const [moved, setMoved] = useState('');
+  useEffect(() => { setMoved(''); }, [inspected]);
   useEffect(() => { setCopied(false); }, [inspected]);
   if (!mapData || !inspected) return null;
 
@@ -249,6 +265,31 @@ export const InspectorCard: React.FC<Props> = ({ footprints, onOpenMap }) => {
               <button className="btn-secondary" style={{ fontSize: 11, padding: '1px 8px' }} onClick={() => onOpenMap(n)}>Open</button>
             </div>
           ))}
+        </div>
+      )}
+      {placing && info && (
+        <div style={_section}>
+          <div style={_label}>Maps here</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
+            <button className="btn-secondary" style={{ fontSize: 12 }} title="Make a new map, centred on this spot, and open it"
+              onClick={() => placing.newMapAt(inspected.x, inspected.y)}>New map here…</button>
+            <button className="btn-secondary" style={{ fontSize: 12 }} title="Place a map of the world set here"
+              onClick={() => placing.placeMapAt(info.col, info.row)}>Place a map here…</button>
+          </div>
+          {placing.movable.length > 0 && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
+              <select aria-label="Child map to move" value={placing.movable.includes(moving) ? moving : placing.movable[0]}
+                onChange={(e) => setMoving(e.target.value)} style={{ flex: 1, minWidth: 0 }}>
+                {placing.movable.map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+              <button className="btn-secondary" style={{ fontSize: 12 }} title="Centre this child map exactly on this spot (saved with the world set)"
+                onClick={() => {
+                  const name = placing.movable.includes(moving) ? moving : placing.movable[0];
+                  placing.moveChildTo(name, inspected.x, inspected.y).then(() => setMoved(name), (e) => window.alert(String(e)));
+                }}>Move here</button>
+            </div>
+          )}
+          {moved && <div style={{ color: '#8c8', fontSize: 11 }}>Moved {moved} here.</div>}
         </div>
       )}
     </div>

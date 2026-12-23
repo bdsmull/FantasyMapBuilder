@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { useMapStore } from '../../store/mapStore';
 import type { TmjMap } from '../../types/tmj';
-import { saveMap as apiSaveMap, applyTilesetRefs, builtinTilesetIn, listMaps, listWorldSets, getWorldSet } from '../../api/client';
+import { saveMap as apiSaveMap, applyTilesetRefs, builtinTilesetIn, listMaps, listWorldSets, getWorldSet, getMap } from '../../api/client';
 import { builtinTilesetsFor } from '../../data/defaultTilesets';
 import { useWorldSetStore } from '../../store/worldSetStore';
-import { MAP_SCALES, MAP_SCALE_BY_ID, DEFAULT_UNIT_SYSTEM, defaultScaleForShape } from '../../data/mapScales';
+import { MAP_SCALES, MAP_SCALE_BY_ID, DEFAULT_UNIT_SYSTEM, defaultScaleForShape, resolveMetersPerUnit } from '../../data/mapScales';
 import type { UnitSystem } from '../../data/mapScales';
 import { UnitsSelect } from './UnitsSelect';
 import { blankMap } from '../../utils/blankMap';
 import { closeOnBackdrop } from '../../utils/backdrop';
+import { childNodeAt, finerScale, viewCentre, withParentTerrain } from '../../utils/newMapPlacement';
+import type { WorldSetNode } from '../../types/worldSet';
 
 interface Props {
   onClose: () => void;
@@ -17,9 +19,15 @@ interface Props {
    * The map is then always created in the active world set.
    */
   onCreated?: (name: string) => void;
+  /**
+   * Place the new map under this map of the active world set, centred at `at` (map pixels on
+   * it); without `at`, in the middle of the view when it's the open map, else in its middle.
+   * The dialog's Place under field starts here; without this, at the open map.
+   */
+  placeUnder?: { parent: string; at?: { x: number; y: number } };
 }
 
-export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated }) => {
+export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated, placeUnder }) => {
   const [mapType, setMapType] = useState<'tile' | 'hex'>('tile');
   // Once the user picks a type explicitly, scale changes stop suggesting one.
   const [typeChosen, setTypeChosen] = useState(false);
@@ -42,6 +50,38 @@ export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated }) => {
   const [includeDefault, setIncludeDefault] = useState(true);
   const [dirtyWarn, setDirtyWarn] = useState(false);
   const [error, setError] = useState('');
+  // Where it goes in the active world set: under a map ('' = at the top level, not on a map)
+  const nodes = useWorldSetStore((s) => s.activeWorldSet?.nodes ?? []);
+  const openName = useMapStore((s) => s.mapName);
+  const openSet = useMapStore((s) => s.mapWorldSet);
+  const [parent, setParent] = useState<string>(() => {
+    if (onCreated) return '';
+    if (placeUnder) return placeUnder.parent;
+    return openSet === activeWorldSetName && nodes.some((n) => n.mapName === openName) ? openName : '';
+  });
+  const [parentData, setParentData] = useState<TmjMap | null>(null);
+  const [scaleChosen, setScaleChosen] = useState(false);
+  const placing = !!parent && targetWorldSet === activeWorldSetName;
+
+  // The parent's map, and a scale a step finer than its own to start with
+  useEffect(() => {
+    setParentData(null);
+    if (!parent || !activeWorldSetName) return;
+    const open = useMapStore.getState();
+    const load = open.mapName === parent && open.mapWorldSet === activeWorldSetName && open.mapData
+      ? Promise.resolve(open.mapData) : getMap(activeWorldSetName, parent);
+    let live = true;
+    load.then((data) => {
+      if (!live) return;
+      setParentData(data);
+      const finer = finerScale(data.scale);
+      if (finer && !scaleChosen) {
+        setScale(finer);
+        if (!typeChosen) setMapType(MAP_SCALE_BY_ID[finer].defaultShape);
+      }
+    }).catch(() => { if (live) setParentData(null); });
+    return () => { live = false; };
+  }, [parent, activeWorldSetName]); // eslint-disable-line react-hooks/exhaustive-deps
   const [isCreating, setIsCreating] = useState(false);
 
   const { loadMap, isDirty, mapName: currentName, saveMapToServer } = useMapStore();
@@ -74,7 +114,20 @@ export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated }) => {
         tilesets.push({ ...ts, firstgid: last ? last.firstgid + last.tilecount : 1 });
       }
     }
-    const mapData = blankMap({ scale, units, hex: isHex, width, height, tileW, tileH, hexSize, tilesets });
+    let mapData = blankMap({ scale, units, hex: isHex, width, height, tileW, tileH, hexSize, tilesets });
+
+    // Placed under a map: where it goes, and the parent's terrain to start from
+    let node: WorldSetNode | null = null;
+    if (!onCreated && placing && parentData && targetWorldSet === activeWorldSetName) {
+      const wsUnits = useWorldSetStore.getState().activeWorldSet?.units;
+      const open = useMapStore.getState();
+      let at = placeUnder?.parent === parent ? placeUnder.at : undefined;
+      const canvas = typeof document !== 'undefined' ? document.querySelector('.canvas-area canvas') : null;
+      if (!at && open.mapName === parent && canvas) at = viewCentre(open.zoom, open.pan, { width: canvas.clientWidth, height: canvas.clientHeight });
+      const childMPU = resolveMetersPerUnit(mapData, wsUnits), parentMPU = resolveMetersPerUnit(parentData, wsUnits);
+      node = childNodeAt(name.trim(), mapData, childMPU, parent, parentData, parentMPU, at);
+      mapData = withParentTerrain(mapData, childMPU, node, parentData, parentMPU);
+    }
 
     const mapName = name.trim();
     try {
@@ -90,11 +143,15 @@ export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated }) => {
         // Standard standalone flow. The current map is being replaced (dirty guard
         // already handled), so switching world set here doesn't need to close it.
         if (targetWorldSet !== activeWorldSetName) await setActiveWorldSet(targetWorldSet);
-        // A world set's first map becomes the top of its hierarchy (later ones are placed
-        // under a parent: Add child map here, or World Sets → Manage → Add map node)
+        // Into the world set's hierarchy: under the chosen map, where it was asked for, else at
+        // the top level (the first map is the top of the hierarchy)
         const ws = useWorldSetStore.getState();
-        if (ws.activeWorldSetName === targetWorldSet && ws.activeWorldSet?.nodes.length === 0) {
-          ws.addNode({ mapName, parentMapName: null, parentAnchor: null, z: 0, zLabel: null });
+        if (ws.activeWorldSetName === targetWorldSet) {
+          if (node) {
+            ws.addNode(node);
+          } else {
+            ws.addNode({ mapName, parentMapName: null, parentAnchor: null, z: 0, zLabel: null });
+          }
           await ws.saveWorldSet();
         }
         loadMap(applyTilesetRefs(mapData, refs), mapName, targetWorldSet);
@@ -109,6 +166,7 @@ export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated }) => {
   const handleCreate = () => {
     if (!name.trim()) { setError('Map name is required'); return; }
     if (!targetWorldSet) { setError('Create a world set first (File → World Sets…)'); return; }
+    if (placing && !parentData) { setError(`Couldn't read "${parent}" to place the new map on it`); return; }
     // The new map opens in place of the current one (from the World Sets dialog too, once placed)
     if (isDirty && currentName) { setDirtyWarn(true); return; }
     doCreate();
@@ -142,6 +200,16 @@ export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated }) => {
           </select>
         </div>
 
+        {!onCreated && targetWorldSet === activeWorldSetName && nodes.length > 0 && (
+          <div className="dialog-row" title="The map it's part of: the new map is placed on it, in the middle of the view, and you can move it later">
+            <label>Place under</label>
+            <select value={parent} onChange={(e) => setParent(e.target.value)} aria-label="Place under">
+              <option value="">Nothing (top level)</option>
+              {nodes.map((n) => <option key={n.mapName} value={n.mapName}>{n.mapName}</option>)}
+            </select>
+          </div>
+        )}
+
         <div className="dialog-row">
           <label>Units</label>
           <UnitsSelect value={units} worldSetUnits={worldSetUnits} onChange={setUnits} />
@@ -154,6 +222,7 @@ export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated }) => {
             onChange={(e) => {
               const id = e.target.value;
               setScale(id);
+              setScaleChosen(true);
               const preset = MAP_SCALE_BY_ID[id];
               if (preset && !typeChosen) setMapType(preset.defaultShape);
             }}

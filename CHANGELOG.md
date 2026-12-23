@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+---
+
+## [2.5.0] - 2026-12-23
+
 ### Added
 - **Back and forward between maps**: **‹** and **›** at the start of the status bar step through
   the maps you've opened, one at a time, like a web browser. So do the browser's own Back and

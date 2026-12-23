@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useMapStore } from '../store/mapStore';
 import { useWorldSetStore } from '../store/worldSetStore';
-import { shownOverlays, useViewStore } from '../store/viewStore';
+import { planShownMirrored, shownOverlays, useViewStore } from '../store/viewStore';
 import { scaleLabel, resolveUnits } from '../data/mapScales';
 import { navigateToMap } from '../utils/navigation';
 import { UnsavedChangesDialog } from './dialogs/UnsavedChangesDialog';
@@ -35,6 +35,8 @@ export const StatusBar: React.FC = () => {
   // The way back: to the map above, or from a floor plan level to the map it was opened from
   const level = parseLevelMapName(mapName);
   const openedFrom = useViewStore((s) => s.levelOpenedFrom);
+  // A floor plan shown mirrored (#108): opened from a mirrored copy, or switched in the Shapes panel
+  const mirrored = useViewStore((s) => planShownMirrored(s, mapName));
   const back = level ? (openedFrom && openedFrom.worldSet === mapWorldSet && inActiveWorldSet ? openedFrom.map : null) : parentNode?.mapName ?? null;
   const [dirtyGuardTarget, setDirtyGuardTarget] = useState<string | null>(null);
   // Back and forward through the maps opened (utils/mapHistory.ts)
@@ -85,6 +87,9 @@ export const StatusBar: React.FC = () => {
           <span className="status-name" title="A floor plan level: edits change every copy of the floor plan">
             ⌂ {describeMapName(mapName, worldSetStore.floorPlans)}{isDirty ? ' *' : ''}
             <span style={{ color: '#888' }}> · {describeUses(planUses(worldSetStore.floorPlanUses, level.plan).total)}</span>
+            {mirrored && (
+              <span className="status-mirrored" title="Shown flipped left to right; the saved plan isn't. Shapes tool → Show mirrored switches it"> · ⇋ Mirrored</span>
+            )}
           </span>
         ) : (
           <span className="status-name">

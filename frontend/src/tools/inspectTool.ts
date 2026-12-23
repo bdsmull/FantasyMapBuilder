@@ -7,7 +7,8 @@
 
 import type { Tool, MapPoint } from './baseTool';
 import type { MapStore } from '../store/mapStore';
-import { useViewStore } from '../store/viewStore';
+import { planShownMirrored, useViewStore } from '../store/viewStore';
+import { mirroredX } from '../canvas/mirrorView';
 
 /** Screen pixels the pointer may move before a press becomes a pan. */
 const _DRAG_THRESHOLD_PX = 4;
@@ -24,7 +25,10 @@ let _press: _Press | null = null;
 let _panning = false;
 
 /** Screen position of a map point, using the view the point was measured in. */
-const _toScreen = (p: MapPoint, store: MapStore): MapPoint => ({ x: p.x * store.zoom + store.pan.x, y: p.y * store.zoom + store.pan.y });
+function _toScreen(p: MapPoint, store: MapStore): MapPoint {
+  const x = store.mapData && planShownMirrored(useViewStore.getState(), store.mapName) ? mirroredX(store.mapData, p.x) : p.x;
+  return { x: x * store.zoom + store.pan.x, y: p.y * store.zoom + store.pan.y };
+}
 
 export const inspectTool: Tool = {
   name: 'inspect',

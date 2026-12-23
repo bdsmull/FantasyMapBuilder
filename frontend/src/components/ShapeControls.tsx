@@ -12,6 +12,7 @@ import { useWorldSetStore } from '../store/worldSetStore';
 import { resolveMetersPerUnit } from '../data/mapScales';
 import { pixelsPerMeter } from '../utils/lines';
 import { levelMapName, parseLevelMapName } from '../utils/floorPlans';
+import { shownMirrored } from '../utils/mapHistory';
 import { makeUnique } from '../utils/floorPlanLibrary';
 import {
   copyCentre, copyProperties, describeUses, freePlanName, hasOutline, mirroredCopy, normalTurn, otherProperties, planCopy, planOf, planUses, readCopy, turnedCopy,
@@ -85,6 +86,21 @@ const PlanPicker: React.FC = () => {
   );
 };
 
+/**
+ * On a floor plan's level: see it mirrored, as its mirrored copies look on maps, or as drawn
+ * (#108). It stays that way in every tool until switched back or another map is opened.
+ */
+const MirrorSwitch: React.FC = () => {
+  const mirrored = useViewStore((s) => s.planMirrored);
+  const change = (on: boolean) => { useViewStore.getState().setPlanMirrored(on); shownMirrored(on); };
+  return (
+    <label className="shape-switch" title="See the floor plan flipped left to right, as its mirrored copies look on maps. You can edit it either way; the saved plan isn't flipped">
+      <input type="checkbox" checked={mirrored} onChange={(e) => change(e.target.checked)} />
+      ⇋ Show mirrored
+    </label>
+  );
+};
+
 /** The selected copy of a floor plan: its name, plan, turn, mirroring and properties. */
 const CopyControls: React.FC<{ shape: FreeShape }> = ({ shape }) => {
   const { mapData, updateShape, deleteShape } = useMapStore();
@@ -142,7 +158,7 @@ const CopyControls: React.FC<{ shape: FreeShape }> = ({ shape }) => {
         {plan && (
           <>
             <button className="btn-secondary" style={{ fontSize: 11 }} title="Open the floor plan's level 0"
-              onClick={() => useViewStore.getState().requestOpenMap(levelMapName(plan.name, 0))}>Open plan</button>
+              onClick={() => useViewStore.getState().requestOpenMap(levelMapName(plan.name, 0), copy.mirror)}>Open plan</button>
             <button className="btn-secondary" style={{ fontSize: 11 }} title="Give this building a floor plan of its own, starting as it is now" onClick={unique}>Make unique…</button>
           </>
         )}
@@ -158,7 +174,7 @@ const CopyControls: React.FC<{ shape: FreeShape }> = ({ shape }) => {
  * shape (name, type, properties, delete), and the map's shapes by layer.
  */
 export const ShapeControls: React.FC = () => {
-  const { mapData, activeLayerIndex, updateShape, deleteShape } = useMapStore();
+  const { mapData, mapName, activeLayerIndex, updateShape, deleteShape } = useMapStore();
   const mode = useViewStore((s) => s.shapeMode);
   const setMode = useViewStore((s) => s.setShapeMode);
   const newType = useViewStore((s) => s.newShapeType);
@@ -176,6 +192,7 @@ export const ShapeControls: React.FC = () => {
 
   return (
     <div className="shape-controls">
+      {parseLevelMapName(mapName) && <MirrorSwitch />}
       <div className="mode-row" style={{ padding: '0 0 6px' }}>
         {_MODES.map((m) => (
           <button key={m.mode} className={`tool-btn${mode === m.mode ? ' active' : ''}`} title={m.hint}

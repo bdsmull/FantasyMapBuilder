@@ -55,7 +55,7 @@ interface Props {
   placing?: MapPlacing;
   /** Child map footprints on this map, to list the ones covering the inspected cell. */
   footprints: Map<string, ChildRect>;
-  onOpenMap: (name: string) => void;
+  onOpenMap: (name: string, mirrored?: boolean) => void;
 }
 
 /** What is at the point the Inspect tool picked: cell, location, elevation, terrain, objects, child maps. */
@@ -242,7 +242,7 @@ export const InspectorCard: React.FC<Props> = ({ footprints, onOpenMap, placing 
                   <span style={{ flex: 1, color: '#aaa' }}>⌂ {o.floorplan}{floorPlans.some((p) => p.name === o.floorplan) ? '' : ' (not in the library)'}</span>
                   {floorPlans.some((p) => p.name === o.floorplan) && (
                     <button className="btn-secondary" style={{ fontSize: 11, padding: '1px 8px' }} title="Open the floor plan's level 0"
-                      onClick={() => onOpenMap(levelMapName(o.floorplan!, 0))}>Open</button>
+                      onClick={() => onOpenMap(levelMapName(o.floorplan!, 0), o.mirrored)}>Open</button>
                   )}
                 </div>
               )}

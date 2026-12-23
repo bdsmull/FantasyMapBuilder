@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useMapStore } from '../store/mapStore';
+import { useViewStore } from '../store/viewStore';
 import { finish, isCurrent, mapClosed, mapOpened, popped, reopen, setOpener } from '../utils/mapHistory';
 import type { HistoryEntry } from '../utils/mapHistory';
 import { openMapIn } from '../utils/navigation';
@@ -7,7 +8,7 @@ import { UnsavedChangesDialog } from './dialogs/UnsavedChangesDialog';
 
 /** Opens an entry's map for history move `token`, then tells the history if it didn't. */
 function _open(entry: HistoryEntry, token: number, saveFirst: boolean): void {
-  openMapIn(entry.worldSet, entry.map, { saveFirst, stillWanted: () => isCurrent(token) }).then(
+  openMapIn(entry.worldSet, entry.map, { saveFirst, mirrored: !!entry.mirrored, stillWanted: () => isCurrent(token) }).then(
     (opened) => { if (!opened) finish(token, 'kept'); },
     (e) => {
       const message = e instanceof Error ? e.message : String(e);
@@ -28,7 +29,7 @@ export const MapHistoryKeeper: React.FC = () => {
 
   useEffect(() => {
     const record = (s: { mapName: string; mapWorldSet: string }) => {
-      if (s.mapName) mapOpened({ worldSet: s.mapWorldSet, map: s.mapName });
+      if (s.mapName) mapOpened({ worldSet: s.mapWorldSet, map: s.mapName, ...(useViewStore.getState().planMirrored ? { mirrored: true } : {}) });
       else mapClosed();
     };
     const unsubscribe = useMapStore.subscribe((s, before) => {

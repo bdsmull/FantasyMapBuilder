@@ -10,6 +10,7 @@ import type { GroupRule, Location } from '../utils/locations';
 import { facingPoint, footprintCorners, shownChance } from '../utils/locations';
 import { regionHue } from '../utils/regions';
 import { objectColor } from './canvasUtils';
+import { upright } from './mirrorView';
 
 /** Marker radius, screen pixels. */
 export const LOCATION_MARKER_PX = 9;
@@ -89,6 +90,6 @@ export function drawLocation(ctx: CanvasRenderingContext2D, loc: Location, kind:
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#fff';
-  ctx.fillText(kind?.icon ?? (loc.name.charAt(0) || '?').toUpperCase(), cx, cy + 0.5);
+  upright(ctx, cx, () => ctx.fillText(kind?.icon ?? (loc.name.charAt(0) || '?').toUpperCase(), cx, cy + 0.5));
   ctx.restore();
 }

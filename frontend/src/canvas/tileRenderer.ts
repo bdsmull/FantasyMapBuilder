@@ -20,6 +20,7 @@ import type { TmjMap, TmjTileLayer, TmjObjectLayer } from '../types/tmj';
 import { isTileLayer, isObjectLayer } from '../types/tmj';
 import type { ViewState } from './canvasUtils';
 import { getTileInfo, hexToRgba, isPointObject, objectColor } from './canvasUtils';
+import { upright } from './mirrorView';
 import { MIN_SYMBOL_CELL_PX, symbolInk, symbolStamp, tileSymbol } from './terrainSymbols';
 
 const BACKGROUND = '#141414';
@@ -261,9 +262,11 @@ export function drawObjectNames(
     ctx.lineWidth = 3;
     ctx.lineJoin = 'round'; // no spikes on letters like "w"
     ctx.strokeStyle = 'rgba(0,0,0,0.8)';
-    ctx.strokeText(name, at.x * zoom, at.y * zoom);
     ctx.fillStyle = _lighten(objectColor(obj.type));
-    ctx.fillText(name, at.x * zoom, at.y * zoom);
+    upright(ctx, at.x * zoom, () => {
+      ctx.strokeText(name, at.x * zoom, at.y * zoom);
+      ctx.fillText(name, at.x * zoom, at.y * zoom);
+    });
   }
   if (fontSet) {
     ctx.textAlign = 'start';
@@ -391,8 +394,10 @@ export function drawLabel(ctx: CanvasRenderingContext2D, char: string, cx: numbe
   const w = ctx.measureText(char).width;
   const x = cx - w / 2;
   const y = cy + 4;
-  ctx.fillStyle = 'rgba(0,0,0,0.7)';
-  ctx.fillText(char, x + 1, y + 1);
-  ctx.fillStyle = 'rgba(255,255,255,0.86)';
-  ctx.fillText(char, x, y);
+  upright(ctx, cx, () => {
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.fillText(char, x + 1, y + 1);
+    ctx.fillStyle = 'rgba(255,255,255,0.86)';
+    ctx.fillText(char, x, y);
+  });
 }

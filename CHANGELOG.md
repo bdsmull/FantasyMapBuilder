@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Mirrored floor plans open mirrored** (issue #108): a plan opened from a mirrored copy is shown
+  the way that building is on the map, so left is left on both. It's edited as usual, with names
+  and icons readable, and the saved plan isn't flipped. **Show mirrored** in the Shapes panel
+  switches any open floor plan between the two, so you can check a building both ways as you draw
+  it. The status bar says when a plan is shown mirrored.
+
+### Changed
+- **A bigger status bar**: larger text and buttons, easier to read on a desktop.
+
 ---
 
 ## [2.5.0] - 2026-12-23

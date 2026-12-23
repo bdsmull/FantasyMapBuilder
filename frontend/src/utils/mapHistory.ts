@@ -112,7 +112,7 @@ export function mapOpened(entry: HistoryEntry): void {
   if (_target !== null && _same(entries[_target], entry)) {
     const shown = _target;
     _target = null;
-    _set({ shown, entries: entries.map((e, i) => (i === shown && e.gone ? { ...e, gone: undefined } : e)) });
+    _set({ shown, entries: entries.map((e, i) => (i === shown ? { ...entry } : e)) });
     return;
   }
   _drop(); // opened another way: a move still loading is no longer wanted
@@ -121,6 +121,12 @@ export function mapOpened(entry: HistoryEntry): void {
   if (index < 0 && _ourIndex(_browser?.state) === null) _browser?.replaceState({ [_STATE]: 0 }, '');
   else _browser?.pushState({ [_STATE]: next.length - 1 }, '');
   _set({ entries: next, index: next.length - 1, shown: next.length - 1 });
+}
+
+/** The open map, a floor plan level, is now shown mirrored or not: going back to it, or a reload, shows it so. */
+export function shownMirrored(mirrored: boolean): void {
+  const { entries, shown } = useMapHistory.getState();
+  if (shown !== null) _set({ entries: entries.map((e, i) => (i === shown ? { ...e, mirrored } : e)) });
 }
 
 /** The open map was closed. Its entry stays, so Back reopens it. */

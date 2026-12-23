@@ -177,14 +177,12 @@ export interface ViewStore {
   levelOpenedFrom: { map: string; worldSet: string } | null;
   setLevelOpenedFrom: (from: { map: string; worldSet: string } | null) => void;
   /**
-   * The open floor plan level was opened from a mirrored copy, so it's shown mirrored too (#108),
-   * unless `planAsDrawn` (the status bar's switch). Set as maps are opened (utils/navigation.ts);
-   * ask `planShownMirrored`.
+   * The open floor plan level is shown mirrored (#108). Set as maps are opened, to match the copy
+   * a plan was opened from (utils/navigation.ts), and by the Shapes panel's switch. It means
+   * nothing on other maps: ask `planShownMirrored`.
    */
   planMirrored: boolean;
-  planAsDrawn: boolean;
   setPlanMirrored: (mirrored: boolean) => void;
-  setPlanAsDrawn: (asDrawn: boolean) => void;
   /** The "Regions" toggle: region outlines and names (always shown in the Regions tool). Remembered in this browser. */
   showRegions: boolean;
   setShowRegions: (show: boolean) => void;
@@ -321,9 +319,7 @@ export const useViewStore = create<ViewStore>((set) => ({
   levelOpenedFrom: null,
   setLevelOpenedFrom: (from) => set({ levelOpenedFrom: from }),
   planMirrored: false,
-  planAsDrawn: false,
-  setPlanMirrored: (mirrored) => set({ planMirrored: mirrored, planAsDrawn: false }),
-  setPlanAsDrawn: (asDrawn) => set({ planAsDrawn: asDrawn }),
+  setPlanMirrored: (mirrored) => set({ planMirrored: mirrored }),
   showRegions: _stored(_REGIONS_KEY),
   setShowRegions: (show) => {
     try { if (typeof localStorage !== 'undefined') localStorage.setItem(_REGIONS_KEY, String(show)); } catch { /* not stored */ }
@@ -377,9 +373,9 @@ export const useViewStore = create<ViewStore>((set) => ({
   setPropKindsOpen: (open) => set({ propKindsOpen: open }),
 }));
 
-/** Whether the open map `mapName` is shown mirrored: a floor plan level opened from a mirrored copy (#108). */
-export function planShownMirrored(s: Pick<ViewStore, 'planMirrored' | 'planAsDrawn'>, mapName: string): boolean {
-  return s.planMirrored && !s.planAsDrawn && parseLevelMapName(mapName) !== null;
+/** Whether the open map `mapName` is shown mirrored, which only floor plan levels are (#108). */
+export function planShownMirrored(s: Pick<ViewStore, 'planMirrored'>, mapName: string): boolean {
+  return s.planMirrored && parseLevelMapName(mapName) !== null;
 }
 
 /** What the Show panel's settings draw from other maps, after its group checkboxes (#82). */

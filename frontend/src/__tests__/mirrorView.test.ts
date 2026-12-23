@@ -89,21 +89,27 @@ describe('which maps are shown mirrored', () => {
     await open('House A@0', true);
     await open('House A@1');
     expect(mirrored()).toBe(true);
-    useViewStore.getState().setPlanAsDrawn(true);
-    await open('House A@0');
-    expect(mirrored()).toBe(false);
-    useViewStore.getState().setPlanAsDrawn(false);
-    expect(mirrored()).toBe(true);
     await open('Shop@0');
     expect(mirrored()).toBe(false);
   });
 
-  it('the switch goes back to mirrored for the next copy', async () => {
-    await open('House A@0', true);
-    useViewStore.getState().setPlanAsDrawn(true);
-    await open('town');
-    await open('House A@0', true);
+  it('the switch works however the plan was opened, and carries on to its other levels', async () => {
+    await open('House A@0'); // from the library
+    useViewStore.getState().setPlanMirrored(true);
     expect(mirrored()).toBe(true);
+    await open('House A@1');
+    expect(mirrored()).toBe(true);
+    useViewStore.getState().setPlanMirrored(false);
+    await openMapIn('W', 'House A@0', { saveFirst: false, mirrored: true }); // Back, to how it was shown before
+    expect(mirrored()).toBe(false);
+    await open('town');
+    await open('House A@0', true); // the next mirrored copy
+    expect(mirrored()).toBe(true);
+  });
+
+  it('means nothing on a map that is not a floor plan', () => {
+    useViewStore.getState().setPlanMirrored(true);
+    expect(mirrored()).toBe(false);
   });
 
   it('back and forward show a plan as it was opened', async () => {

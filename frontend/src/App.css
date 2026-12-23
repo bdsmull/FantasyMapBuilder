@@ -330,14 +330,16 @@ label.show-group-header:hover { color: #ccc; }
   gap: 16px;
   background: #252525;
   border-top: 1px solid #333;
-  padding: 3px 12px;
-  padding-bottom: max(3px, env(safe-area-inset-bottom));
-  font-size: 11px;
-  color: #888;
-  min-height: 24px;
+  padding: 4px 12px;
+  padding-bottom: max(4px, env(safe-area-inset-bottom));
+  font-size: 14px;
+  color: #999;
+  min-height: 32px;
 }
-.status-name { flex: 1; }
-.status-map-info, .status-zoom { white-space: nowrap; }
+/* One line always: readouts come and go with the pointer, and mustn't change the bar's height */
+.status-bar > span { white-space: nowrap; }
+.status-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1024px) { .status-bar { font-size: 12.5px; gap: 12px; } }
 
 /* ============================================================
    Dialogs
@@ -749,38 +751,34 @@ button { cursor: pointer; }
   align-items: center;
   gap: 4px;
   color: #666;
-  font-size: 11px;
+  font-size: inherit;
   flex-shrink: 0;
 }
 .status-breadcrumb-link {
   background: none;
   border: none;
   color: #5a8ec5;
-  font-size: 11px;
+  font-size: inherit;
   cursor: pointer;
   padding: 0;
-  max-width: 120px;
+  max-width: 160px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  line-height: 1;
+  line-height: 1.3;
 }
 .status-breadcrumb-link:hover { color: #7aaedf; }
 
-/* A floor plan opened from a mirrored copy */
+/* A floor plan shown mirrored: the note, and the Shapes panel's switch */
 .status-mirrored { color: #ffd479; }
-.status-mirrored button {
-  margin-left: 6px; padding: 0 6px; font-size: 11px; cursor: pointer;
-  background: #333; color: #b5d3f2; border: 1px solid #555; border-radius: 3px;
-}
-.status-mirrored button:hover { background: #444; }
-@media (pointer: coarse) { .status-mirrored button { min-height: 32px; padding: 0 10px; } }
+.shape-switch { display: flex; align-items: center; gap: 8px; padding: 2px 0 8px; cursor: pointer; }
+@media (pointer: coarse) { .shape-switch { min-height: 40px; } .shape-switch input { width: 20px; height: 20px; } }
 
 /* Back and forward between maps */
 .status-history { display: flex; gap: 2px; flex-shrink: 0; margin-left: -6px; }
 .status-history-btn {
-  background: none; border: none; color: #8ab4e0; font-size: 16px; line-height: 1;
-  min-width: 22px; padding: 0 4px; cursor: pointer; border-radius: 3px;
+  background: none; border: none; color: #8ab4e0; font-size: 20px; line-height: 1;
+  min-width: 28px; padding: 0 4px; cursor: pointer; border-radius: 3px;
 }
 .status-history-btn:hover:not(:disabled) { background: #333; color: #b5d3f2; }
 .status-history-btn:disabled { color: #444; cursor: default; }

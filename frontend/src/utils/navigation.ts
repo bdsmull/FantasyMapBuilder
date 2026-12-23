@@ -42,15 +42,14 @@ export interface NavigateOptions {
 
 /**
  * Put a map that's been read in the editor. A floor plan level is shown mirrored when it's
- * opened from a mirrored copy. Another level of the plan that's open, opened from the library,
- * is shown the way this one is; anything else is shown as drawn.
+ * opened from a mirrored copy, and as drawn otherwise; but going from one level of a plan to
+ * another keeps the way it's shown (which the Shapes panel's switch may have changed).
  */
 function _show(data: TmjMap, name: string, worldSet: string, mirrored: boolean | undefined): void {
   const open = useMapStore.getState(), view = useViewStore.getState();
   const plan = parseLevelMapName(name)?.plan;
   const samePlan = plan !== undefined && open.mapWorldSet === worldSet && parseLevelMapName(open.mapName)?.plan === plan;
-  const next = plan !== undefined && (mirrored ?? (samePlan && view.planMirrored));
-  if (!samePlan || next !== view.planMirrored) view.setPlanMirrored(next); // else "as drawn" stays as it is
+  if (!samePlan) view.setPlanMirrored(plan !== undefined && !!mirrored);
   open.loadMap(data, name, worldSet);
 }
 

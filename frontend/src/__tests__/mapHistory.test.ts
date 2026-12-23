@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  finish, goBy, isCurrent, mapClosed, mapOpened, neighbours, popped, renameMaps, reopen, setOpener, useMapHistory, _useForTests,
+  finish, goBy, isCurrent, mapClosed, mapOpened, neighbours, popped, renameMaps, shownMirrored, reopen, setOpener, useMapHistory, _useForTests,
 } from '../utils/mapHistory';
 import type { BrowserHistory, HistoryEntry } from '../utils/mapHistory';
 
@@ -62,6 +62,17 @@ describe('map history', () => {
     expect(maps()).toEqual(['dungeon', 'House@1', 'room']);
     expect(browser.states).toHaveLength(3);
     expect(near()).toEqual(['House@1', null]);
+  });
+
+  it('a floor plan switched to mirrored, or back, is reopened the way it was left', () => {
+    ['town', 'House@0'].forEach(openNew);
+    shownMirrored(true);
+    openNew('dungeon');
+    goBy(-1);
+    expect(loading[0].entry).toEqual({ ...e('House@0'), mirrored: true });
+    load('House@0');
+    shownMirrored(false);
+    expect(state().entries.map((x) => !!x.mirrored)).toEqual([false, false, false]);
   });
 
   it('a second Back before the first map has loaded goes on, and only its map opens, in either order', () => {

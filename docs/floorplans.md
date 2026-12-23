@@ -101,11 +101,13 @@ While a level is open, the status bar says how many times the plan is used, as e
 copy, and has a link back to the map you came from.
 
 A plan opened from a **mirrored** copy is shown mirrored, so a door on the building's left on the
-map is on the left in the plan too. The status bar says **⇋ Mirrored, as on the map**. You can edit
-as usual: names and icons read the right way round, and only the picture is flipped, not the saved
-plan. **Show as drawn** there switches to the plan as it's saved, and **Show mirrored** back.
-While the plan is open, its other levels are shown the same way. Otherwise a plan opened from the
-library is shown as drawn, and so is one opened from a copy that's only turned. Numbers in the panels, such as a door's facing in degrees, and
+map is on the left in the plan too, and the status bar says **⇋ Mirrored**. You can edit as usual:
+names and icons read the right way round, and only the picture is flipped, not the saved plan.
+
+**Show mirrored**, at the top of the **Shapes** tool's panel while a level is open, switches between
+the two, however you opened the plan: use it to see how a building you're drawing will look
+mirrored. It stays as you set it in every tool and on the plan's other levels. A plan opened from
+the library starts as drawn, and so does one opened from a copy that's only turned. Numbers in the panels, such as a door's facing in degrees, and
 **Export as PNG** are always those of the plan as drawn.
 
 ---

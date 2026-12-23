@@ -4,6 +4,7 @@ import { useWorldSetStore } from '../store/worldSetStore';
 import { shownOverlays, useViewStore } from '../store/viewStore';
 import { scaleLabel, resolveUnits } from '../data/mapScales';
 import { navigateToMap } from '../utils/navigation';
+import { UnsavedChangesDialog } from './dialogs/UnsavedChangesDialog';
 import { useCursorStore } from '../store/cursorStore';
 import { heightAt, formatHeight } from '../utils/heightGrid';
 import { surfaceAt } from '../utils/worldSurface';
@@ -15,6 +16,8 @@ import { formatWorld, pixelToWorld } from '../utils/worldCoords';
 import { wrapPixelX } from '../utils/worldWrap';
 import { describeMapName, parseLevelMapName } from '../utils/floorPlans';
 import { describeUses, planUses } from '../utils/planCopies';
+import { goBy, neighbours, useMapHistory } from '../utils/mapHistory';
+import type { HistoryEntry } from '../utils/mapHistory';
 
 export const StatusBar: React.FC = () => {
   const { mapData, mapName, mapWorldSet, isDirty, zoom, heights } = useMapStore();
@@ -34,6 +37,10 @@ export const StatusBar: React.FC = () => {
   const openedFrom = useViewStore((s) => s.levelOpenedFrom);
   const back = level ? (openedFrom && openedFrom.worldSet === mapWorldSet && inActiveWorldSet ? openedFrom.map : null) : parentNode?.mapName ?? null;
   const [dirtyGuardTarget, setDirtyGuardTarget] = useState<string | null>(null);
+  // Back and forward through the maps opened (utils/mapHistory.ts)
+  const history = neighbours(useMapHistory());
+  const describe = (e: HistoryEntry) => describeMapName(e.map, worldSetStore.floorPlans)
+    + (e.worldSet !== worldSetStore.activeWorldSetName ? ` (${e.worldSet})` : '');
 
   const handleBreadcrumbClick = () => {
     if (!back) return;
@@ -44,13 +51,23 @@ export const StatusBar: React.FC = () => {
     }
   };
 
+  const historyButtons = (
+    <span className="status-history">
+      <button className="status-history-btn" disabled={!history.back} onClick={() => goBy(-1)} aria-label="Back"
+        title={history.back ? `Back to ${describe(history.back)} (Alt+←)` : 'Back: the map you had open before'}>‹</button>
+      <button className="status-history-btn" disabled={!history.forward} onClick={() => goBy(1)} aria-label="Forward"
+        title={history.forward ? `Forward to ${describe(history.forward)} (Alt+→)` : 'Forward'}>›</button>
+    </span>
+  );
+
   if (!mapData) {
-    return <div className="status-bar"><span>No map open</span></div>;
+    return <div className="status-bar">{historyButtons}<span>No map open</span></div>;
   }
 
   return (
     <>
       <div className="status-bar">
+        {historyButtons}
         {back !== null && (
           <span className="status-breadcrumb">
             <span>&#8593;</span>
@@ -126,33 +143,11 @@ export const StatusBar: React.FC = () => {
         </span>
       </div>
       {dirtyGuardTarget !== null && (
-        <div className="dialog-backdrop" style={{ zIndex: 3000 }}>
-          <div className="dialog" style={{ minWidth: 300 }}>
-            <div className="dialog-title">Unsaved Changes</div>
-            <p style={{ marginBottom: 16, color: '#aaa', fontSize: 13 }}>
-              You have unsaved changes. Save before navigating?
-            </p>
-            <div className="dialog-buttons">
-              <button className="btn-secondary" onClick={() => setDirtyGuardTarget(null)}>
-                Cancel
-              </button>
-              <button className="btn-secondary" onClick={() => {
-                const target = dirtyGuardTarget;
-                setDirtyGuardTarget(null);
-                navigateToMap(target, { saveFirst: false }).catch(console.error);
-              }}>
-                Discard
-              </button>
-              <button className="btn-primary" onClick={() => {
-                const target = dirtyGuardTarget;
-                setDirtyGuardTarget(null);
-                navigateToMap(target, { saveFirst: true }).catch(console.error);
-              }}>
-                Save &amp; Navigate
-              </button>
-            </div>
-          </div>
-        </div>
+        <UnsavedChangesDialog
+          onCancel={() => setDirtyGuardTarget(null)}
+          onDiscard={() => { setDirtyGuardTarget(null); navigateToMap(dirtyGuardTarget, { saveFirst: false }).catch(console.error); }}
+          onSave={() => { setDirtyGuardTarget(null); navigateToMap(dirtyGuardTarget, { saveFirst: true }).catch(console.error); }}
+        />
       )}
     </>
   );

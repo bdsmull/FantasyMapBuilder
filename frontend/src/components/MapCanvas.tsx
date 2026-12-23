@@ -78,6 +78,7 @@ import type { MapPlacing } from './InspectorCard';
 import type { RenderedFootprint } from '../canvas/footprintOverlay';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { navigateToMap } from '../utils/navigation';
+import { UnsavedChangesDialog } from './dialogs/UnsavedChangesDialog';
 import { getMap } from '../api/client';
 import { resolveMetersPerUnit, resolveUnits } from '../data/mapScales';
 import { renderElevationOverlay } from '../canvas/elevationOverlay';
@@ -1521,33 +1522,11 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
 
       {/* Dirty-map guard modal */}
       {dirtyGuardTarget !== null && (
-        <div className="dialog-backdrop" style={{ zIndex: 3000 }}>
-          <div className="dialog" style={{ minWidth: 300 }}>
-            <div className="dialog-title">Unsaved Changes</div>
-            <p style={{ marginBottom: 16, color: '#aaa', fontSize: 13 }}>
-              You have unsaved changes. Save before navigating?
-            </p>
-            <div className="dialog-buttons">
-              <button className="btn-secondary" onClick={() => setDirtyGuardTarget(null)}>
-                Cancel
-              </button>
-              <button className="btn-secondary" onClick={() => {
-                const target = dirtyGuardTarget;
-                setDirtyGuardTarget(null);
-                navigateToMap(target, { saveFirst: false }).catch(console.error);
-              }}>
-                Discard
-              </button>
-              <button className="btn-primary" onClick={() => {
-                const target = dirtyGuardTarget;
-                setDirtyGuardTarget(null);
-                navigateToMap(target, { saveFirst: true }).catch(console.error);
-              }}>
-                Save &amp; Navigate
-              </button>
-            </div>
-          </div>
-        </div>
+        <UnsavedChangesDialog
+          onCancel={() => setDirtyGuardTarget(null)}
+          onDiscard={() => { setDirtyGuardTarget(null); navigateToMap(dirtyGuardTarget, { saveFirst: false }).catch(console.error); }}
+          onSave={() => { setDirtyGuardTarget(null); navigateToMap(dirtyGuardTarget, { saveFirst: true }).catch(console.error); }}
+        />
       )}
 
       {/* Canvas right-click context menu (Phase 7) */}

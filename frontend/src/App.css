@@ -767,6 +767,19 @@ button { cursor: pointer; }
 }
 .status-breadcrumb-link:hover { color: #7aaedf; }
 
+/* Back and forward between maps */
+.status-history { display: flex; gap: 2px; flex-shrink: 0; margin-left: -6px; }
+.status-history-btn {
+  background: none; border: none; color: #8ab4e0; font-size: 16px; line-height: 1;
+  min-width: 22px; padding: 0 4px; cursor: pointer; border-radius: 3px;
+}
+.status-history-btn:hover:not(:disabled) { background: #333; color: #b5d3f2; }
+.status-history-btn:disabled { color: #444; cursor: default; }
+@media (pointer: coarse) {
+  .status-history { gap: 10px; }
+  .status-history-btn { min-width: 40px; min-height: 32px; font-size: 22px; background: #2e2e2e; }
+}
+
 @media (max-width: 1024px) {
   .status-breadcrumb-link {
     max-width: 80px;

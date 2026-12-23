@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { navigateToMap, activateWorldSet, openWorldSet, closeWorldSet } from '../utils/navigation';
+import { navigateToMap, activateWorldSet, openWorldSet, closeWorldSet, openMapIn } from '../utils/navigation';
 import { getMap } from '../api/client';
 import { useMapStore } from '../store/mapStore';
 import { useWorldSetStore } from '../store/worldSetStore';
@@ -282,5 +282,38 @@ describe('closeWorldSet', () => {
     await expect(closeWorldSet()).rejects.toThrow(/"world" has unsaved changes/);
     expect(useMapStore.getState().mapData).not.toBeNull();
     expect(useWorldSetStore.getState().activeWorldSetName).toBe('ws');
+  });
+});
+
+describe('openMapIn (back and forward)', () => {
+  it("doesn't switch world set when the move is no longer wanted after saving", async () => {
+    vi.mocked(getMap).mockResolvedValue(makeTmj());
+    const setActive = vi.fn().mockResolvedValue(undefined);
+    useWorldSetStore.setState({ setActiveWorldSet: setActive });
+    useMapStore.setState({ isDirty: true, mapData: makeTmj(), mapName: 'here', mapWorldSet: 'ws' });
+    let wanted = true;
+    saveSpy.mockImplementation(async () => { wanted = false; }); // another map asked for while saving
+
+    expect(await openMapIn('other', 'there', { saveFirst: true, stillWanted: () => wanted })).toBe(false);
+    expect(setActive).not.toHaveBeenCalled();
+    expect(loadSpy).not.toHaveBeenCalled();
+    useWorldSetStore.setState({ setActiveWorldSet: realSetActiveWorldSet });
+  });
+
+  it('keeps edits made while the map was being read, rather than dropping them unasked', async () => {
+    useMapStore.setState({ isDirty: false, mapData: makeTmj(), mapName: 'here', mapWorldSet: 'ws' });
+    vi.mocked(getMap).mockImplementation(async () => { useMapStore.setState({ isDirty: true }); return makeTmj(); });
+
+    expect(await openMapIn('ws', 'there', { saveFirst: false })).toBe(false);
+    expect(loadSpy).not.toHaveBeenCalled();
+  });
+
+  it('discards changes it was told to discard', async () => {
+    vi.mocked(getMap).mockResolvedValue(makeTmj());
+    useMapStore.setState({ isDirty: true, mapData: makeTmj(), mapName: 'here', mapWorldSet: 'ws' });
+
+    expect(await openMapIn('ws', 'there', { saveFirst: false })).toBe(true);
+    expect(saveSpy).not.toHaveBeenCalled();
+    expect(loadSpy).toHaveBeenCalled();
   });
 });

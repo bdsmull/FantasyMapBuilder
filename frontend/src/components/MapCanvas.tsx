@@ -13,6 +13,7 @@ import { useMapStore } from '../store/mapStore';
 import { renderTileMap } from '../canvas/tileRenderer';
 import { renderHexMap, clearHexTileCache } from '../canvas/hexRenderer';
 import { hexLayout, pixelToHex } from '../canvas/hexGeometry';
+import { mirrorCanvas, mirroredPoint, mirroredX, upright } from '../canvas/mirrorView';
 import { centredPan, isPointObject, screenToTile } from '../canvas/canvasUtils';
 import type { ViewState } from '../canvas/canvasUtils';
 import { mod, reachShifts, seamDelta, turnReach, unrolledHex, wrapPixelX, wrapsX, wrapView } from '../utils/worldWrap';
@@ -31,7 +32,7 @@ import { roadsTool } from '../tools/lineTool';
 import { regionTool } from '../tools/regionTool';
 import { copyToPlace, shapeTool as freeShapeTool, turnHandle } from '../tools/shapeTool';
 import { drawCopies, drawCopy } from '../canvas/copyRenderer';
-import { planOf, withCopyFields, withPieces } from '../utils/planCopies';
+import { planOf, readCopy, withCopyFields, withPieces } from '../utils/planCopies';
 import { describeMapName, levelMapName, parseLevelMapName } from '../utils/floorPlans';
 import { waterTool } from '../tools/waterTool';
 import { readLines, shownLines, linePoints, pixelsPerMeter } from '../utils/lines';
@@ -49,7 +50,7 @@ const _GHOST_ALPHA = 0.5;
 const _STREAM_PICK_RADIUS_PX = 10;
 /** Water's opacity while the Terrain tool is in use: still visible, but the tiles painted under it show. */
 const _WATER_ALPHA_PAINTING = 0.35;
-import { shownOverlays, useViewStore } from '../store/viewStore';
+import { planShownMirrored, shownOverlays, useViewStore } from '../store/viewStore';
 import { InspectorCard } from './InspectorCard';
 import { cellAt } from '../utils/inspect';
 import { useTerrainCheckStore } from '../store/terrainCheckStore';
@@ -78,6 +79,7 @@ import type { MapPlacing } from './InspectorCard';
 import type { RenderedFootprint } from '../canvas/footprintOverlay';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { navigateToMap } from '../utils/navigation';
+import type { OpenTarget } from '../utils/navigation';
 import { UnsavedChangesDialog } from './dialogs/UnsavedChangesDialog';
 import { getMap } from '../api/client';
 import { resolveMetersPerUnit, resolveUnits } from '../data/mapScales';
@@ -111,6 +113,14 @@ interface MapCanvasProps {
 }
 
 const _NO_MISMATCHES: TerrainMismatch[] = [];
+
+/** Text with its outline, `beside` pixels to the right of (x, y); it reads the right way round on a mirrored plan. */
+function _outlinedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, beside = 0): void {
+  upright(ctx, x, () => {
+    ctx.strokeText(text, x + beside, y);
+    ctx.fillText(text, x + beside, y);
+  });
+}
 
 /** Trace cell (col, row)'s outline in screen pixels (relative to the pan), square or hex. */
 function _cellPath(ctx: CanvasRenderingContext2D, map: TmjMap, col: number, row: number, zoom: number): void {
@@ -165,6 +175,8 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
   // Lakes, the sea, and (when shown) streams and hollows
   const waterView = useWaterView();
   const { selectedLineId, selectedContourId, selectedCeilingId, selectedRegionId, showRegions, selectedPoint, draftLine, dragPoints, selectedGhost, showLines, showSymbols, openMapRequest, originDrag, pointDrag, selectedShapeId, shapeDrag, shapeMode, sampleRoll } = useViewStore();
+  // A floor plan level opened from a mirrored copy is drawn mirrored (#108)
+  const mirrored = planShownMirrored(useViewStore(), store.mapName);
   // What the Show panel draws from the maps above and below (#82), after its group checkboxes
   const overlays = shownOverlays(useViewStore());
   const { above: linesAbove, below: linesBelow } = overlays.lines;
@@ -279,9 +291,8 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
   useEffect(() => {
     if (!openMapRequest) return;
     useViewStore.getState().requestOpenMap(null);
-    if (useMapStore.getState().isDirty) setDirtyGuardTarget(openMapRequest);
-    else navigateToMap(openMapRequest, { saveFirst: false }).catch(console.error);
-  }, [openMapRequest]);
+    openMap(openMapRequest);
+  }, [openMapRequest]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A panel asked to centre the map on a point (an item picked from a list); keeps the zoom
   const centreRequest = useViewStore((s) => s.centreRequest);
@@ -289,8 +300,9 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     const canvas = canvasRef.current;
     if (!centreRequest || !canvas) return;
     useViewStore.getState().requestCentre(null);
-    const { zoom, setPan } = useMapStore.getState();
-    setPan(centredPan(centreRequest.x, centreRequest.y, zoom, canvas.width, canvas.height));
+    const { zoom, setPan, mapData, mapName: open } = useMapStore.getState();
+    const flip = mapData && planShownMirrored(useViewStore.getState(), open);
+    setPan(centredPan(flip ? mirroredX(mapData, centreRequest.x) : centreRequest.x, centreRequest.y, zoom, canvas.width, canvas.height));
   }, [centreRequest]);
 
   // A spot selection belongs to the open map
@@ -310,12 +322,18 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
   }, [footprintsShown, mapName]);
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
   const [pickerPos, setPickerPos] = useState<{ x: number; y: number } | null>(null);
-  const [pickerCandidates, setPickerCandidates] = useState<string[]>([]);
+  const [pickerCandidates, setPickerCandidates] = useState<OpenTarget[]>([]);
   // Track last render's footprints for hit-testing (ref to avoid stale closure)
   const renderedFootprintsRef = useRef<RenderedFootprint[]>([]);
   const pickerRef = useRef<HTMLUListElement>(null);
   // Dirty-map guard modal state
-  const [dirtyGuardTarget, setDirtyGuardTarget] = useState<string | null>(null);
+  const [dirtyGuardTarget, setDirtyGuardTarget] = useState<OpenTarget | null>(null);
+
+  /** Opens a map, asking first about unsaved changes. */
+  function openMap(target: OpenTarget): void {
+    if (useMapStore.getState().isDirty) setDirtyGuardTarget(target);
+    else navigateToMap(target.name, { saveFirst: false, mirrored: target.mirrored }).catch(console.error);
+  }
 
   // Canvas right-click context menu (Phase 7)
   type CanvasCtxMenuState = {
@@ -486,9 +504,8 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
           const at = labelPoint(r.points);
           ctx.lineWidth = 3;
           ctx.strokeStyle = 'rgba(0,0,0,0.8)';
-          ctx.strokeText(r.name, at.x * view.zoom, at.y * view.zoom);
           ctx.fillStyle = r.id === selectedRegionId && regionsMode ? '#ffd400' : `hsl(${regionHue(r.name)}, 70%, 80%)`;
-          ctx.fillText(r.name, at.x * view.zoom, at.y * view.zoom);
+          _outlinedText(ctx, r.name, at.x * view.zoom, at.y * view.zoom);
         }
         ctx.restore();
       }
@@ -522,9 +539,8 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
           const label = `${c.name ? c.name + ' ' : ''}${formatHeight(c.cm, units)}`;
           ctx.lineWidth = 3;
           ctx.strokeStyle = 'rgba(0,0,0,0.8)';
-          ctx.strokeText(label, lx, ly);
           ctx.fillStyle = c.id === selectedContourId ? '#ffd400' : '#f3e2c7';
-          ctx.fillText(label, lx, ly);
+          _outlinedText(ctx, label, lx, ly);
         }
         ctx.restore();
       }
@@ -559,9 +575,8 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
           const label = `${c.name ? c.name + ' ' : ''}↕ ${formatHeight(c.headroomCm, units)}`;
           ctx.lineWidth = 3;
           ctx.strokeStyle = 'rgba(0,0,0,0.8)';
-          ctx.strokeText(label, cx, cy);
           ctx.fillStyle = sel ? '#ffd400' : '#e4d3f7';
-          ctx.fillText(label, cx, cy);
+          _outlinedText(ctx, label, cx, cy);
         }
         ctx.restore();
       }
@@ -658,9 +673,8 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
           const label = `${b.name ? b.name + ' ' : ''}${formatHeight(b.cm, units)}${fill?.dry ? ' (dry)' : ''}`;
           ctx.lineWidth = 3;
           ctx.strokeStyle = 'rgba(0,0,0,0.8)';
-          ctx.strokeText(label, x + 9, y);
           ctx.fillStyle = sel ? '#ffd400' : '#cfe6ff';
-          ctx.fillText(label, x + 9, y);
+          _outlinedText(ctx, label, x, y, 9);
         });
         ctx.restore();
       }
@@ -686,9 +700,8 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
           const label = `${s.name ? s.name + ' ' : ''}${formatHeight(s.cm, units)}`;
           ctx.lineWidth = 3;
           ctx.strokeStyle = 'rgba(0,0,0,0.8)';
-          ctx.strokeText(label, x + 8, y);
           ctx.fillStyle = sel ? '#ffd400' : '#fff';
-          ctx.fillText(label, x + 8, y);
+          _outlinedText(ctx, label, x, y, 8);
         }
         ctx.restore();
       }
@@ -873,10 +886,12 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.font = 'bold 11px sans-serif';
-        ctx.fillStyle = 'rgba(0,0,0,0.7)';
-        ctx.fillText('0, 0', x + 11, y - 9);
-        ctx.fillStyle = '#e8c547';
-        ctx.fillText('0, 0', x + 10, y - 10);
+        upright(ctx, x, () => {
+          ctx.fillStyle = 'rgba(0,0,0,0.7)';
+          ctx.fillText('0, 0', x + 11, y - 9);
+          ctx.fillStyle = '#e8c547';
+          ctx.fillText('0, 0', x + 10, y - 10);
+        });
         ctx.restore();
       }
 
@@ -897,8 +912,11 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     renderedFootprintsRef.current = [];
     const wrap = wrapView(map, zoom, pan.x, canvas.width, turnReach(map, [...(draftLine ?? []), ...(dragPoints ?? []), ...(hoverRiver?.points ?? [])]));
     if (!wrap) {
-      drawMap({ zoom, pan });
-      drawMarks({ zoom, pan });
+      ctx.save();
+      const view = mirrored ? mirrorCanvas(ctx, map, { zoom, pan }) : { zoom, pan };
+      drawMap(view);
+      drawMarks(view);
+      ctx.restore();
       return;
     }
     // A world that wraps (#36): one turn of it, centred in the view
@@ -929,7 +947,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     }
     for (const k of wrap.marks) drawMarks(turn(k));
     ctx.restore();
-  }, [sampleRoll, originDrag, pointDrag, refinementChecks, terrainMismatches, showLines, footprintsShown, childHeightsShown, showSymbols, ghosts, related, refIndex, selectedGhost, inspected, selectedSpotId, selectedWaterId, selectedObjectId, waterMode, waterView, hoverRiver, selectedLineId, selectedContourId, contourMode, selectedCeilingId, ceilingMode, selectedRegionId, regionsMode, showRegions, selectedShapeId, shapeDrag, shapesMode, shapeMode, headroom, selectedPoint, draftLine, dragPoints, cursorPos, activeWorldSetName, store.mapData, store.selectedTool, store.zoom, store.pan, store.showGrid, store.heights, store.heightsRev, store.elevationView, surfaceOverrides, defaultUnits, hoveredFootprint, worldSetStore, mapName, footprintMap]);
+  }, [mirrored, sampleRoll, originDrag, pointDrag, refinementChecks, terrainMismatches, showLines, footprintsShown, childHeightsShown, showSymbols, ghosts, related, refIndex, selectedGhost, inspected, selectedSpotId, selectedWaterId, selectedObjectId, waterMode, waterView, hoverRiver, selectedLineId, selectedContourId, contourMode, selectedCeilingId, ceilingMode, selectedRegionId, regionsMode, showRegions, selectedShapeId, shapeDrag, shapesMode, shapeMode, headroom, selectedPoint, draftLine, dragPoints, cursorPos, activeWorldSetName, store.mapData, store.selectedTool, store.zoom, store.pan, store.showGrid, store.heights, store.heightsRev, store.elevationView, surfaceOverrides, defaultUnits, hoveredFootprint, worldSetStore, mapName, footprintMap]);
 
   // Fetch child map data and pre-compute footprints whenever the children or
   // parent's cell size changes. Results are cached so navigation doesn't re-fetch.
@@ -1045,12 +1063,21 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
   }
 
   /**
+   * Where on the canvas the map's drawn as it's stored: the pointer's own place, or on a floor
+   * plan shown mirrored, the place on the unmirrored picture of what's under the pointer.
+   */
+  function getDrawnPoint(e: PointerEvent): { x: number; y: number } {
+    const pt = getCanvasPoint(e), { mapData, mapName: open, zoom, pan } = store;
+    return mapData && planShownMirrored(useViewStore.getState(), open) ? mirroredPoint(mapData, { zoom, pan }, pt) : pt;
+  }
+
+  /**
    * Pointer position in map pixels (object coordinate space). On a wrapped map: on its own
    * turn, except that a drag, or a line being drawn, carries on from where it was (so it
    * can run past an edge without jumping across the map).
    */
   function pointerToMap(e: PointerEvent): MapPoint {
-    const pt = getCanvasPoint(e);
+    const pt = getDrawnPoint(e);
     const x = (pt.x - store.pan.x) / store.zoom, y = (pt.y - store.pan.y) / store.zoom;
     const map = store.mapData;
     if (!map || !wrapsX(map)) return { x, y };
@@ -1080,9 +1107,9 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
    * button, and the other tools place and pick things on and around buildings. Show → Maps
    * below → Footprints, off, stops both.
    */
-  function openableAt(e: PointerEvent): string[] {
+  function openableAt(e: PointerEvent): OpenTarget[] {
     const pt = getCanvasPoint(e);
-    const hits = footprintAtPoint(pt.x, pt.y, renderedFootprintsRef.current);
+    const hits: OpenTarget[] = footprintAtPoint(pt.x, pt.y, renderedFootprintsRef.current).map((name) => ({ name }));
     const { selectedTool: tool, mapData: map } = store;
     if (!map || !shownOverlays(useViewStore.getState()).footprints || (tool !== 'terrain' && tool !== 'height' && tool !== 'water')) return hits;
     if (tool === 'water' && useViewStore.getState().waterMode === 'rivers') return hits;
@@ -1093,14 +1120,15 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     const copies = withPieces(shapes, floorPlans, pixelsPerMeter(map, resolveMetersPerUnit(map, defaultUnits)));
     const pos = pointerToMap(e);
     const copy = reachShifts(map).map((s) => shapeAt(copies, pos.x + s, pos.y)).find(Boolean);
-    return copy ? [...hits, levelMapName(planOf(copy.object)!, 0)] : hits;
+    const of = copy && readCopy(copy.object);
+    return of ? [...hits, { name: levelMapName(of.plan, 0), mirrored: of.mirror }] : hits;
   }
 
   function pointerToTile(e: PointerEvent): { col: number; row: number } | null {
     const { mapData, zoom, pan } = store;
     if (!mapData) return null;
     if (wrapsX(mapData)) return _wrappedTile(mapData, pointerToMap(e));
-    const pt = getCanvasPoint(e);
+    const pt = getDrawnPoint(e);
 
     if (mapData.orientation === 'hexagonal') {
       return pixelToHex(
@@ -1180,16 +1208,11 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
 
       if (e.pointerType === 'mouse' && e.button === 0) {
         if (hits.length === 1) {
-          // Single footprint — navigate immediately (dirty guard via navigateToMap)
-          if (store.isDirty) {
-            setDirtyGuardTarget(hits[0]);
-          } else {
-            navigateToMap(hits[0], { saveFirst: false }).catch(console.error);
-          }
+          openMap(hits[0]); // single footprint: open it now
           return; // intercept — do not dispatch tool
         } else if (hits.length > 1) {
           // Multiple overlapping footprints — show picker
-          setPickerCandidates([...hits].sort());
+          setPickerCandidates([...hits].sort((a, b) => (a.name < b.name ? -1 : 1)));
           setPickerPos({ x: e.clientX, y: e.clientY });
           return; // intercept — do not dispatch tool
         }
@@ -1204,23 +1227,19 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
           // fall through to tool dispatch
         } else if (hits.length > 1) {
           // Touch on overlapping footprints — show picker
-          setPickerCandidates([...hits].sort());
+          setPickerCandidates([...hits].sort((a, b) => (a.name < b.name ? -1 : 1)));
           setPickerPos({ x: e.clientX, y: e.clientY });
           return; // intercept
         } else {
           // Touch on single footprint
-          if (touchedFootprint === hits[0]) {
+          if (touchedFootprint === hits[0].name) {
             // Second tap on same footprint — navigate
             setTouchedFootprint(null);
             setTooltipPos(null);
-            if (store.isDirty) {
-              setDirtyGuardTarget(hits[0]);
-            } else {
-              navigateToMap(hits[0], { saveFirst: false }).catch(console.error);
-            }
+            openMap(hits[0]);
           } else {
             // First tap — show tooltip, store touched
-            setTouchedFootprint(hits[0]);
+            setTouchedFootprint(hits[0].name);
             setTooltipPos({ x: e.clientX, y: e.clientY });
           }
           return; // intercept
@@ -1341,7 +1360,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     // Footprint hover tracking (desktop mouse only)
     if (e.pointerType === 'mouse' && store.mapData) {
       const hits = offWorld(e.nativeEvent) ? [] : openableAt(e.nativeEvent);
-      const newHovered = hits.length > 0 ? hits[0] : null;
+      const newHovered = hits.length > 0 ? hits[0].name : null;
       if (newHovered !== hoveredFootprint) {
         setHoveredFootprint(newHovered);
         // Tooltip
@@ -1489,21 +1508,17 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
           className="footprint-picker"
           style={{ left: pickerPos.x, top: pickerPos.y }}
         >
-          {pickerCandidates.map(name => (
+          {pickerCandidates.map(target => (
             <li
-              key={name}
+              key={target.name}
               onPointerDown={(e) => {
                 e.stopPropagation();
                 setPickerPos(null);
                 setPickerCandidates([]);
-                if (store.isDirty) {
-                  setDirtyGuardTarget(name);
-                } else {
-                  navigateToMap(name, { saveFirst: false }).catch(console.error);
-                }
+                openMap(target);
               }}
             >
-              {describeMapName(name, worldSetStore.floorPlans)}
+              {describeMapName(target.name, worldSetStore.floorPlans)}
             </li>
           ))}
         </ul>
@@ -1513,10 +1528,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
         <InspectorCard
           footprints={footprintMap}
           placing={inWorldSet ? placing : undefined}
-          onOpenMap={(name) => {
-            if (store.isDirty) setDirtyGuardTarget(name);
-            else navigateToMap(name, { saveFirst: false }).catch(console.error);
-          }}
+          onOpenMap={(name, mirrored) => openMap({ name, mirrored })}
         />
       )}
 
@@ -1524,8 +1536,8 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
       {dirtyGuardTarget !== null && (
         <UnsavedChangesDialog
           onCancel={() => setDirtyGuardTarget(null)}
-          onDiscard={() => { setDirtyGuardTarget(null); navigateToMap(dirtyGuardTarget, { saveFirst: false }).catch(console.error); }}
-          onSave={() => { setDirtyGuardTarget(null); navigateToMap(dirtyGuardTarget, { saveFirst: true }).catch(console.error); }}
+          onDiscard={() => { setDirtyGuardTarget(null); navigateToMap(dirtyGuardTarget.name, { saveFirst: false, mirrored: dirtyGuardTarget.mirrored }).catch(console.error); }}
+          onSave={() => { setDirtyGuardTarget(null); navigateToMap(dirtyGuardTarget.name, { saveFirst: true, mirrored: dirtyGuardTarget.mirrored }).catch(console.error); }}
         />
       )}
 

@@ -8,7 +8,7 @@ import { hexLayout, pixelToHex, hexMapPixelSize } from '../canvas/hexGeometry';
 import { tileTerrainHeight } from './terrainHeights';
 import { nearestOnLine } from './lines';
 import { polygonPoints, readShapes } from './shapes';
-import { planOf, withPieces } from './planCopies';
+import { planOf, readCopy, withPieces } from './planCopies';
 import { footprintCorners, readLocation } from './locations';
 import { mod, reachShifts, unrolledHex, wrapPixelX, wrapsX } from './worldWrap';
 import type { TerrainHeight } from './terrainHeights';
@@ -36,6 +36,8 @@ export interface InspectedObject {
   kind: 'point' | 'rectangle' | 'ellipse' | 'polygon' | 'line' | 'tile';
   /** The floor plan it's a copy of (#86). */
   floorplan?: string;
+  /** …and that copy is mirrored. */
+  mirrored?: boolean;
   properties: TmjProperty[];
 }
 
@@ -160,7 +162,7 @@ export function inspectAt(map: TmjMap, x: number, y: number, pickRadius: number,
       for (let k = layer.objects.length - 1; k >= 0; k--) {
         const o = layer.objects[k];
         if (!hits(o)) continue;
-        objects.push({ layer: layer.name, id: o.id, name: o.name, type: o.type, kind: _kind(o), ...(planOf(o) !== null ? { floorplan: planOf(o)! } : {}), properties: o.properties ?? [] });
+        objects.push({ layer: layer.name, id: o.id, name: o.name, type: o.type, kind: _kind(o), ...(planOf(o) !== null ? { floorplan: planOf(o)!, mirrored: readCopy(o)!.mirror } : {}), properties: o.properties ?? [] });
       }
     }
   }

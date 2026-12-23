@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useMapStore } from '../store/mapStore';
 import { useWorldSetStore } from '../store/worldSetStore';
-import { shownOverlays, useViewStore } from '../store/viewStore';
+import { planShownMirrored, shownOverlays, useViewStore } from '../store/viewStore';
 import { scaleLabel, resolveUnits } from '../data/mapScales';
 import { navigateToMap } from '../utils/navigation';
 import { UnsavedChangesDialog } from './dialogs/UnsavedChangesDialog';
@@ -35,6 +35,9 @@ export const StatusBar: React.FC = () => {
   // The way back: to the map above, or from a floor plan level to the map it was opened from
   const level = parseLevelMapName(mapName);
   const openedFrom = useViewStore((s) => s.levelOpenedFrom);
+  // Opened from a mirrored copy: shown mirrored, with a switch to see it as drawn (#108)
+  const planMirrored = useViewStore((s) => s.planMirrored);
+  const shownMirrored = useViewStore((s) => planShownMirrored(s, mapName));
   const back = level ? (openedFrom && openedFrom.worldSet === mapWorldSet && inActiveWorldSet ? openedFrom.map : null) : parentNode?.mapName ?? null;
   const [dirtyGuardTarget, setDirtyGuardTarget] = useState<string | null>(null);
   // Back and forward through the maps opened (utils/mapHistory.ts)
@@ -85,6 +88,17 @@ export const StatusBar: React.FC = () => {
           <span className="status-name" title="A floor plan level: edits change every copy of the floor plan">
             ⌂ {describeMapName(mapName, worldSetStore.floorPlans)}{isDirty ? ' *' : ''}
             <span style={{ color: '#888' }}> · {describeUses(planUses(worldSetStore.floorPlanUses, level.plan).total)}</span>
+            {planMirrored && (
+              <span className="status-mirrored">
+                {' · '}{shownMirrored ? '⇋ Mirrored, as on the map' : 'As drawn'}
+                <button onClick={() => useViewStore.getState().setPlanAsDrawn(shownMirrored)}
+                  title={shownMirrored
+                    ? 'You opened this plan from a mirrored copy, so it\'s shown the way that building is on the map. Show it the way it\'s drawn and saved instead'
+                    : 'Show the plan mirrored, the way the building you opened it from is on the map'}>
+                  {shownMirrored ? 'Show as drawn' : 'Show mirrored'}
+                </button>
+              </span>
+            )}
           </span>
         ) : (
           <span className="status-name">

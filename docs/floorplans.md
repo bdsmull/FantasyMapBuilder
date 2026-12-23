@@ -100,6 +100,14 @@ the copies instead, hide their layer. **Inspect** shows an **Open** button, and 
 While a level is open, the status bar says how many times the plan is used, as edits change every
 copy, and has a link back to the map you came from.
 
+A plan opened from a **mirrored** copy is shown mirrored, so a door on the building's left on the
+map is on the left in the plan too. The status bar says **⇋ Mirrored, as on the map**. You can edit
+as usual: names and icons read the right way round, and only the picture is flipped, not the saved
+plan. **Show as drawn** there switches to the plan as it's saved, and **Show mirrored** back. The
+plan's other levels are shown the same way. A plan opened from the library is always shown as drawn,
+and so is one that's only turned. Numbers in the panels, such as a door's facing in degrees, and
+**Export as PNG** are always those of the plan as drawn.
+
 ---
 
 ## The outline

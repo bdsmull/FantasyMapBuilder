@@ -19,7 +19,13 @@
 
 import { useMapStore } from '../store/mapStore';
 import { useWorldSetStore } from '../store/worldSetStore';
+import { useViewStore } from '../store/viewStore';
 import { getMap as apiGetMap } from '../api/client';
+import type { TmjMap } from '../types/tmj';
+import { parseLevelMapName } from './floorPlans';
+
+/** A map to open, and whether it's a floor plan level opened from a mirrored copy (#108). */
+export interface OpenTarget { name: string; mirrored?: boolean }
 
 export interface NavigateOptions {
   /**
@@ -30,6 +36,22 @@ export interface NavigateOptions {
    * Ignored when the current map is not dirty.
    */
   saveFirst: boolean;
+  /** The map is a floor plan level, opened from a copy that's mirrored: show it mirrored (#108). */
+  mirrored?: boolean;
+}
+
+/**
+ * Put a map that's been read in the editor. A floor plan level is shown mirrored when it's
+ * opened from a mirrored copy. Another level of the plan that's open, opened from the library,
+ * is shown the way this one is; anything else is shown as drawn.
+ */
+function _show(data: TmjMap, name: string, worldSet: string, mirrored: boolean | undefined): void {
+  const open = useMapStore.getState(), view = useViewStore.getState();
+  const plan = parseLevelMapName(name)?.plan;
+  const samePlan = plan !== undefined && open.mapWorldSet === worldSet && parseLevelMapName(open.mapName)?.plan === plan;
+  const next = plan !== undefined && (mirrored ?? (samePlan && view.planMirrored));
+  if (!samePlan || next !== view.planMirrored) view.setPlanMirrored(next); // else "as drawn" stays as it is
+  open.loadMap(data, name, worldSet);
 }
 
 /**
@@ -47,7 +69,7 @@ export async function navigateToMap(
 ): Promise<void> {
   // Read a snapshot of the map store. We deliberately do NOT cache this
   // across the awaits below — we only need isDirty right now.
-  const { isDirty, saveMapToServer, loadMap } = useMapStore.getState();
+  const { isDirty, saveMapToServer } = useMapStore.getState();
 
   // Step 1: dirty-map guard
   if (isDirty && options.saveFirst) {
@@ -64,7 +86,7 @@ export async function navigateToMap(
   const data = await apiGetMap(worldSet, name);
 
   // Step 3: load into the store
-  loadMap(data, name, worldSet);
+  _show(data, name, worldSet, options.mirrored);
 }
 
 
@@ -90,7 +112,7 @@ export async function openMapIn(worldSet: string, name: string, options: Navigat
   if (!wanted()) return false;
   if (worldSet !== useWorldSetStore.getState().activeWorldSetName) await useWorldSetStore.getState().setActiveWorldSet(worldSet);
   if (!wanted()) return false;
-  useMapStore.getState().loadMap(data, name, worldSet);
+  _show(data, name, worldSet, options.mirrored);
   return true;
 }
 

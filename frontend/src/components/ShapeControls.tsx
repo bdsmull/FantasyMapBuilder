@@ -142,7 +142,7 @@ const CopyControls: React.FC<{ shape: FreeShape }> = ({ shape }) => {
         {plan && (
           <>
             <button className="btn-secondary" style={{ fontSize: 11 }} title="Open the floor plan's level 0"
-              onClick={() => useViewStore.getState().requestOpenMap(levelMapName(plan.name, 0))}>Open plan</button>
+              onClick={() => useViewStore.getState().requestOpenMap(levelMapName(plan.name, 0), copy.mirror)}>Open plan</button>
             <button className="btn-secondary" style={{ fontSize: 11 }} title="Give this building a floor plan of its own, starting as it is now" onClick={unique}>Make unique…</button>
           </>
         )}

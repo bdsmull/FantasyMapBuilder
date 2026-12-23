@@ -15,8 +15,8 @@
  */
 import { create } from 'zustand';
 
-/** A map: its world set and name. */
-export interface HistoryEntry { worldSet: string; map: string }
+/** A map: its world set and name, and whether it's a floor plan level that was shown mirrored (#108). */
+export interface HistoryEntry { worldSet: string; map: string; mirrored?: boolean }
 
 /** An entry in the list; `gone` when its map couldn't be found, so moves pass over it. */
 interface Entry extends HistoryEntry { gone?: boolean }
@@ -112,7 +112,7 @@ export function mapOpened(entry: HistoryEntry): void {
   if (_target !== null && _same(entries[_target], entry)) {
     const shown = _target;
     _target = null;
-    _set({ shown, entries: entries.map((e, i) => (i === shown && e.gone ? { worldSet: e.worldSet, map: e.map } : e)) });
+    _set({ shown, entries: entries.map((e, i) => (i === shown && e.gone ? { ...e, gone: undefined } : e)) });
     return;
   }
   _drop(); // opened another way: a move still loading is no longer wanted

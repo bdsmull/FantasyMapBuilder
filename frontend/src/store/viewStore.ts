@@ -8,6 +8,8 @@ import { create } from 'zustand';
 import type { MapPoint } from '../tools/baseTool';
 import type { LineKind } from '../data/lineClasses';
 import type { LinesShown } from '../utils/crossScaleLines';
+import type { OpenTarget } from '../utils/navigation';
+import { parseLevelMapName } from '../utils/floorPlans';
 
 /** What the Terrain tool does with a press: paint the selected tile, flood-fill, or erase. */
 export type TerrainMode = 'paint' | 'fill' | 'erase';
@@ -174,6 +176,15 @@ export interface ViewStore {
   /** The map the open floor plan level was opened from, for the way back (status bar). */
   levelOpenedFrom: { map: string; worldSet: string } | null;
   setLevelOpenedFrom: (from: { map: string; worldSet: string } | null) => void;
+  /**
+   * The open floor plan level was opened from a mirrored copy, so it's shown mirrored too (#108),
+   * unless `planAsDrawn` (the status bar's switch). Set as maps are opened (utils/navigation.ts);
+   * ask `planShownMirrored`.
+   */
+  planMirrored: boolean;
+  planAsDrawn: boolean;
+  setPlanMirrored: (mirrored: boolean) => void;
+  setPlanAsDrawn: (asDrawn: boolean) => void;
   /** The "Regions" toggle: region outlines and names (always shown in the Regions tool). Remembered in this browser. */
   showRegions: boolean;
   setShowRegions: (show: boolean) => void;
@@ -222,14 +233,14 @@ export interface ViewStore {
   showTerrainChecks: boolean;
   setShowTerrainChecks: (show: boolean) => void;
   /** A map to open, asked for by a panel (the canvas handles unsaved changes first). */
-  openMapRequest: string | null;
+  openMapRequest: OpenTarget | null;
   /**
    * A panel asked to centre the map on this map-pixel point (e.g. an item picked from a
    * list); the canvas pans there, keeping the zoom, and clears it.
    */
   centreRequest: MapPoint | null;
   requestCentre: (pos: MapPoint | null) => void;
-  requestOpenMap: (name: string | null) => void;
+  requestOpenMap: (name: string | null, mirrored?: boolean) => void;
   /** The road and river classes dialog is open. */
   lineClassesOpen: boolean;
   setLineClassesOpen: (open: boolean) => void;
@@ -309,6 +320,10 @@ export const useViewStore = create<ViewStore>((set) => ({
   setPlacingPlan: (plan) => set({ placingPlan: plan }),
   levelOpenedFrom: null,
   setLevelOpenedFrom: (from) => set({ levelOpenedFrom: from }),
+  planMirrored: false,
+  planAsDrawn: false,
+  setPlanMirrored: (mirrored) => set({ planMirrored: mirrored, planAsDrawn: false }),
+  setPlanAsDrawn: (asDrawn) => set({ planAsDrawn: asDrawn }),
   showRegions: _stored(_REGIONS_KEY),
   setShowRegions: (show) => {
     try { if (typeof localStorage !== 'undefined') localStorage.setItem(_REGIONS_KEY, String(show)); } catch { /* not stored */ }
@@ -355,12 +370,17 @@ export const useViewStore = create<ViewStore>((set) => ({
   openMapRequest: null,
   centreRequest: null,
   requestCentre: (pos) => set({ centreRequest: pos }),
-  requestOpenMap: (name) => set({ openMapRequest: name }),
+  requestOpenMap: (name, mirrored) => set({ openMapRequest: name === null ? null : { name, mirrored } }),
   lineClassesOpen: false,
   setLineClassesOpen: (open) => set({ lineClassesOpen: open }),
   propKindsOpen: false,
   setPropKindsOpen: (open) => set({ propKindsOpen: open }),
 }));
+
+/** Whether the open map `mapName` is shown mirrored: a floor plan level opened from a mirrored copy (#108). */
+export function planShownMirrored(s: Pick<ViewStore, 'planMirrored' | 'planAsDrawn'>, mapName: string): boolean {
+  return s.planMirrored && !s.planAsDrawn && parseLevelMapName(mapName) !== null;
+}
 
 /** What the Show panel's settings draw from other maps, after its group checkboxes (#82). */
 export interface ShownOverlays {

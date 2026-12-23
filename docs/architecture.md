@@ -75,7 +75,7 @@ FantasyMapBuilder/
 │   │   ├── viewStore.ts         # Tool panel, tool modes, inspector, selections, Show toggles
 │   │   └── cursorStore.ts       # Pointer position (for the status bar)
 │   ├── canvas/                  # tileRenderer, hexRenderer, hexGeometry, elevationOverlay,
-│   │                            # waterOverlay, lineRenderer, locationRenderer, copyRenderer, footprintOverlay, canvasUtils
+│   │                            # waterOverlay, lineRenderer, locationRenderer, copyRenderer, footprintOverlay, mirrorView, canvasUtils
 │   ├── tools/                   # inspect, terrain (paint / fill / erase), height, water,
 │   │                            # line (roads, rivers), point, region, shape; shapeEditor (closed shapes)
 │   ├── utils/                   # heightGrid, heightBrush, terrainHeights, heightGeneration,

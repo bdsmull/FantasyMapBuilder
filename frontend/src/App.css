@@ -767,6 +767,15 @@ button { cursor: pointer; }
 }
 .status-breadcrumb-link:hover { color: #7aaedf; }
 
+/* A floor plan opened from a mirrored copy */
+.status-mirrored { color: #ffd479; }
+.status-mirrored button {
+  margin-left: 6px; padding: 0 6px; font-size: 11px; cursor: pointer;
+  background: #333; color: #b5d3f2; border: 1px solid #555; border-radius: 3px;
+}
+.status-mirrored button:hover { background: #444; }
+@media (pointer: coarse) { .status-mirrored button { min-height: 32px; padding: 0 10px; } }
+
 /* Back and forward between maps */
 .status-history { display: flex; gap: 2px; flex-shrink: 0; margin-left: -6px; }
 .status-history-btn {

@@ -59,7 +59,7 @@ describe('regions from other maps', () => {
 
   it("a child's region lies inside its footprint, whether or not its layer shows there", () => {
     const docks = byName(ghosts, 'Docks');
-    expect(docks.clipTo).toBeNull();
+    expect(docks.clipTo.x1).toBeCloseTo(60); // its own map's area
     expect(docks.copies[0].points.map((p) => p.x).sort((a, b) => a - b)[0]).toBeCloseTo(40);
     expect(docks.copies[0].label.x).toBeCloseTo(45);
   });
@@ -68,6 +68,16 @@ describe('regions from other maps', () => {
     expect(ghosts.map((g) => g.name).sort()).toEqual(['Docks', 'North', 'Realm']);
     expect(byName(ghosts, 'Realm').covers).toBe(true);
     expect(names(shownGhostRegions(ghosts, [], all)).sort()).toEqual(['town:Docks', 'world:North']);
+  });
+
+  it('is measured, and named, by the part that shows', () => {
+    // North reaches past the open map: 100 by 200 px of it show
+    const north = byName(ghosts, 'North').copies[0];
+    expect([north.width, north.height].map(Math.round)).toEqual([100, 200]);
+    // A child's region past its map's edge: only the part on that map counts
+    const past = open('kingdom', { ...sources, town: grid(10, [box(5, 'Docks', -300, 0, 100, 200)]) }).ghosts.find((g) => g.name === 'Docks')!;
+    expect(past.copies[0].width).toBeCloseTo(10);
+    expect(past.copies[0].label.x).toBeCloseTo(45);
   });
 
   it('follows the groups', () => {

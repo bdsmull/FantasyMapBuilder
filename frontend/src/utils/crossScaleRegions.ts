@@ -22,12 +22,13 @@ export interface GhostRegion {
   source: RelatedMap;
   name: string;
   /**
-   * Its corners, and where its name goes: in the middle of the part that shows. More than one
-   * where the world wraps and an ancestor's region reaches the open map on several turns.
+   * Its corners; and of the part that shows (inside `clipTo`), the size and where the name goes:
+   * its middle. More than one where the world wraps and an ancestor's region reaches the open
+   * map on several turns.
    */
-  copies: { points: Pt[]; label: Pt }[];
-  /** Ancestors' regions are only shown inside the open map's area. */
-  clipTo: Rect | null;
+  copies: { points: Pt[]; label: Pt; width: number; height: number }[];
+  /** Where it may show: inside the open map for an ancestor's, inside its own map for a descendant's. */
+  clipTo: Rect;
   /** The whole open map is in it. */
   covers: boolean;
 }
@@ -70,22 +71,23 @@ function _regions(map: TmjMap) {
 /** The regions of every related map that reach the open map. `turn`: one turn of the world (worldTurn). */
 export function ghostRegions(related: RelatedMap[], openRect: Rect, turn = 0): GhostRegion[] {
   const out: GhostRegion[] = [];
-  const whole = (openRect.x1 - openRect.x0) * (openRect.y1 - openRect.y0);
   for (const source of related) {
     const above = source.depth < 0;
+    const clipTo = above ? openRect : source.rect;
+    const whole = (clipTo.x1 - clipTo.x0) * (clipTo.y1 - clipTo.y0);
     for (const r of _regions(source.map)) {
       const placed = r.points.map((p) => apply(source.toOpen, p));
       const { x0, x1 } = xSpan(placed);
       let covers = false;
       const copies = (above ? shiftsOnto(turn, x0, x1, openRect.x0, openRect.x1) : [0]).flatMap((s) => {
         const points = shifted(placed, s);
-        if (!above) return [{ points, label: labelPoint(points) }];
-        const part = clipShape(points, openRect);
-        if (shapeArea(part) < whole * 1e-6) return []; // beside the open map
-        if (coversRect(points, openRect)) covers = true;
-        return [{ points, label: labelPoint(part) }];
+        const part = clipShape(points, clipTo);
+        if (shapeArea(part) < whole * 1e-6) return []; // beside the map
+        if (above && coversRect(points, openRect)) covers = true;
+        const xs = part.map((p) => p.x), ys = part.map((p) => p.y);
+        return [{ points, label: labelPoint(part), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }];
       });
-      if (copies.length) out.push({ key: lineKey(source.name, r.id), source, name: r.name.trim(), copies, clipTo: above ? openRect : null, covers });
+      if (copies.length) out.push({ key: lineKey(source.name, r.id), source, name: r.name.trim(), copies, clipTo, covers });
     }
   }
   return out;

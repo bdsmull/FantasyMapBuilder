@@ -11,6 +11,7 @@ import { defaultStreamSamples } from '../utils/flow';
 import { shownLines } from '../utils/lines';
 import { mapHeadroomCm } from '../utils/ceilings';
 import { readRegions } from '../utils/regions';
+import { shownGhostRegions } from '../utils/crossScaleRegions';
 import { useGhostRegions } from './useGhostRegions';
 import { useGhostShapes } from './useGhostShapes';
 
@@ -111,7 +112,7 @@ const ShowGroup: React.FC<{
  * without maps isn't shown.
  */
 export const ShowPanel: React.FC = () => {
-  const { mapData, mapName, mapWorldSet, heights, elevationView, setElevationView } = useMapStore();
+  const { mapData, mapName, mapWorldSet, selectedTool, heights, elevationView, setElevationView } = useMapStore();
   const worldSetUnits = useWorldSetStore((s) => s.activeWorldSet?.units);
   const activeWorldSetName = useWorldSetStore((s) => s.activeWorldSetName);
   const nodes = useWorldSetStore((s) => s.activeWorldSet?.nodes);
@@ -134,8 +135,11 @@ export const ShowPanel: React.FC = () => {
   const ghosts = cross.key === here ? cross.ghosts : [];
   const linesAbove = ghosts.filter((g) => g.source.depth < 0).length;
   const linesBelow = ghosts.length - linesAbove;
-  const regionsAbove = otherRegions.filter((g) => g.source.depth < 0);
-  const covering = [...new Set(regionsAbove.filter((g) => g.covers && g.name).map((g) => g.name))];
+  // Those the rows draw: not a name this map draws itself, nor one covering the map
+  const ownRegions = view.showRegions || selectedTool === 'regions' ? readRegions(mapData).filter((r) => mapData.layers[r.layerIndex].visible) : [];
+  const drawnRegions = shownGhostRegions(otherRegions, ownRegions.map((r) => r.name), { above: true, below: true });
+  const regionsAbove = drawnRegions.filter((g) => g.source.depth < 0).length;
+  const covering = [...new Set(otherRegions.filter((g) => g.covers && g.name).map((g) => g.name))];
   const shapesAbove = otherShapes.filter((g) => g.source.depth < 0).length;
   const shapesNote = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'shape' : 'shapes'}`;
   const regionsNote = (n: number) => `${n} ${n === 1 ? 'region' : 'regions'}`;
@@ -225,7 +229,7 @@ export const ShowPanel: React.FC = () => {
             checked={view.showLinesAbove} onChange={view.setShowLinesAbove} disabled={!view.showAbove}
           />
           <ShowRow
-            icon="◌" name="Regions" label="Show regions from the maps above" note={regionsNote(regionsAbove.filter((g) => !g.covers).length)}
+            icon="◌" name="Regions" label="Show regions from the maps above" note={regionsNote(regionsAbove)}
             title={`The named regions of the parent and the maps above it whose borders cross this map: faint, dashed outlines.${covering.length ? ` All of this map is in ${covering.join(', ')}, so ${covering.length === 1 ? "that isn't" : "those aren't"} drawn.` : ''}`}
             checked={view.showRegionsAbove} onChange={view.setShowRegionsAbove} disabled={!view.showAbove}
           />
@@ -260,7 +264,7 @@ export const ShowPanel: React.FC = () => {
             checked={view.showLinesBelow} onChange={view.setShowLinesBelow} disabled={!view.showBelow}
           />
           <ShowRow
-            icon="◌" name="Regions" label="Show regions from the maps below" note={regionsNote(otherRegions.length - regionsAbove.length)}
+            icon="◌" name="Regions" label="Show regions from the maps below" note={regionsNote(drawnRegions.length - regionsAbove)}
             title="Child maps' named regions, as faint, dashed outlines. A region this map draws under the same name isn't repeated."
             checked={view.showRegionsBelow} onChange={view.setShowRegionsBelow} disabled={!view.showBelow}
           />

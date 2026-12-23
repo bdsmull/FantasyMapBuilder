@@ -350,11 +350,16 @@ class Location:
 class GroupRule:
     """
     How many of a group's locations are used: between ``min`` and ``max``; or, when ``together``
-    is a chance (0-1), all of them with that chance, else none (``min`` and ``max`` don't count).
+    is a chance (0-1), all of them with that chance, else none (``min`` and ``max`` are None).
     """
-    min: int = 1
-    max: int = 1
+    min: Optional[int] = None
+    max: Optional[int] = None
     together: Optional[float] = None
+
+    def __post_init__(self) -> None:
+        counts = (self.min, self.max)
+        if (None in counts) if self.together is None else counts != (None, None):
+            raise ValueError("A GroupRule takes min and max, or together")
 
 
 #: A group with no rule of its own uses exactly one of its locations.

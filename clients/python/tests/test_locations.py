@@ -86,6 +86,14 @@ def test_the_chooser_takes_any_list(ws):
     assert choose_among(locs, {"Patrons": GroupRule(together=0)}, "x", "cellar") == []  # …or none
 
 
+def test_a_group_rule_is_one_kind_or_the_other():
+    # An all-together rule has no min and max to mistake for "exactly one"
+    assert (GroupRule(together=0.5).min, GroupRule(together=0.5).max) == (None, None)
+    for args in ({}, {"min": 5}, {"max": 1}, {"min": 1, "max": 1, "together": 0.5}):
+        with pytest.raises(ValueError):
+            GroupRule(**args)
+
+
 def test_maps_without_locations(ws):
     assert ws.locations("world") == []
     assert ws.choose_locations("world", 1) == []

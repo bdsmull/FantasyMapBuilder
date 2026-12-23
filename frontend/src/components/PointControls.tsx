@@ -7,7 +7,7 @@ import type { TmjMap } from '../types/tmj';
 import { deletePoint, kindFootprint, locationKindsFor, mapPixelsPerMeter, worldOriginMarker } from '../tools/pointTool';
 import { defaultOriginPixel } from '../utils/worldCoords';
 import {
-  CHANCE_PROPERTY, DEFAULT_GROUP_RULE, GROUP_PROPERTY, groupRule, groupsInUse, isTogether, normalFacing, ownProperties, readGroupRules,
+  CHANCE_PROPERTY, DEFAULT_GROUP_RULE, GROUP_PROPERTY, groupRule, groupsInUse, isTogether, normalFacing, ownProperties, readGroupRules, shownChance,
   readLocations, startingTogether,
 } from '../utils/locations';
 import type { Location } from '../utils/locations';
@@ -258,11 +258,6 @@ export const PointControls: React.FC = () => {
   const selected = shown.find((l) => l.id === selectedId) ?? null;
   const groups = [...groupsInUse(all.map((p) => p.location)).keys()];
   const rules = readGroupRules(mapData);
-  // What the list shows: in a group used all together, the group's chance
-  const chanceOf = (l: Location) => {
-    const rule = l.group ? groupRule(rules, l.group) : null;
-    return rule && isTogether(rule) && l.chance > 0 ? rule.together : l.chance;
-  };
   const byKind = new Map<string, typeof all>();
   for (const p of all) {
     const k = kindFor(p.location.type, kinds)?.id ?? p.location.type;
@@ -328,7 +323,7 @@ export const PointControls: React.FC = () => {
                   onClick={() => { if (visible) setSelectedId(l.id); useViewStore.getState().requestCentre({ x: l.x, y: l.y }); }}>
                   <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{locationLabel(l, kindFor(l.type, kinds))}</span>
                   {unused?.has(l.id) && <span style={{ color: '#888', fontSize: 11 }} title="Not used in this sample roll">unused</span>}
-                  {chanceOf(l) < 1 && <span style={{ color: '#888', fontSize: 11 }}>{Math.round(chanceOf(l) * 100)}%</span>}
+                  {shownChance(l, rules) < 1 && <span style={{ color: '#888', fontSize: 11 }}>{Math.round(shownChance(l, rules) * 100)}%</span>}
                   {l.group && <><GroupSwatch group={l.group} /><span style={{ color: '#888', fontSize: 11 }}>{l.group}</span></>}
                 </button>
               );

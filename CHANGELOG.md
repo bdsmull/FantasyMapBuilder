@@ -47,7 +47,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   edge. Names, kinds and other text fields grow with the panel. Remembered in each browser.
 - **Groups used all together** (issue #85): set a group to **All together** in the Points panel,
   with one chance, and a game uses every location in it or none: a trapdoor and its lever,
-  present half the time. The sample roll and both client libraries follow it; what maps without
+  present half the time. Below 100% they have dashed outlines, and one set to 0% is switched
+  off. The sample roll and both client libraries follow it; what maps without
   such groups give from a seed doesn't change.
 - **Sample roll** (Points panel, issue #85): see how a map could be furnished. The locations a
   roll doesn't use are faded on the map and marked in the list. Type a seed and press **🎲 Roll

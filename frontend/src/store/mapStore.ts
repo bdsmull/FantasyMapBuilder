@@ -248,7 +248,7 @@ export interface MapStore {
    * layer; else into the object layer with the most shapes of its type (houses join the
    * houses); else into "Shapes" (created above the active layer if needed). Returns its ID.
    */
-  addShape: (points: Pt[], fields: { name: string; type: string }) => number | null;
+  addShape: (points: Pt[], fields: { name: string; type: string; properties?: TmjProperty[] }) => number | null;
   /**
    * Change a free shape: its corners (the rotation is then part of them), name, type, or
    * custom properties (replacing them all). `merge`: changes with the same key in a row are
@@ -256,7 +256,7 @@ export interface MapStore {
    */
   updateShape: (id: number, changes: { points?: Pt[]; name?: string; type?: string; properties?: TmjProperty[]; copy?: CopyFields }, merge?: string) => void;
   /** Add a copy of a floor plan (#86, its fields from utils/planCopies.ts) where addShape would put a shape. Returns its ID. */
-  addPlanCopy: (fields: CopyFields) => number | null;
+  addPlanCopy: (fields: CopyFields & { name?: string }) => number | null;
   /** Make the open map's copies of a renamed plan copies of its new name, in the undo steps too. Not a change to the map: the saved maps are updated with the plan. */
   renamePlanCopies: (from: string, to: string) => void;
   deleteShape: (id: number) => void;
@@ -1093,6 +1093,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
     if (!mapData || points.length < 3) return null;
     return _addShapeObject(set, get, {
       id: 0, name: fields.name.trim(), type: fields.type.trim(), width: 0, height: 0, visible: true, ...shapeFields(onOwnTurn(mapData, points)),
+      ...(fields.properties?.length ? { properties: fields.properties } : {}),
     });
   },
 

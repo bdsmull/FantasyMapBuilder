@@ -1,0 +1,241 @@
+/** Shapes of the maps above and below, and the copies that refine them (#82). */
+import { beforeEach, describe, expect, it } from 'vitest';
+import { mapExtent, relatedMaps, refinesOf } from '../utils/crossScaleLines';
+import type { MapSource } from '../utils/crossScaleLines';
+import { ghostShapeAt, ghostShapes, shapesAcross } from '../utils/crossScaleShapes';
+import { drawGhostShapes } from '../canvas/ghostShapeRenderer';
+import { drawObjectNames, drawObjectShape } from '../canvas/tileRenderer';
+import { copyGhostShape, shapeKey, shapeTool, whyNotCopied } from '../tools/shapeTool';
+import { ghostShapesNow } from '../store/ghostShapes';
+import { useCrossScaleStore } from '../store/crossScaleStore';
+import { useMapStore } from '../store/mapStore';
+import { useViewStore } from '../store/viewStore';
+import { useWorldSetStore } from '../store/worldSetStore';
+import { surfaceKey } from '../store/worldSurfaceStore';
+import { polygonPoints, readShapes } from '../utils/shapes';
+import { copyCentre, planCopy } from '../utils/planCopies';
+import type { FloorPlan } from '../types/floorPlan';
+import type { TmjObject } from '../types/tmj';
+import type { WorldSet, WorldSetNode } from '../types/worldSet';
+
+const box = (id: number, type: string, x0: number, y0: number, x1: number, y1: number, extra: Partial<TmjObject> = {}): TmjObject => ({
+  id, name: `${type} ${id}`, type, x: x0, y: y0, width: 0, height: 0, visible: true,
+  polygon: [{ x: 0, y: 0 }, { x: x1 - x0, y: 0 }, { x: x1 - x0, y: y1 - y0 }, { x: 0, y: y1 - y0 }], ...extra,
+});
+const refines = (key: string) => ({ properties: [{ name: 'refines', type: 'string' as const, value: key }] });
+const grid = (mpu: number, objects: TmjObject[], layerVisible = true): MapSource => ({
+  mpu,
+  map: {
+    orientation: 'orthogonal', width: 20, height: 20, tilewidth: 10, tileheight: 10, nextlayerid: 3, nextobjectid: 50, tilesets: [], metersPerUnit: mpu,
+    layers: [{ type: 'objectgroup', id: 2, name: 'Buildings', visible: layerVisible, opacity: 1, offsetx: 0, offsety: 0, color: '#fff', objects }],
+  },
+});
+const node = (mapName: string, parentMapName: string | null): WorldSetNode => ({ mapName, parentMapName, parentAnchor: parentMapName ? { col: 5, row: 5 } : null, z: 0 });
+// The town covers land px 40..60, the ward town px 40..60: ten times the detail each time
+const nodes = [node('land', null), node('town', 'land'), node('ward', 'town')];
+const both = { above: true, below: true };
+
+function open(name: string, sources: Record<string, MapSource>, plans: FloorPlan[] = []) {
+  const related = relatedMaps(name, nodes, (n) => sources[n]);
+  const map = sources[name].map, rect = mapExtent(map);
+  const ghosts = ghostShapes(related, rect, 0, plans);
+  const across = (shown = both, editing = false) => shapesAcross(name, map, related, rect, 0, ghosts, shown, editing);
+  return { map, related, rect, ghosts, across, keys: (shown = both, editing = false) => across(shown, editing).ghosts.map((g) => g.ghost.key) };
+}
+
+describe('shapes from other maps', () => {
+  const sources = {
+    land: grid(100, [box(1, 'field', 0, 0, 45, 45), box(2, 'field', 100, 100, 120, 120), box(3, 'barn', 50, 50, 51, 51, { visible: false })]),
+    town: grid(10, []),
+    ward: grid(1, [box(4, 'house', 0, 0, 100, 50)], false),
+  };
+
+  it('are placed on the open map; those elsewhere and those hidden by themselves are left out', () => {
+    const { ghosts, rect } = open('town', sources);
+    expect(ghosts.map((g) => g.key)).toEqual(['land#1', 'ward#4']);
+    expect(ghosts[0].copies[0].bounds.x1).toBeCloseTo(50);
+    expect(ghosts[0].clipTo).toEqual(rect);
+    expect(ghosts[1].copies[0].bounds.x0).toBeCloseTo(40);
+    expect(ghosts[1].copies[0].bounds.x1).toBeCloseTo(50);
+    expect(ghosts[1].clipTo.x1).toBeCloseTo(60); // its own map's area
+  });
+
+  it('one from above that covers the whole open map is left out', () => {
+    expect(open('town', { ...sources, land: grid(100, [box(1, 'field', 0, 0, 200, 200), box(2, 'field', 0, 0, 59, 200)]), ward: grid(1, []) }).keys()).toEqual(['land#2']);
+  });
+
+  it('follow the groups', () => {
+    const { keys } = open('town', sources);
+    expect(keys({ above: false, below: true })).toEqual(['ward#4']);
+    expect(keys({ above: true, below: false })).toEqual(['land#1']);
+  });
+});
+
+describe('a shape refined on a more detailed map', () => {
+  // The town's house 10 straddles the ward's west edge (px 40); the ward's 20 refines it
+  const sources = {
+    land: grid(100, []),
+    town: grid(10, [box(10, 'house', 38, 44, 44, 48), box(11, 'house', 10, 10, 20, 20)]),
+    ward: grid(1, [box(20, 'house', -20, 40, 40, 80, refines('town#10'))]),
+  };
+
+  it("on the original's map: hidden inside the refining map's area, where the refined one shows", () => {
+    const { across } = open('town', sources);
+    const { ghosts, hidden } = across();
+    expect(ghosts.map((g) => g.ghost.key)).toEqual(['ward#20']);
+    expect([...hidden.keys()]).toEqual([10]);
+    expect(hidden.get(10)![0].x0).toBeCloseTo(40);
+    expect(hidden.get(10)![0].x1).toBeCloseTo(60);
+  });
+
+  it("with that map's shapes hidden, the original shows itself", () => {
+    const { ghosts, hidden } = open('town', sources).across({ above: true, below: false });
+    expect(ghosts).toEqual([]);
+    expect(hidden.size).toBe(0);
+  });
+
+  it("while editing shapes, the open map's own version shows and the refined one doesn't", () => {
+    const { ghosts, hidden } = open('town', sources).across(both, true);
+    expect(ghosts).toEqual([]);
+    expect(hidden.size).toBe(0);
+  });
+
+  it('on the refining map: its own shows, not the original', () => {
+    expect(open('ward', sources).keys()).toEqual([]);
+  });
+
+  it('on a map further up: each version shows on its side of the edge', () => {
+    const { ghosts, hidden } = open('land', sources).across();
+    expect(hidden.size).toBe(0);
+    const town10 = ghosts.find((g) => g.ghost.key === 'town#10')!;
+    expect(town10.exclude[0].x0).toBeCloseTo(44); // town px 40
+    expect(ghosts.find((g) => g.ghost.key === 'ward#20')!.ghost.clipTo.x0).toBeCloseTo(44);
+    expect(ghosts.find((g) => g.ghost.key === 'town#11')!.exclude).toEqual([]);
+  });
+
+  it('a copy hidden by itself replaces nothing', () => {
+    const s = { ...sources, ward: grid(1, [box(20, 'house', -20, 40, 40, 80, { ...refines('town#10'), visible: false })]) };
+    expect(open('town', s).across().hidden.size).toBe(0);
+  });
+
+  it('a version of a version counts while editing too', () => {
+    const s = {
+      land: grid(100, [box(1, 'field', 42, 42, 58, 58)]),
+      town: grid(10, [box(10, 'field', 20, 20, 180, 180, refines('land#1'))]),
+      ward: grid(1, [box(20, 'field', 0, 0, 200, 200, refines('town#10')), box(21, 'house', 5, 5, 50, 50)]),
+    };
+    expect(open('land', s).keys(both, true)).toEqual(['ward#21']);
+    expect(open('land', s).keys()).toEqual(['town#10', 'ward#20', 'ward#21']);
+  });
+});
+
+describe('drawing', () => {
+  function recorder() {
+    const calls: string[] = [];
+    const ctx = new Proxy({ canvas: { width: 500, height: 500 }, measureText: () => ({ width: 5 }) } as Record<string, unknown>, {
+      get: (t, k: string) => t[k] ?? ((...a: unknown[]) => { calls.push(k === 'clip' || k === 'fillText' ? `${k}:${a[0] ?? ''}` : k); }),
+      set: (t, k: string, v) => { t[k] = v; return true; },
+    });
+    return { ctx: ctx as unknown as CanvasRenderingContext2D, calls, count: (k: string) => calls.filter((c) => c.startsWith(k)).length };
+  }
+  const sources = { land: grid(100, []), town: grid(10, []), ward: grid(1, [box(1, 'house', 0, 0, 100, 100), box(2, 'shed', 150, 150, 152, 152)]) };
+
+  it('leaves out specks and what is out of view', () => {
+    const { across } = open('town', sources);
+    const at = (zoom: number, pan = { x: 0, y: 0 }) => { const r = recorder(); drawGhostShapes(r.ctx, across().ghosts, { zoom, pan }, 0.5); return r.count('stroke') - r.count('strokeText'); };
+    expect(at(1)).toBe(1);   // the shed is 0.2 px
+    expect(at(8)).toBe(1);   // still under 3 px
+    expect(at(20)).toBe(0);  // both beyond the canvas
+    expect(at(20, { x: -800, y: -800 })).toBe(2);
+    expect(at(0.2)).toBe(0);
+  });
+
+  it("an own shape's outline and name are kept out of the hidden area", () => {
+    const o = box(1, 'house', 0, 0, 100, 100), area = { x0: 0, y0: 0, x1: 60, y1: 100 };
+    const r = recorder();
+    drawObjectShape(r.ctx, o, 4, 1, [area]);
+    expect(r.calls).toContain('clip:evenodd');
+    drawObjectNames(r.ctx, [o], 1, undefined, new Map([[1, [area]]]));
+    expect(r.count('fillText')).toBe(0);
+    drawObjectNames(r.ctx, [o], 1, undefined, new Map([[1, [{ ...area, x1: 40 }]]]));
+    expect(r.count('fillText')).toBe(1);
+  });
+});
+
+describe('copying a shape to the open map', () => {
+  const plan: FloorPlan = { name: 'House A', type: 'house', outline: [{ outer: [[-5, -5], [15, -5], [15, 5], [-5, 5]], holes: [] }] } as unknown as FloorPlan;
+  function load(sources: Record<string, MapSource>, name = 'ward') {
+    const { map, related, rect } = open(name, sources);
+    useMapStore.setState({ mapData: map, mapName: name, mapWorldSet: 'ws', activeLayerIndex: 0, past: [], future: [], selectedTool: 'shapes', zoom: 1 });
+    useWorldSetStore.setState({ activeWorldSetName: 'ws', activeWorldSet: { name: 'ws', nodes } as unknown as WorldSet, floorPlans: [plan] });
+    useCrossScaleStore.getState().setRelated(surfaceKey('ws', name), related, [], rect);
+  }
+  const store = () => useMapStore.getState();
+  const click = (x: number, y: number) => { shapeTool.onPress(0, 0, store(), { x, y }); shapeTool.onRelease!(store()); };
+  beforeEach(() => {
+    const v = useViewStore.getState();
+    v.selectShape(null); v.setShapeMode('select'); v.setShowAbove(true); v.setShowShapesAbove(true);
+  });
+
+  it('a click selects the faded shape; Copy to this map links the copy, in one undo step', () => {
+    load({ land: grid(100, []), town: grid(10, [box(10, 'house', 38, 44, 48, 48, { properties: [{ name: 'stories', type: 'int', value: 2 }] })]), ward: grid(1, []) });
+    expect(shapeTool.picks!(store(), { x: 20, y: 60 })).toBe(true);
+    click(20, 60);
+    expect(useViewStore.getState().selectedGhost).toBe('town#10');
+    const id = copyGhostShape(store(), ghostShapesNow()[0])!;
+    const [copy] = readShapes(store().mapData!);
+    expect(copy.id).toBe(id);
+    expect([copy.name, copy.type]).toEqual(['house 10', 'house']);
+    expect(Math.min(...copy.points.map((p) => p.x))).toBeCloseTo(-20); // all of it, past the edge too
+    expect(copy.object.properties?.map((p) => p.name)).toEqual(['stories', 'refines']);
+    expect(refinesOf(copy.object)).toEqual({ map: 'town', id: 10 });
+    expect([useViewStore.getState().selectedShapeId, useViewStore.getState().selectedGhost]).toEqual([id, null]);
+    store().undo();
+    expect(readShapes(store().mapData!)).toEqual([]);
+  });
+
+  it('a copy of a floor plan stays one, in the same place', () => {
+    const town = grid(10, [{ id: 10, name: 'Mill', type: 'house', x: 0, y: 0, width: 0, height: 0, visible: true, ...planCopy(plan, 1, { x: 50, y: 50 }, { plan: 'House A', mirror: true, rotation: 90 })! }]);
+    load({ land: grid(100, []), town, ward: grid(1, []) });
+    const [ghost] = ghostShapesNow();
+    expect(whyNotCopied(store(), ghost)).toBeNull();
+    copyGhostShape(store(), ghost);
+    const [copy] = readShapes(store().mapData!);
+    expect(copy.name).toBe('Mill');
+    expect(copy.object.rotation).toBe(90);
+    expect(copyCentre(copy.object).x).toBeCloseTo(100);
+    expect(copy.object.properties!.map((p) => p.name)).toEqual(['floorplan', 'mirror', 'refines']);
+    // Turned a quarter, it's 10 m wide: at this map's ten pixels per meter
+    const xs = polygonPoints(copy.object).map((p) => p.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(100);
+    useWorldSetStore.setState({ floorPlans: [] });
+    expect(whyNotCopied(store(), ghost)).toMatch(/isn't in the library/);
+  });
+
+  it("a click means this map's shape when both are about the same size, the other map's when it's much smaller", () => {
+    load({ land: grid(100, []), town: grid(10, [box(10, 'house', 44, 44, 48, 48)]), ward: grid(1, [box(20, 'house', 38, 38, 82, 82)]) });
+    click(60, 60);
+    expect(useViewStore.getState().selectedShapeId).toBe(20);
+    useViewStore.getState().selectShape(null);
+    load({ land: grid(100, []), town: grid(10, [box(10, 'house', 44, 44, 48, 48)]), ward: grid(1, [box(20, 'field', 0, 0, 200, 200)]) });
+    click(60, 60);
+    expect([useViewStore.getState().selectedShapeId, useViewStore.getState().selectedGhost]).toEqual([null, 'town#10']);
+    expect(shapeKey('Escape', store())).toBe(true);
+    expect(useViewStore.getState().selectedGhost).toBeNull();
+  });
+
+  it("hidden shapes aren't clicked", () => {
+    load({ land: grid(100, []), town: grid(10, [box(10, 'house', 44, 44, 48, 48)]), ward: grid(1, []) });
+    useViewStore.getState().setShowShapesAbove(false);
+    expect(shapeTool.picks!(store(), { x: 60, y: 60 })).toBe(false);
+  });
+
+  it('a courtyard is not part of the building', () => {
+    const { across } = open('ward', { land: grid(100, []), town: grid(10, [box(10, 'house', 42, 42, 58, 58)]), ward: grid(1, []) });
+    const [g] = across().ghosts;
+    const ring = [{ x: 90, y: 90 }, { x: 110, y: 90 }, { x: 110, y: 110 }, { x: 90, y: 110 }];
+    const holed = { ...g, ghost: { ...g.ghost, copies: [{ ...g.ghost.copies[0], rings: [g.ghost.copies[0].rings[0], ring] }] } };
+    expect(ghostShapeAt([holed], { x: 100, y: 100 })).toBeNull();
+    expect(ghostShapeAt([holed], { x: 40, y: 40 })?.ghost.key).toBe('town#10');
+  });
+});

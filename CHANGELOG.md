@@ -18,6 +18,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   **Maps above** and **Maps below**, so a kingdom's border drawn on the continent shows on the maps
   inside it, and a child map's regions show inside its footprint: faint, dashed outlines with their
   names, in the same color on every map.
+- **Buildings and other shapes across maps** (issue #82): a **Shapes** row under **Maps above** and
+  **Maps below** draws the shapes of the maps around this one, faded. With the Shapes tool, click one
+  from a map above and **Copy to this map** to draw it in more detail: the copy is linked to the
+  original and replaces it inside this map's area, as roads and rivers do. Floor plan copies stay
+  copies of their plan.
 
 ### Changed
 - **A bigger status bar**: larger text and buttons, easier to read on a desktop.

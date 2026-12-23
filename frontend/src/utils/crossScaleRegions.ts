@@ -56,6 +56,11 @@ export function clipShape(points: Pt[], r: Rect): Pt[] {
   return out;
 }
 
+/** Whether a closed shape holds all of `r`. */
+export function coversRect(points: Pt[], r: Rect): boolean {
+  return shapeArea(clipShape(points, r)) > (r.x1 - r.x0) * (r.y1 - r.y0) * (1 - 1e-6);
+}
+
 /** The regions of a map except those hidden by themselves (in Tiled); a hidden layer's count, as its lines do. */
 function _regions(map: TmjMap) {
   const hidden = new Set(map.layers.flatMap((l) => (isObjectLayer(l) ? l.objects.filter((o) => o.visible === false).map((o) => o.id) : [])));
@@ -75,9 +80,9 @@ export function ghostRegions(related: RelatedMap[], openRect: Rect, turn = 0): G
       const copies = (above ? shiftsOnto(turn, x0, x1, openRect.x0, openRect.x1) : [0]).flatMap((s) => {
         const points = shifted(placed, s);
         if (!above) return [{ points, label: labelPoint(points) }];
-        const part = clipShape(points, openRect), area = shapeArea(part);
-        if (area < whole * 1e-6) return []; // beside the open map
-        if (area > whole * (1 - 1e-6)) covers = true;
+        const part = clipShape(points, openRect);
+        if (shapeArea(part) < whole * 1e-6) return []; // beside the open map
+        if (coversRect(points, openRect)) covers = true;
         return [{ points, label: labelPoint(part) }];
       });
       if (copies.length) out.push({ key: lineKey(source.name, r.id), source, name: r.name.trim(), copies, clipTo: above ? openRect : null, covers });

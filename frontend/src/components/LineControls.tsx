@@ -17,7 +17,7 @@ import { describeRefinement } from '../utils/lineFit';
 import { linePoints as _pts } from '../utils/lines';
 
 /** "parent", "grandparent", "child map"… for a related map's depth. */
-function _relation(depth: number): string {
+export function relation(depth: number): string {
   if (depth === -1) return 'parent';
   if (depth === -2) return 'grandparent';
   if (depth < 0) return `ancestor (${-depth} levels up)`;
@@ -26,7 +26,7 @@ function _relation(depth: number): string {
 }
 
 /** A map name with an Open button. */
-const MapLink: React.FC<{ name: string; onOpen: (name: string) => void }> = ({ name, onOpen }) => (
+export const MapLink: React.FC<{ name: string; onOpen: (name: string) => void }> = ({ name, onOpen }) => (
   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginRight: 6 }}>
     {name}
     <button className="btn-secondary" style={{ fontSize: 10, padding: '0 5px' }} onClick={() => onOpen(name)}>Open</button>
@@ -124,7 +124,7 @@ export const LineControls: React.FC<{ kind: LineKind }> = ({ kind }) => {
         return (
           <div style={{ borderTop: '1px solid #333', paddingTop: 4 }}>
             <div style={{ color: '#aaa', marginBottom: 4 }}>
-              From {_relation(ghost.source.depth)} <strong>{ghost.source.name}</strong> (read-only)
+              From {relation(ghost.source.depth)} <strong>{ghost.source.name}</strong> (read-only)
             </div>
             <div style={{ marginBottom: 4 }}>{ghost.object.name || <span style={{ color: '#888' }}>(unnamed)</span>} · {gcls.cls.name}</div>
             {ancestor && (

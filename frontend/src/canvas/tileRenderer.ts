@@ -11,7 +11,7 @@ import type { LocationKind } from '../data/locationKinds';
 import { isLocation, readGroupRules, readLocation } from '../utils/locations';
 import type { GroupRule } from '../utils/locations';
 import { polygonPoints } from '../utils/shapes';
-import type { LineStyleFn } from './lineRenderer';
+import type { LineRect, LineStyleFn } from './lineRenderer';
 import { CONTOUR_TYPE } from '../utils/lines';
 import { CEILING_TYPE } from '../utils/ceilings';
 import { isRegion, labelPoint } from '../utils/regions';
@@ -19,12 +19,15 @@ import { WORLD_ORIGIN_TYPE } from '../utils/worldCoords';
 import type { TmjMap, TmjTileLayer, TmjObjectLayer } from '../types/tmj';
 import { isTileLayer, isObjectLayer } from '../types/tmj';
 import type { ViewState } from './canvasUtils';
-import { getTileInfo, hexToRgba, isPointObject, objectColor } from './canvasUtils';
+import { clipOut, getTileInfo, hexToRgba, isPointObject, objectColor } from './canvasUtils';
 import { upright } from './mirrorView';
 import { MIN_SYMBOL_CELL_PX, symbolInk, symbolStamp, tileSymbol } from './terrainSymbols';
 
 const BACKGROUND = '#141414';
 const GRID_COLOR = 'rgba(0,0,0,0.27)';
+
+/** Areas (map pixels) where objects aren't drawn, by object ID. */
+export type HiddenShapes = ReadonlyMap<number, LineRect[]>;
 
 export interface RenderOptions {
   view: ViewState;
@@ -44,6 +47,8 @@ export interface RenderOptions {
   locationKinds?: LocationKind[];
   /** Sample roll (#85): the locations it doesn't use, drawn faded. */
   unusedLocations?: ReadonlySet<number>;
+  /** Shapes hidden in some areas, by ID: a more detailed map's versions show there (#82). */
+  hiddenShapes?: HiddenShapes;
   /**
    * Draw only part of the map, without clearing the canvas: the tile layers, or what goes
    * over them (the hook, object layers and grid). For a world that wraps, drawn once per
@@ -85,7 +90,7 @@ export function renderTileMap(
       if (isTileLayer(layer)) {
         drawTileLayer(ctx, map, layer, view, onImageLoad, !!showSymbols);
       } else if (isObjectLayer(layer)) {
-        drawObjectLayer(ctx, layer, map.tilewidth, zoom, kinds, rules, lineStyle, options.unusedLocations);
+        drawObjectLayer(ctx, layer, map.tilewidth, zoom, kinds, rules, lineStyle, options.unusedLocations, options.hiddenShapes);
       }
       ctx.globalAlpha = 1;
     }
@@ -171,6 +176,7 @@ function drawObjectLayer(
   rules: Record<string, GroupRule>,
   lineStyle?: LineStyleFn,
   unused?: ReadonlySet<number>,
+  hidden?: HiddenShapes,
 ): void {
   for (const obj of layer.objects) {
     if (!obj.visible || isEditorDrawn(obj) || planOf(obj) !== null) continue; // copies of floor plans: copyRenderer.ts
@@ -180,9 +186,9 @@ function drawObjectLayer(
       continue;
     }
     if (drawIfLocation(ctx, obj, kinds, rules, zoom, unused?.has(obj.id))) continue;
-    drawObjectShape(ctx, obj, Math.max(4, tileW / 4), zoom);
+    drawObjectShape(ctx, obj, Math.max(4, tileW / 4), zoom, hidden?.get(obj.id));
   }
-  drawObjectNames(ctx, layer.objects, zoom, kinds);
+  drawObjectNames(ctx, layer.objects, zoom, kinds, hidden);
 }
 
 /** How faded a location a sample roll doesn't use is drawn. */
@@ -213,7 +219,7 @@ export function isEditorDrawn(obj: TmjObjectLayer['objects'][0]): boolean {
 }
 
 /** Name font for area objects: a little smaller than region names, so regions stand out. */
-const _NAME_FONT = "500 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+export const NAME_FONT = "500 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
 /** Room left around a name inside its shape, in screen pixels. */
 const _NAME_MARGIN_PX = 4;
 /** The least on-screen height a shape needs for its name. */
@@ -231,6 +237,7 @@ export function drawObjectNames(
   objects: TmjObjectLayer['objects'],
   zoom: number,
   kinds: LocationKind[] = BUILTIN_LOCATION_KINDS,
+  hidden?: HiddenShapes,
 ): void {
   let fontSet = false;
   for (const obj of objects) {
@@ -251,28 +258,33 @@ export function drawObjectNames(
       h = obj.height;
       at = { x: obj.x + w / 2, y: obj.y + h / 2 };
     }
-    if (h * zoom < _NAME_MIN_HEIGHT_PX) continue;
+    if (hidden?.get(obj.id)?.some((r) => at.x >= r.x0 && at.x <= r.x1 && at.y >= r.y0 && at.y <= r.y1)) continue;
     if (!fontSet) {
-      ctx.font = _NAME_FONT;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
+      ctx.font = NAME_FONT;
       fontSet = true;
     }
-    if (ctx.measureText(name).width > w * zoom - 2 * _NAME_MARGIN_PX) continue;
-    ctx.lineWidth = 3;
-    ctx.lineJoin = 'round'; // no spikes on letters like "w"
-    ctx.strokeStyle = 'rgba(0,0,0,0.8)';
-    ctx.fillStyle = _lighten(objectColor(obj.type));
-    upright(ctx, at.x * zoom, () => {
-      ctx.strokeText(name, at.x * zoom, at.y * zoom);
-      ctx.fillText(name, at.x * zoom, at.y * zoom);
-    });
+    drawFittedName(ctx, name, objectColor(obj.type), at, w, h, zoom);
   }
   if (fontSet) {
     ctx.textAlign = 'start';
     ctx.textBaseline = 'alphabetic';
     ctx.lineJoin = 'miter';
   }
+}
+
+/** Draws a shape's name at `at` in the font set, if it fits a shape `w` by `h` (all in map pixels) at this zoom. */
+export function drawFittedName(ctx: CanvasRenderingContext2D, name: string, color: string, at: { x: number; y: number }, w: number, h: number, zoom: number): void {
+  if (h * zoom < _NAME_MIN_HEIGHT_PX || ctx.measureText(name).width > w * zoom - 2 * _NAME_MARGIN_PX) return;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round'; // no spikes on letters like "w"
+  ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+  ctx.fillStyle = _lighten(color);
+  upright(ctx, at.x * zoom, () => {
+    ctx.strokeText(name, at.x * zoom, at.y * zoom);
+    ctx.fillText(name, at.x * zoom, at.y * zoom);
+  });
 }
 
 /** A type colour mixed halfway to white, for text over a dark outline. */
@@ -287,13 +299,14 @@ function _lighten(color: string): string {
  * Draw one object that isn't a line: a point as a filled circle of `pointRadius` map
  * pixels with its initial; an ellipse, polygon or rectangle as a translucent fill with an
  * outline, coloured by type; a tile object as a small square. Shared by the square and
- * hex renderers.
+ * hex renderers. A polygon isn't drawn inside `hidden` areas.
  */
 export function drawObjectShape(
   ctx: CanvasRenderingContext2D,
   obj: TmjObjectLayer['objects'][0],
   pointRadius: number,
   zoom: number,
+  hidden: LineRect[] = [],
 ): void {
   const color = objectColor(obj.type);
   ctx.strokeStyle = color;
@@ -323,11 +336,13 @@ export function drawObjectShape(
     ctx.fillStyle = hexToRgba(color, 0.24);
     // Tiled turns a polygon about its position by `rotation` degrees
     const pts = polygonPoints(obj);
+    if (hidden.length) { ctx.save(); clipOut(ctx, hidden, zoom); }
     ctx.beginPath();
     pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x * zoom, p.y * zoom) : ctx.lineTo(p.x * zoom, p.y * zoom)));
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    if (hidden.length) ctx.restore();
   } else if (obj.gid !== undefined) {
     // Tile object — small filled square
     const s = Math.max(6, pointRadius * 4 / 3) * zoom;

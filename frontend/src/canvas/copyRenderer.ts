@@ -7,7 +7,8 @@ import type { TmjMap, TmjObject } from '../types/tmj';
 import { isObjectLayer } from '../types/tmj';
 import type { FloorPlan } from '../types/floorPlan';
 import { copyRings, planOf } from '../utils/planCopies';
-import { hexToRgba, objectColor } from './canvasUtils';
+import { clipOut, hexToRgba, objectColor } from './canvasUtils';
+import type { HiddenShapes } from './tileRenderer';
 
 /** Draws one copy; `ctx` is moved by the pan, map pixels scale by `zoom`. */
 export function drawCopy(ctx: CanvasRenderingContext2D, o: TmjObject, plan: FloorPlan | undefined, ppm: number | null, zoom: number): void {
@@ -26,8 +27,8 @@ export function drawCopy(ctx: CanvasRenderingContext2D, o: TmjObject, plan: Floo
   ctx.setLineDash([]);
 }
 
-/** Draws the map's shown copies, bottom layer first. */
-export function drawCopies(ctx: CanvasRenderingContext2D, map: TmjMap, plans: FloorPlan[], ppm: number | null, zoom: number): void {
+/** Draws the map's shown copies, bottom layer first, except inside `hidden` areas (by object ID). */
+export function drawCopies(ctx: CanvasRenderingContext2D, map: TmjMap, plans: FloorPlan[], ppm: number | null, zoom: number, hidden?: HiddenShapes): void {
   const byName = new Map(plans.map((p) => [p.name, p]));
   ctx.save();
   for (const layer of map.layers) {
@@ -35,7 +36,11 @@ export function drawCopies(ctx: CanvasRenderingContext2D, map: TmjMap, plans: Fl
     ctx.globalAlpha = layer.opacity;
     for (const o of layer.objects) {
       const name = o.visible === false ? null : planOf(o);
-      if (name !== null) drawCopy(ctx, o, byName.get(name), ppm, zoom);
+      if (name === null) continue;
+      const areas = hidden?.get(o.id);
+      if (areas) { ctx.save(); clipOut(ctx, areas, zoom); }
+      drawCopy(ctx, o, byName.get(name), ppm, zoom);
+      if (areas) ctx.restore();
     }
   }
   ctx.restore();

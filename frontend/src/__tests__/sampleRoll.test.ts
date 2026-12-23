@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { chooseLocations, unusedLocations } from '../utils/locationChoice';
 import { readLocations } from '../utils/locations';
-import { drawIfLocation } from '../canvas/tileRenderer';
+import { drawIfLocation, renderTileMap } from '../canvas/tileRenderer';
+import { renderHexMap } from '../canvas/hexRenderer';
 import { BUILTIN_LOCATION_KINDS } from '../data/locationKinds';
 import { useViewStore } from '../store/viewStore';
 import type { TmjMap, TmjObject } from '../types/tmj';
@@ -45,12 +46,38 @@ describe('sample roll', () => {
         : k === 'arc' || k === 'fillText' ? () => alphas.push(alpha) : () => {}),
       set: (_t, k, v) => { if (k === 'globalAlpha') alpha = v; return true; },
     }) as unknown as CanvasRenderingContext2D;
-    drawIfLocation(ctx, map.layers[0].type === 'objectgroup' ? map.layers[0].objects[1] : obj({}), BUILTIN_LOCATION_KINDS, 1, true);
+    drawIfLocation(ctx, map.layers[0].type === 'objectgroup' ? map.layers[0].objects[1] : obj({}), BUILTIN_LOCATION_KINDS, {}, 1, true);
     expect(Math.max(...alphas)).toBeCloseTo(0.2);
     alphas.length = 0;
-    drawIfLocation(ctx, map.layers[0].type === 'objectgroup' ? map.layers[0].objects[1] : obj({}), BUILTIN_LOCATION_KINDS, 1);
+    drawIfLocation(ctx, map.layers[0].type === 'objectgroup' ? map.layers[0].objects[1] : obj({}), BUILTIN_LOCATION_KINDS, {}, 1);
     expect(Math.max(...alphas)).toBe(1);
   });
+
+  it.each([['square', renderTileMap, map], ['hex', renderHexMap, { ...map, orientation: 'hexagonal' as const, staggeraxis: 'x' as const, staggerindex: 'odd' as const, hexsidelength: 8 }]] as const)(
+    'outlines are dashed by the chance the list shows, %s', (_n, render, base) => {
+      // One location drawn on a map with these group rules: is its marker dashed?
+      const dashed = (chance: number, rules: object) => {
+        const props = [...group('G'), { name: 'chance', type: 'float' as const, value: chance }];
+        const m = {
+          ...base, properties: [{ name: 'locationGroups', type: 'string' as const, value: JSON.stringify(rules) }],
+          layers: [{ ...map.layers[0], objects: [obj({ id: 1, type: 'chest', point: true, properties: props })] }],
+        } as TmjMap;
+        const dashes: number[][] = [];
+        const ctx = new Proxy({}, {
+          get: (_t, k) => (k === 'globalAlpha' ? 1 : k === 'canvas' ? { width: 100, height: 100 } : k === 'setLineDash' ? (d: number[]) => dashes.push(d)
+            : k === 'measureText' ? () => ({ width: 1 }) : () => {}),
+          set: () => true,
+        }) as unknown as CanvasRenderingContext2D;
+        render(ctx, m, { view: { zoom: 1, pan: { x: 0, y: 0 } }, showGrid: false, onImageLoad: () => undefined });
+        expect(dashes.length).toBeGreaterThan(0);
+        return dashes.some((d) => d.length > 0);
+      };
+      expect(dashed(1, { G: { together: 0.5 } })).toBe(true); // 100% itself, in a 50% group
+      expect(dashed(0.2, { G: { together: 1 } })).toBe(false); // 20% itself, in a group always used
+      expect(dashed(0, { G: { together: 1 } })).toBe(true); // switched off
+      expect(dashed(0.2, {})).toBe(true); // the group uses some: its own chance
+      expect(dashed(1, {})).toBe(false);
+    });
 
   it('the roll starts off; Roll again steps through the seed; turning it on or a new seed starts over', () => {
     const v = () => useViewStore.getState();

@@ -1,13 +1,13 @@
 /**
  * Drawing prop locations (#85): the footprint (when it has one) in the kind's colour, a
- * round marker with the kind's icon, and an arrow the way it faces. A location used only
- * by chance has dashed outlines; one in a group has a ring in the group's colour. A plain
+ * round marker with the kind's icon, and an arrow the way it faces. A location shown with a
+ * chance below 100% (shownChance) has dashed outlines; one in a group has a ring in the group's colour. A plain
  * point with nothing set keeps the simple marker drawn for points (drawObjectShape).
  */
 
 import type { LocationKind } from '../data/locationKinds';
-import type { Location } from '../utils/locations';
-import { facingPoint, footprintCorners } from '../utils/locations';
+import type { GroupRule, Location } from '../utils/locations';
+import { facingPoint, footprintCorners, shownChance } from '../utils/locations';
 import { regionHue } from '../utils/regions';
 import { objectColor } from './canvasUtils';
 
@@ -31,10 +31,10 @@ export function isPlainLocation(loc: Location, kind: LocationKind | null): boole
   return !kind && loc.chance === 1 && !loc.group && !loc.facing;
 }
 
-export function drawLocation(ctx: CanvasRenderingContext2D, loc: Location, kind: LocationKind | null, zoom: number): void {
+export function drawLocation(ctx: CanvasRenderingContext2D, loc: Location, kind: LocationKind | null, rules: Record<string, GroupRule>, zoom: number): void {
   const color = kind?.color ?? objectColor(loc.type);
   const cx = loc.x * zoom, cy = loc.y * zoom;
-  const dash = loc.chance < 1 ? [4, 3] : [];
+  const dash = shownChance(loc, rules) < 1 ? [4, 3] : [];
   ctx.save();
   const corners = footprintCorners(loc);
   if (corners) {

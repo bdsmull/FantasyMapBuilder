@@ -8,7 +8,8 @@ import { drawLine } from './lineRenderer';
 import { drawLocation, isPlainLocation } from './locationRenderer';
 import { BUILTIN_LOCATION_KINDS, kindFor } from '../data/locationKinds';
 import type { LocationKind } from '../data/locationKinds';
-import { isLocation, readLocation } from '../utils/locations';
+import { isLocation, readGroupRules, readLocation } from '../utils/locations';
+import type { GroupRule } from '../utils/locations';
 import { polygonPoints } from '../utils/shapes';
 import type { LineStyleFn } from './lineRenderer';
 import { CONTOUR_TYPE } from '../utils/lines';
@@ -61,6 +62,7 @@ export function renderTileMap(
 ): void {
   const { view, showGrid, showSymbols, onImageLoad, afterTileLayers, lineStyle, part } = options;
   const kinds = options.locationKinds ?? BUILTIN_LOCATION_KINDS;
+  const rules = readGroupRules(map);
   const { zoom, pan } = view;
 
   if (!part) {
@@ -82,7 +84,7 @@ export function renderTileMap(
       if (isTileLayer(layer)) {
         drawTileLayer(ctx, map, layer, view, onImageLoad, !!showSymbols);
       } else if (isObjectLayer(layer)) {
-        drawObjectLayer(ctx, layer, map.tilewidth, zoom, kinds, lineStyle, options.unusedLocations);
+        drawObjectLayer(ctx, layer, map.tilewidth, zoom, kinds, rules, lineStyle, options.unusedLocations);
       }
       ctx.globalAlpha = 1;
     }
@@ -165,6 +167,7 @@ function drawObjectLayer(
   tileW: number,
   zoom: number,
   kinds: LocationKind[],
+  rules: Record<string, GroupRule>,
   lineStyle?: LineStyleFn,
   unused?: ReadonlySet<number>,
 ): void {
@@ -175,7 +178,7 @@ function drawObjectLayer(
       if (style) drawLine(ctx, obj, zoom, style.cls, style.pixelsPerMeter, { exclude: style.exclude });
       continue;
     }
-    if (drawIfLocation(ctx, obj, kinds, zoom, unused?.has(obj.id))) continue;
+    if (drawIfLocation(ctx, obj, kinds, rules, zoom, unused?.has(obj.id))) continue;
     drawObjectShape(ctx, obj, Math.max(4, tileW / 4), zoom);
   }
   drawObjectNames(ctx, layer.objects, zoom, kinds);
@@ -189,11 +192,11 @@ const _UNUSED_ALPHA = 0.2;
  * points with nothing set, which draw as before (drawObjectShape). `faded`: one a sample roll
  * doesn't use. (Plain points have chance 1 and no group, so every roll uses them.)
  */
-export function drawIfLocation(ctx: CanvasRenderingContext2D, obj: TmjObjectLayer['objects'][0], kinds: LocationKind[], zoom: number, faded = false): boolean {
+export function drawIfLocation(ctx: CanvasRenderingContext2D, obj: TmjObjectLayer['objects'][0], kinds: LocationKind[], rules: Record<string, GroupRule>, zoom: number, faded = false): boolean {
   if (!drawsAsLocation(obj, kinds)) return false;
   ctx.save();
   if (faded) ctx.globalAlpha *= _UNUSED_ALPHA;
-  drawLocation(ctx, readLocation(obj, 0), kindFor(obj.type, kinds), zoom);
+  drawLocation(ctx, readLocation(obj, 0), kindFor(obj.type, kinds), rules, zoom);
   ctx.restore();
   return true;
 }

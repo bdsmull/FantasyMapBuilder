@@ -145,5 +145,7 @@ A web-based tile map editor for fantasy RPG worldbuilding, accessible from deskt
 
 - Work is tracked in **GitHub issues** (`bdsmull/FantasyMapBuilder`); larger features are split into numbered phases within an issue (e.g. "#8 phase 3d").
 - One branch per change (`feat/…`, `fix/…`), merged to `main` by pull request.
+- Before opening a pull request, have the branch reviewed with the `second-opinion` skill or command, where it's installed: a local model reviews it without using Claude credits. Give it the request and the base (for a stacked PR, the branch below), not your reasoning. Check each finding against the code, fix the real ones, and add a short **Second opinion** section to the PR description: what it found that you fixed, and anything still in doubt. Skip it for changes with no code, such as typo fixes.
+- The `adversarial-reviewer` agent is a more thorough review that uses a lot of Claude credits: run it only when Brad asks for it. Give it the same request and base, send fixes and rebuttals back to the same agent for at most two rounds, and add an **Adversarial review** section to the PR. If it isn't available by name, start a new session on a branch that has the agent file, since agents load when a session starts.
 - Every user-visible change adds an entry under **Unreleased** in `CHANGELOG.md` and updates the relevant page in `docs/`.
 - The GSD planning workflow is retired. `.planning/` is kept only as a historical record of the v1.0 World Sets milestone; don't update it or plan from it.

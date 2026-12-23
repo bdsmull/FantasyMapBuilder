@@ -224,6 +224,15 @@ export function groupRule(rules: Record<string, GroupRule>, group: string): Grou
   return rules[group] ?? DEFAULT_GROUP_RULE;
 }
 
+/**
+ * The chance a location is shown with: in a group used all together, the group's, unless its own
+ * is 0% (switched off: never used); otherwise its own.
+ */
+export function shownChance(loc: Location, rules: Record<string, GroupRule>): number {
+  const rule = loc.group ? groupRule(rules, loc.group) : null;
+  return rule && isTogether(rule) && loc.chance > 0 ? rule.together : loc.chance;
+}
+
 /** Map properties with one group's rule set (null: back to the default, exactly one). */
 export function withGroupRule(properties: TmjProperty[] | undefined, rules: Record<string, GroupRule>, group: string, rule: GroupRule | null): TmjProperty[] {
   const next = { ...rules };

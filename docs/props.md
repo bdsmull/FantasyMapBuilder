@@ -29,7 +29,7 @@ and is selected.
 | **Kind** | Door, chest, bed … It sets the icon and colour, and the footprint a new one gets. Changing the kind gives the location that kind's footprint |
 | **Facing** | The way it faces, shown by the arrow: degrees clockwise, 0 facing up the map |
 | **Footprint** | The area it takes up, across × along its facing, in meters on a map with a scale. **×** makes it a point with no area; **Add** gives it one |
-| **Chance** | How likely a game is to use it, 0–100%. 100% (the default) is always. A location used by chance has dashed outlines |
+| **Chance** | How likely a game is to use it, 0–100%. 100% (the default) is always. Below 100% it has dashed outlines; in a group used all together (below), the group's chance decides that. At 0% it's switched off: never used |
 | **Group** | A name it shares with other locations chosen together (below): pick one of the map's groups, or **New group…** to start one. Locations in a group have a ring in the group's colour |
 | **Name**, **Properties** | Like any object: e.g. a `note`, or anything the game reads |
 
@@ -50,13 +50,16 @@ For example:
 - "One to three of these beds": **Use some 1 – 3**.
 - "A table *or* a bed here": put a table and a bed at the same spot, in one group, **Use some 1 – 1**.
 - "A trapdoor and the lever that opens it, half the time": put both in one group,
-  **All together 50%**. There's never a lever without its trapdoor.
+  **All together 50%**. The game uses both or neither.
 
 In a group that uses some, the **chance** of each location is its weight: a location at 50% is
 picked half as often as one at 100%. In a group used all together, only the group's chance
 counts. When you switch a group to **All together**, it starts with its locations' chance if
-they all have the same one, else 100%. In both, a location at 0% is never used. Renaming a group in the **Groups** section renames
-it on every location in it.
+they all have the same one, else 100%.
+
+In both, **0% switches a location off**: it's never used, and the rest of its group carries on
+without it. So a trapdoor at 0% leaves its lever to appear alone; set the group's chance to 0%
+to leave out both. Renaming a group in the **Groups** section renames it on every location in it.
 
 Groups belong to one map. Rules across maps ("at most three taverns in this town") aren't
 supported yet.

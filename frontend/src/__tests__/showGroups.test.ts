@@ -30,7 +30,7 @@ describe('Show groups: settings', () => {
   it('shows everything by default', async () => {
     const { useViewStore, shownOverlays } = await freshViewStore();
     expect(shownOverlays(useViewStore.getState())).toEqual({
-      lines: { here: true, above: true, below: true }, footprints: true, childHeights: true, terrainChecks: true,
+      lines: { here: true, above: true, below: true }, regions: { above: true, below: true }, footprints: true, childHeights: true, terrainChecks: true,
     });
   });
 
@@ -42,6 +42,17 @@ describe('Show groups: settings', () => {
     useViewStore.getState().setShowLinesBelow(true);
     const again = await freshViewStore();
     expect(again.shownOverlays(again.useViewStore.getState()).lines).toEqual({ here: false, above: false, below: true });
+  });
+
+  it('regions from other maps start as Regions was, and follow their own row and group', async () => {
+    localStorage.setItem('showRegions', 'false');
+    const { useViewStore, shownOverlays } = await freshViewStore();
+    expect(shownOverlays(useViewStore.getState()).regions).toEqual({ above: false, below: false });
+    useViewStore.getState().setShowRegionsAbove(true);
+    useViewStore.getState().setShowRegionsBelow(true);
+    useViewStore.getState().setShowBelow(false);
+    const again = await freshViewStore();
+    expect(again.shownOverlays(again.useViewStore.getState()).regions).toEqual({ above: true, below: false });
   });
 
   it("a group's checkbox hides its rows without changing them, and is remembered", async () => {

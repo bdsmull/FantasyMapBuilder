@@ -340,7 +340,7 @@ label.show-group-header:hover { color: #ccc; }
 .status-bar > span { white-space: nowrap; flex-shrink: 0; }
 .status-bar > .status-name { flex: 1; min-width: 8em; overflow: hidden; text-overflow: ellipsis; }
 /* Short of room, the map's size and scale are cut short first, then the longer readouts */
-.status-bar > :is(.status-map-info, .status-scale, .status-headroom, .status-world) { min-width: 0; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; }
+.status-bar > :is(.status-map-info, .status-scale, .status-elevation, .status-headroom, .status-world) { min-width: 0; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; }
 .status-bar > :is(.status-map-info, .status-scale) { flex-shrink: 1000; }
 @media (max-width: 1024px) { .status-bar { font-size: 12.5px; gap: 12px; } }
 

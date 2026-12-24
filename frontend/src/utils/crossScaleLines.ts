@@ -168,12 +168,15 @@ export function refinesOf(o: TmjObject): { map: string; id: number } | null {
 
 /**
  * Which maps refine each line: "<map>#<id>" -> names of the maps holding a line that
- * refines it. Built from the related maps and the open map's own (live) lines.
+ * refines it. Built from the related maps and the open map's own (live) lines, or from the
+ * objects `read` gives (shapes: crossScaleShapes.ts).
  */
-export function refinedByIndex(openName: string, openMap: TmjMap, related: RelatedMap[]): Map<string, string[]> {
+export function refinedByIndex(
+  openName: string, openMap: TmjMap, related: RelatedMap[], read: (map: TmjMap) => TmjObject[] = (m) => readLines(m).map((l) => l.object),
+): Map<string, string[]> {
   const index = new Map<string, string[]>();
   const add = (mapName: string, map: TmjMap) => {
-    for (const { object } of readLines(map)) {
+    for (const object of read(map)) {
       const r = refinesOf(object);
       if (!r) continue;
       const key = lineKey(r.map, r.id);

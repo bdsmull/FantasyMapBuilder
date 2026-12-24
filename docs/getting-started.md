@@ -205,12 +205,18 @@ changes the map. It's grouped by where things come from:
     **Headroom** (see [Elevation](elevation.md#viewing-heights))
 - **Maps above** (when the map has a parent)
   - **Roads & rivers** — the parent's and grandparents' lines, faded
+  - **Regions** — their named regions whose borders cross this map (see
+    [Regions](regions.md#regions-of-other-maps))
+  - **Shapes** — their buildings, fields and other shapes, faded (see
+    [Shapes](shapes.md#across-map-scales))
 - **Maps below** (when the map has child maps)
   - **Footprints** — child maps' outlines and names. Turn them off to paint, fill or edit this
     map's cells under a child map: footprints are then neither drawn nor clicked (see
     [World Sets](world-sets.md#footprints)).
   - **Elevation** — child maps' heights inside their footprints
   - **Roads & rivers** — child maps' lines, faded
+  - **Regions** — child maps' named regions
+  - **Shapes** — child maps' buildings, fields and other shapes, faded
   - **Terrain vs. child maps** — outlines on cells whose terrain disagrees with the child map
     over them (see [World Sets](world-sets.md#terrain))
 

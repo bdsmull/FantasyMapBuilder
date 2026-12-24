@@ -16,6 +16,18 @@ export interface ViewState {
   pan: { x: number; y: number };
 }
 
+/** Keeps what's drawn next out of some areas (map pixels). */
+export function clipOut(ctx: CanvasRenderingContext2D, areas: { x0: number; y0: number; x1: number; y1: number }[], zoom: number): void {
+  // Holes via the even-odd rule; one at a time, as they may overlap
+  for (const r of areas) {
+    const big = 1e7;
+    ctx.beginPath();
+    ctx.rect(-big, -big, 2 * big, 2 * big);
+    ctx.rect(r.x0 * zoom, r.y0 * zoom, (r.x1 - r.x0) * zoom, (r.y1 - r.y0) * zoom);
+    ctx.clip('evenodd');
+  }
+}
+
 /** Centre of cell (col, row) in map pixels (object coordinate space), for square or hex maps. */
 export function cellCenter(map: TmjMap, col: number, row: number): { x: number; y: number } {
   if (map.orientation === 'hexagonal') return hexCenter(hexLayout(map), col, row);

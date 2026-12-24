@@ -5,6 +5,7 @@
  * Called inside the renderer's pan transform; map pixels scale by `zoom`.
  */
 
+import { clipOut } from './canvasUtils';
 import type { TmjObject } from '../types/tmj';
 import type { LineClass } from '../data/lineClasses';
 import { linePoints, pointWidthsM } from '../utils/lines';
@@ -72,14 +73,7 @@ export function drawLine(
     ctx.rect(r.x0 * zoom, r.y0 * zoom, (r.x1 - r.x0) * zoom, (r.y1 - r.y0) * zoom);
     ctx.clip();
   }
-  // Everything except the excluded areas (holes via the even-odd rule; one at a time, as they may overlap)
-  for (const r of opts.exclude ?? []) {
-    const big = 1e7;
-    ctx.beginPath();
-    ctx.rect(-big, -big, 2 * big, 2 * big);
-    ctx.rect(r.x0 * zoom, r.y0 * zoom, (r.x1 - r.x0) * zoom, (r.y1 - r.y0) * zoom);
-    ctx.clip('evenodd');
-  }
+  clipOut(ctx, opts.exclude ?? [], zoom);
   if (cls.kind === 'road') _stroke(ctx, pts, widths, _CASING, 2);
   _stroke(ctx, pts, widths, cls.color, 0);
   ctx.restore();

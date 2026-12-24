@@ -82,6 +82,10 @@ const _ABOVE_KEY = 'showMapsAbove';
 const _BELOW_KEY = 'showMapsBelow';
 const _LINES_ABOVE_KEY = 'showRoadsRiversAbove';
 const _LINES_BELOW_KEY = 'showRoadsRiversBelow';
+const _REGIONS_ABOVE_KEY = 'showRegionsAbove';
+const _REGIONS_BELOW_KEY = 'showRegionsBelow';
+const _SHAPES_ABOVE_KEY = 'showShapesAbove';
+const _SHAPES_BELOW_KEY = 'showShapesBelow';
 const _FOOTPRINTS_KEY = 'showFootprints';
 const _CHILD_HEIGHTS_KEY = 'showChildHeights';
 
@@ -198,7 +202,7 @@ export interface ViewStore {
   /** The class for new lines, per kind: roads (Roads tool) and waterways (Water tool). */
   newLineClass: Record<LineKind, string>;
   setNewLineClass: (kind: LineKind, id: string) => void;
-  /** A ghost line (from another map) selected while drawing lines: "<map>#<id>". */
+  /** A line or shape from another map, selected in the tool for it: "<map>#<id>". Selecting a shape of this map clears it. */
   selectedGhost: string | null;
   setSelectedGhost: (key: string | null) => void;
   /** Show → This map → Roads & rivers: this map's lines (those on shown layers). Remembered in this browser. */
@@ -215,6 +219,16 @@ export interface ViewStore {
   /** Maps above → Roads & rivers: ancestors' lines, faded. */
   showLinesAbove: boolean;
   setShowLinesAbove: (show: boolean) => void;
+  /** Maps above / Maps below → Regions: those maps' named regions. Start from `showRegions`. */
+  showRegionsAbove: boolean;
+  setShowRegionsAbove: (show: boolean) => void;
+  showRegionsBelow: boolean;
+  setShowRegionsBelow: (show: boolean) => void;
+  /** Maps above / Maps below → Shapes: those maps' buildings, fields and other shapes. */
+  showShapesAbove: boolean;
+  setShowShapesAbove: (show: boolean) => void;
+  showShapesBelow: boolean;
+  setShowShapesBelow: (show: boolean) => void;
   /** Maps below → Roads & rivers: descendants' lines, faded. */
   showLinesBelow: boolean;
   setShowLinesBelow: (show: boolean) => void;
@@ -304,7 +318,7 @@ export const useViewStore = create<ViewStore>((set) => ({
   selectedRegionId: null,
   selectRegion: (id, point = null) => set({ selectedRegionId: id, selectedPoint: id === null ? null : point }),
   selectedShapeId: null,
-  selectShape: (id, point = null) => set({ selectedShapeId: id, selectedPoint: id === null ? null : point }),
+  selectShape: (id, point = null) => set({ selectedGhost: null, selectedShapeId: id, selectedPoint: id === null ? null : point }),
   shapeMode: 'select',
   setShapeMode: (mode) => set({ shapeMode: mode }),
   newShapeType: _storedText(_SHAPE_TYPE_KEY, 'house'),
@@ -347,6 +361,14 @@ export const useViewStore = create<ViewStore>((set) => ({
   setShowBelow: (show) => { _store(_BELOW_KEY, show); set({ showBelow: show }); },
   showLinesAbove: _storedOr(_LINES_ABOVE_KEY, _LINES_KEY),
   setShowLinesAbove: (show) => { _store(_LINES_ABOVE_KEY, show); set({ showLinesAbove: show }); },
+  showRegionsAbove: _storedOr(_REGIONS_ABOVE_KEY, _REGIONS_KEY),
+  setShowRegionsAbove: (show) => { _store(_REGIONS_ABOVE_KEY, show); set({ showRegionsAbove: show }); },
+  showRegionsBelow: _storedOr(_REGIONS_BELOW_KEY, _REGIONS_KEY),
+  setShowRegionsBelow: (show) => { _store(_REGIONS_BELOW_KEY, show); set({ showRegionsBelow: show }); },
+  showShapesAbove: _stored(_SHAPES_ABOVE_KEY),
+  setShowShapesAbove: (show) => { _store(_SHAPES_ABOVE_KEY, show); set({ showShapesAbove: show }); },
+  showShapesBelow: _stored(_SHAPES_BELOW_KEY),
+  setShowShapesBelow: (show) => { _store(_SHAPES_BELOW_KEY, show); set({ showShapesBelow: show }); },
   showLinesBelow: _storedOr(_LINES_BELOW_KEY, _LINES_KEY),
   setShowLinesBelow: (show) => { _store(_LINES_BELOW_KEY, show); set({ showLinesBelow: show }); },
   showFootprints: _stored(_FOOTPRINTS_KEY),
@@ -381,6 +403,10 @@ export function planShownMirrored(s: Pick<ViewStore, 'planMirrored'>, mapName: s
 /** What the Show panel's settings draw from other maps, after its group checkboxes (#82). */
 export interface ShownOverlays {
   lines: LinesShown;
+  /** Regions of the maps above and below. */
+  regions: { above: boolean; below: boolean };
+  /** Shapes of the maps above and below. */
+  shapes: { above: boolean; below: boolean };
   footprints: boolean;
   childHeights: boolean;
   terrainChecks: boolean;
@@ -388,10 +414,12 @@ export interface ShownOverlays {
 
 /** The overlays shown: a row of Maps above or Maps below counts only while its group is on. */
 export function shownOverlays(s: Pick<ViewStore,
-  'showLines' | 'showAbove' | 'showBelow' | 'showLinesAbove' | 'showLinesBelow' | 'showFootprints' | 'showChildHeights' | 'showTerrainChecks'>,
+  'showRegionsAbove' | 'showRegionsBelow' | 'showShapesAbove' | 'showShapesBelow' | 'showLines' | 'showAbove' | 'showBelow' | 'showLinesAbove' | 'showLinesBelow' | 'showFootprints' | 'showChildHeights' | 'showTerrainChecks'>,
 ): ShownOverlays {
   return {
     lines: { here: s.showLines, above: s.showAbove && s.showLinesAbove, below: s.showBelow && s.showLinesBelow },
+    regions: { above: s.showAbove && s.showRegionsAbove, below: s.showBelow && s.showRegionsBelow },
+    shapes: { above: s.showAbove && s.showShapesAbove, below: s.showBelow && s.showShapesBelow },
     footprints: s.showBelow && s.showFootprints,
     childHeights: s.showBelow && s.showChildHeights,
     terrainChecks: s.showBelow && s.showTerrainChecks,

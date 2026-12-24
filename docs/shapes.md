@@ -58,6 +58,50 @@ Tiled.
 
 ---
 
+## Across map scales
+
+Each shape is stored once, on the map where it was drawn. Like
+[roads and rivers](roads-rivers.md#across-map-scales), it also shows, faded and read-only, on the
+maps around that one:
+
+- **Show → Maps above → Shapes**: the shapes of the parent, grandparent and so on, inside this map's
+  area (not one that covers the whole map, such as the field a farmhouse map lies in);
+- **Show → Maps below → Shapes**: child maps' shapes, inside their footprints.
+
+They have the colors of their types, and names in italics. Shapes too small to make out (under
+3 pixels) appear as you zoom in. Other maps are read when this one opens, so reopen it to see
+changes saved to them since.
+
+### Drawing a building in more detail
+
+A house on the town map can be drawn again, in more detail, on the map of its district:
+
+1. On the district's map, choose the **Shapes** tool, **Select** mode, and click the town's faded
+   house. Where it's under a shape of this map, that shape is picked unless the faded one is much
+   smaller.
+2. Press **Copy to this map**. The copy keeps the whole outline (even past this map's edge), name,
+   type and properties, and a copy of a floor plan stays a copy of that plan. It goes on the layer
+   any new shape would.
+3. Reshape it, or set its properties.
+
+The copy is linked to the original, so **the most detailed version wins inside its own map's area**:
+the district's house shows there on every map, and the town's is hidden there. A building across the
+district's edge shows each map's version on its own side. With **Maps below → Shapes** off, the
+town's own house shows again.
+
+In the **Shapes** tool a map's own shapes always show, so you can select and edit them, and more
+detailed versions of them don't. The panel shows the links both ways, each with an **Open** button:
+**Refines "&lt;name&gt;" on &lt;map&gt;** on a copy, **Refined on: &lt;maps&gt;** on an original.
+
+- **To unlink a copy**, remove its `refines` property (**×**). Both versions then show.
+- **To link shapes already drawn on both maps**, add a `refines` property to the detailed one:
+  `<map>#<object id>` of the original.
+- Later changes to the original don't change the copy.
+
+Shapes of a map below can be selected too, to **Open** the map they're on.
+
+---
+
 ## How shapes look
 
 Each shape is drawn as a tinted area with an outline, in its type's colour, above the ground

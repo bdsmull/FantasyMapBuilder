@@ -11,6 +11,9 @@ import { defaultStreamSamples } from '../utils/flow';
 import { shownLines } from '../utils/lines';
 import { mapHeadroomCm } from '../utils/ceilings';
 import { readRegions } from '../utils/regions';
+import { shownGhostRegions } from '../utils/crossScaleRegions';
+import { useGhostRegions } from './useGhostRegions';
+import { useGhostShapes } from './useGhostShapes';
 
 /** The Flow view's stream detail: fewer (only big streams) to more. */
 export const StreamSlider: React.FC = () => {
@@ -109,7 +112,7 @@ const ShowGroup: React.FC<{
  * without maps isn't shown.
  */
 export const ShowPanel: React.FC = () => {
-  const { mapData, mapName, mapWorldSet, heights, elevationView, setElevationView } = useMapStore();
+  const { mapData, mapName, mapWorldSet, selectedTool, heights, elevationView, setElevationView } = useMapStore();
   const worldSetUnits = useWorldSetStore((s) => s.activeWorldSet?.units);
   const activeWorldSetName = useWorldSetStore((s) => s.activeWorldSetName);
   const nodes = useWorldSetStore((s) => s.activeWorldSet?.nodes);
@@ -117,6 +120,8 @@ export const ShowPanel: React.FC = () => {
   const cross = useCrossScaleStore();
   const surface = useWorldSurfaceStore();
   const terrainChecks = useTerrainCheckStore();
+  const otherRegions = useGhostRegions();
+  const otherShapes = useGhostShapes();
   if (!mapData) return null;
   const inWorldSet = !!mapWorldSet && mapWorldSet === activeWorldSetName;
   const node = inWorldSet ? nodes?.find((n) => n.mapName === mapName) : undefined;
@@ -130,12 +135,20 @@ export const ShowPanel: React.FC = () => {
   const ghosts = cross.key === here ? cross.ghosts : [];
   const linesAbove = ghosts.filter((g) => g.source.depth < 0).length;
   const linesBelow = ghosts.length - linesAbove;
+  // Those the rows draw: not a name this map draws itself, nor one covering the map
+  const ownRegions = view.showRegions || selectedTool === 'regions' ? readRegions(mapData).filter((r) => mapData.layers[r.layerIndex].visible) : [];
+  const drawnRegions = shownGhostRegions(otherRegions, ownRegions.map((r) => r.name), { above: true, below: true });
+  const regionsAbove = drawnRegions.filter((g) => g.source.depth < 0).length;
+  const covering = [...new Set(otherRegions.filter((g) => g.covers && g.name).map((g) => g.name))];
+  const shapesAbove = otherShapes.filter((g) => g.source.depth < 0).length;
+  const shapesNote = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'shape' : 'shapes'}`;
+  const regionsNote = (n: number) => `${n} ${n === 1 ? 'region' : 'regions'}`;
   const range = heights ? patchRange(heights) : null;
   const headroomOwn = mapHeadroomCm(mapData);
   const regionCount = readRegions(mapData).length;
   const count = (n: number) => `${n} here`;
   const lines = (n: number) => `${n} ${n === 1 ? 'line' : 'lines'}`;
-  const belowRows = [view.showFootprints, view.showLinesBelow, ...(heights && childNames.length ? [view.showChildHeights] : []), ...(checkedChildren.length ? [view.showTerrainChecks] : [])];
+  const belowRows = [view.showFootprints, view.showLinesBelow, view.showRegionsBelow, view.showShapesBelow, ...(heights && childNames.length ? [view.showChildHeights] : []), ...(checkedChildren.length ? [view.showTerrainChecks] : [])];
 
   return (
     <div className="show-panel">
@@ -208,12 +221,22 @@ export const ShowPanel: React.FC = () => {
       {hasAbove && (
         <ShowGroup
           title="Maps above" hint={`Drawn from ${node?.parentMapName} and the maps above it`}
-          on={view.showAbove} setOn={view.setShowAbove} rows={[view.showLinesAbove]}
+          on={view.showAbove} setOn={view.setShowAbove} rows={[view.showLinesAbove, view.showRegionsAbove, view.showShapesAbove]}
         >
           <ShowRow
             icon="〰" name="Roads & rivers" label="Show roads and rivers from the maps above" note={lines(linesAbove)}
             title="The parent's and grandparents' roads and rivers, faded, inside this map's area"
             checked={view.showLinesAbove} onChange={view.setShowLinesAbove} disabled={!view.showAbove}
+          />
+          <ShowRow
+            icon="◌" name="Regions" label="Show regions from the maps above" note={regionsNote(regionsAbove)}
+            title={`The named regions of the parent and the maps above it whose borders cross this map: faint, dashed outlines.${covering.length ? ` All of this map is in ${covering.join(', ')}, so ${covering.length === 1 ? "that isn't" : "those aren't"} drawn.` : ''}`}
+            checked={view.showRegionsAbove} onChange={view.setShowRegionsAbove} disabled={!view.showAbove}
+          />
+          <ShowRow
+            icon="⬠" name="Shapes" label="Show shapes from the maps above" note={shapesNote(shapesAbove)}
+            title="Buildings, fields and other shapes of the parent and the maps above it, faded, inside this map's area. Click one with the Shapes tool to copy it to this map."
+            checked={view.showShapesAbove} onChange={view.setShowShapesAbove} disabled={!view.showAbove}
           />
         </ShowGroup>
       )}
@@ -239,6 +262,16 @@ export const ShowPanel: React.FC = () => {
             icon="〰" name="Roads & rivers" label="Show roads and rivers from the maps below" note={lines(linesBelow)}
             title="Child maps' roads and rivers, faded. Where a child map refines one of this map's lines, its copy shows there instead."
             checked={view.showLinesBelow} onChange={view.setShowLinesBelow} disabled={!view.showBelow}
+          />
+          <ShowRow
+            icon="◌" name="Regions" label="Show regions from the maps below" note={regionsNote(drawnRegions.length - regionsAbove)}
+            title="Child maps' named regions, as faint, dashed outlines. A region this map draws under the same name isn't repeated."
+            checked={view.showRegionsBelow} onChange={view.setShowRegionsBelow} disabled={!view.showBelow}
+          />
+          <ShowRow
+            icon="⬠" name="Shapes" label="Show shapes from the maps below" note={shapesNote(otherShapes.length - shapesAbove)}
+            title="Child maps' buildings, fields and other shapes, faded. Where a child map refines one of this map's shapes, its version shows there instead."
+            checked={view.showShapesBelow} onChange={view.setShowShapesBelow} disabled={!view.showBelow}
           />
           {checkedChildren.length > 0 && (
             <ShowRow

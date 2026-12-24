@@ -26,6 +26,23 @@ always shows them.
 Each region is drawn as a tinted area with a colored outline and its name. The color comes from
 the name, so a region drawn on several maps has the same color on each of them.
 
+### Regions of other maps
+
+The left panel's **Show** section can also draw the regions of the maps around this one, as faint,
+dashed outlines with their names:
+
+- **Maps above → Regions**: those of the parent, grandparent and so on, inside this map's area. A
+  region that holds the whole map has no border on it, so it isn't drawn or counted; the row's
+  tooltip names it, and so does **This map lies in** in the Regions tool.
+- **Maps below → Regions**: those of child maps (and the maps below them), inside their footprints.
+
+They're only for looking at: to change one, open the map it's drawn on. Regions with the same name
+are one region, so a name this map draws isn't drawn again, and of two maps above (or two levels
+below) with the same name, the nearer one's outline shows. Very small ones appear as you zoom in.
+As with roads and rivers, a layer hidden on the other map still shows here; a region hidden by
+itself in Tiled doesn't. Other maps are read when this one opens, so reopen it to see changes
+saved to them since.
+
 ---
 
 ## Which regions a spot is in

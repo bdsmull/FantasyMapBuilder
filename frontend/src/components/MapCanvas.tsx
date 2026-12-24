@@ -32,6 +32,11 @@ import { roadsTool } from '../tools/lineTool';
 import { regionTool } from '../tools/regionTool';
 import { copyToPlace, shapeTool as freeShapeTool, turnHandle } from '../tools/shapeTool';
 import { drawCopies, drawCopy } from '../canvas/copyRenderer';
+import { drawGhostRegions } from '../canvas/ghostRegionRenderer';
+import { shownGhostRegions } from '../utils/crossScaleRegions';
+import { useGhostRegions } from './useGhostRegions';
+import { drawGhostShapes } from '../canvas/ghostShapeRenderer';
+import { useShapesAcross } from './useGhostShapes';
 import { planOf, readCopy, withCopyFields, withPieces } from '../utils/planCopies';
 import { describeMapName, levelMapName, parseLevelMapName } from '../utils/floorPlans';
 import { waterTool } from '../tools/waterTool';
@@ -44,7 +49,7 @@ import { useRefinementChecks } from './useRefinementChecks';
 
 /** Around the map, and where a wrapped world has been shown once. */
 const _BACKGROUND = '#141414';
-/** Opacity of roads and rivers from other maps. */
+/** Opacity of roads, rivers and shapes from other maps. */
 const _GHOST_ALPHA = 0.5;
 /** Screen pixels around a Flow stream that count as clicking it (Convert to River). */
 const _STREAM_PICK_RADIUS_PX = 10;
@@ -181,6 +186,10 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
   const overlays = shownOverlays(useViewStore());
   const { above: linesAbove, below: linesBelow } = overlays.lines;
   const { footprints: footprintsShown, childHeights: childHeightsShown } = overlays;
+  const { above: regionsAbove, below: regionsBelow } = overlays.regions;
+  const otherRegions = useGhostRegions();
+  // Shapes of the maps above and below, and where this map's own give way to more detailed ones
+  const shapesAcross = useShapesAcross();
   // Roads and rivers from ancestor and descendant maps (when they belong to this map)
   const cross = useCrossScaleStore();
   const refinementChecks = useRefinementChecks();
@@ -414,11 +423,19 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
         part,
         locationKinds,
         unusedLocations: unused,
+        hiddenShapes: shapesAcross.hidden,
         showGrid: store.showGrid,
         showSymbols,
         onImageLoad: () => { clearHexTileCache(); requestAnimationFrame(render); },
         afterTileLayers: (c: CanvasRenderingContext2D) => {
-          if (part === 'objects') { drawLines(c); drawCopies(c, map, floorPlans, ppm, zoom); return; }
+          // Copies of floor plans (#86) over the roads, under every layer's points and labels;
+          // other maps' shapes (#82) under them
+          const drawFeatures = () => {
+            drawLines(c);
+            drawGhostShapes(c, shapesAcross.ghosts, view, _GHOST_ALPHA);
+            drawCopies(c, map, floorPlans, ppm, zoom, shapesAcross.hidden);
+          };
+          if (part === 'objects') { drawFeatures(); return; }
           if (shown && elevationView.visible) {
             renderElevationOverlay(c, map, shown, view.zoom, view.pan, {
               opacity: elevationView.opacity,
@@ -434,8 +451,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
             });
           }
           if (headroom) renderHeadroomOverlay(c, map, headroom.grid, headroom.own, view.zoom, view.pan);
-          // Copies of floor plans (#86) over the roads, under every layer's points and labels
-          if (!part) { drawLines(c); drawCopies(c, map, floorPlans, ppm, zoom); }
+          if (!part) drawFeatures();
         },
       };
       if (map.orientation === 'hexagonal') renderHexMap(ctx, map, opts);
@@ -474,6 +490,8 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
 
       // Named regions (#10, in visible layers): a tinted area with a colored outline and the name
       const regions = showRegions || regionsMode ? readRegions(map).filter((r) => shownLayers.has(r.layerIndex)) : [];
+      // Those of the maps above and below under them (#82), fainter
+      drawGhostRegions(ctx, shownGhostRegions(otherRegions, regions.map((r) => r.name), { above: regionsAbove, below: regionsBelow }), view);
       if (regions.length) {
         ctx.save();
         ctx.translate(view.pan.x, view.pan.y);
@@ -749,6 +767,24 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
         ctx.restore();
       }
 
+      // …or a selected shape from another map
+      const ghostShape = selectedGhost && shapesMode ? shapesAcross.ghosts.find((g) => g.ghost.key === selectedGhost)?.ghost : undefined;
+      if (ghostShape) {
+        const z = view.zoom;
+        ctx.save();
+        ctx.translate(view.pan.x, view.pan.y);
+        ctx.strokeStyle = 'rgba(255, 212, 0, 0.9)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        for (const ring of ghostShape.copies.flatMap((c) => c.rings)) {
+          ring.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x * z, p.y * z) : ctx.lineTo(p.x * z, p.y * z)));
+          ctx.closePath();
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
       if (draftLine || selectedLineId !== null || selectedContourId !== null || selectedCeilingId !== null || selectedRegionId !== null) {
         ctx.save();
         ctx.translate(view.pan.x, view.pan.y);
@@ -947,7 +983,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     }
     for (const k of wrap.marks) drawMarks(turn(k));
     ctx.restore();
-  }, [mirrored, sampleRoll, originDrag, pointDrag, refinementChecks, terrainMismatches, showLines, footprintsShown, childHeightsShown, showSymbols, ghosts, related, refIndex, selectedGhost, inspected, selectedSpotId, selectedWaterId, selectedObjectId, waterMode, waterView, hoverRiver, selectedLineId, selectedContourId, contourMode, selectedCeilingId, ceilingMode, selectedRegionId, regionsMode, showRegions, selectedShapeId, shapeDrag, shapesMode, shapeMode, headroom, selectedPoint, draftLine, dragPoints, cursorPos, activeWorldSetName, store.mapData, store.selectedTool, store.zoom, store.pan, store.showGrid, store.heights, store.heightsRev, store.elevationView, surfaceOverrides, defaultUnits, hoveredFootprint, worldSetStore, mapName, footprintMap]);
+  }, [shapesAcross, otherRegions, regionsAbove, regionsBelow, mirrored, sampleRoll, originDrag, pointDrag, refinementChecks, terrainMismatches, showLines, footprintsShown, childHeightsShown, showSymbols, ghosts, related, refIndex, selectedGhost, inspected, selectedSpotId, selectedWaterId, selectedObjectId, waterMode, waterView, hoverRiver, selectedLineId, selectedContourId, contourMode, selectedCeilingId, ceilingMode, selectedRegionId, regionsMode, showRegions, selectedShapeId, shapeDrag, shapesMode, shapeMode, headroom, selectedPoint, draftLine, dragPoints, cursorPos, activeWorldSetName, store.mapData, store.selectedTool, store.zoom, store.pan, store.showGrid, store.heights, store.heightsRev, store.elevationView, surfaceOverrides, defaultUnits, hoveredFootprint, worldSetStore, mapName, footprintMap]);
 
   // Fetch child map data and pre-compute footprints whenever the children or
   // parent's cell size changes. Results are cached so navigation doesn't re-fetch.

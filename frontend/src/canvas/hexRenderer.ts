@@ -9,6 +9,7 @@
 import { planOf } from '../utils/planCopies';
 import { drawLine } from './lineRenderer';
 import type { LineStyleFn } from './lineRenderer';
+import type { HiddenShapes } from './tileRenderer';
 import type { TmjMap, TmjTileLayer, TmjObjectLayer } from '../types/tmj';
 import { isTileLayer, isObjectLayer } from '../types/tmj';
 import type { ViewState } from './canvasUtils';
@@ -54,6 +55,8 @@ export interface HexRenderOptions {
   locationKinds?: LocationKind[];
   /** Sample roll (#85): the locations it doesn't use, drawn faded. */
   unusedLocations?: ReadonlySet<number>;
+  /** Shapes hidden in some areas, by ID: a more detailed map's versions show there (#82). */
+  hiddenShapes?: HiddenShapes;
   /** Draw only part of the map, without clearing the canvas (see RenderOptions in tileRenderer.ts). */
   part?: 'ground' | 'objects';
 }
@@ -140,7 +143,7 @@ export function renderHexMap(
       if (isTileLayer(layer)) {
         drawHexTileLayer(ctx, map, layer, layout, zoom, onImageLoad, vis, !!showSymbols);
       } else if (isObjectLayer(layer)) {
-        drawHexObjectLayer(ctx, layer, zoom, kinds, rules, lineStyle, options.unusedLocations);
+        drawHexObjectLayer(ctx, layer, zoom, kinds, rules, lineStyle, options.unusedLocations, options.hiddenShapes);
       }
       ctx.globalAlpha = 1;
     }
@@ -260,6 +263,7 @@ function drawHexObjectLayer(
   rules: Record<string, GroupRule>,
   lineStyle?: LineStyleFn,
   unused?: ReadonlySet<number>,
+  hidden?: HiddenShapes,
 ): void {
   for (const obj of layer.objects) {
     if (!obj.visible || isEditorDrawn(obj) || planOf(obj) !== null) continue; // copies of floor plans: copyRenderer.ts
@@ -269,9 +273,9 @@ function drawHexObjectLayer(
       continue;
     }
     if (drawIfLocation(ctx, obj, kinds, rules, zoom, unused?.has(obj.id))) continue;
-    drawObjectShape(ctx, obj, 6, zoom);
+    drawObjectShape(ctx, obj, 6, zoom, hidden?.get(obj.id));
   }
-  drawObjectNames(ctx, layer.objects, zoom, kinds);
+  drawObjectNames(ctx, layer.objects, zoom, kinds, hidden);
 }
 
 // ---------------------------------------------------------------------------

@@ -27,6 +27,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - **A bigger status bar**: larger text and buttons, easier to read on a desktop.
 
+### Fixed
+- **Changing a map's parent keeps the maps below it.** It used to take every map below it out of the
+  world set (the map files stayed). Choosing a map's own descendant as its parent is now refused.
+
 ---
 
 ## [2.5.0] - 2026-12-23

@@ -183,11 +183,10 @@ describe('WorldSetDialog edit-mode prop contract (Plan 05-02)', () => {
     expect(updated.zLabel).toBe('attic');
   });
 
-  it('PANEL-04 edit-mode: parent-change path uses removeNode + addNode and preserves mapName', () => {
-    const { removeNode, addNode } = useWorldSetStore.getState();
+  it('PANEL-04 edit-mode: parent-change path uses moveNode and preserves mapName', () => {
+    const { moveNode } = useWorldSetStore.getState();
     // Simulate edit-mode handleAddNode "parent changed" branch:
-    removeNode('child');
-    const result = addNode({
+    const result = moveNode({
       mapName: 'child',
       parentMapName: null, // moved to root
       parentAnchor: null,

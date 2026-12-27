@@ -26,7 +26,7 @@ import type { PlanUses } from '../utils/planCopies';
 // Action result types
 // ---------------------------------------------------------------------------
 
-/** Result of addNode / updateNode — distinguishes hard errors from soft warnings. */
+/** Result of addNode / moveNode — distinguishes hard errors from soft warnings. */
 export type AddNodeResult =
   | { ok: true; warnings: string[] }
   | { ok: false; error: string };
@@ -52,6 +52,9 @@ export interface WorldSetStore {
 
   // ---- Mutations (in-memory only — must call saveWorldSet to persist) ----
   addNode: (node: WorldSetNode) => AddNodeResult;
+  /** Place a map somewhere else, under another parent too. The maps below it stay below it, as they are. */
+  moveNode: (node: WorldSetNode) => AddNodeResult;
+  /** Take a map out of the world set, with every map below it. To change its parent, use moveNode. */
   removeNode: (mapName: string) => void;
   updateNode: (
     mapName: string,
@@ -75,7 +78,7 @@ export interface WorldSetStore {
 }
 
 // ---------------------------------------------------------------------------
-// Invariant helpers (pure — used by addNode / updateNode)
+// Invariant helpers (pure — used by addNode / moveNode)
 // ---------------------------------------------------------------------------
 
 /** Walk parent links starting from `startMapName`; returns true if `targetMapName` appears. */
@@ -102,6 +105,55 @@ function _parentLinkConsistent(node: WorldSetNode): boolean {
   const hasParent = node.parentMapName !== null;
   const hasAnchor = node.parentAnchor !== null;
   return hasParent === hasAnchor;
+}
+
+/** Checks a node against the others before it's added or moved: errors for a bad parent link, warnings for an overlap. */
+function _checkPlacement(nodes: WorldSetNode[], node: WorldSetNode): AddNodeResult {
+  // Hard block 1: parent link consistency
+  if (!_parentLinkConsistent(node)) {
+    return {
+      ok: false,
+      error: 'parentMapName and parentAnchor must both be set or both be null',
+    };
+  }
+
+  // Hard block 2: cycle detection — walk parent chain from candidate.parentMapName
+  // If we encounter node.mapName anywhere, the candidate creates a cycle.
+  if (
+    node.parentMapName !== null &&
+    _createsCycle(nodes, node.parentMapName, node.mapName)
+  ) {
+    return {
+      ok: false,
+      error: `Placing '${node.mapName}' under '${node.parentMapName}' would create a cycle`,
+    };
+  }
+
+  // Soft warnings — insert but flag
+  const warnings: string[] = [];
+
+  // Same-Z overlap: compare candidate footprint to existing siblings at same parent+z.
+  // The store has no access to per-map cell size / dimensions; it treats every
+  // node as a 1x1 anchor footprint for the purposes of this warning. Higher-level
+  // callers (management dialog in Phase 4) may supply richer data using
+  // computeFootprint directly before calling addNode.
+  if (node.parentMapName !== null && node.parentAnchor !== null) {
+    const siblings = nodes.filter(
+      (n) => n.mapName !== node.mapName && n.parentMapName === node.parentMapName && n.z === node.z && n.parentAnchor !== null,
+    );
+    const sameCell = siblings.find(
+      (n) =>
+        n.parentAnchor!.col === node.parentAnchor!.col &&
+        n.parentAnchor!.row === node.parentAnchor!.row,
+    );
+    if (sameCell) {
+      warnings.push(
+        `Node '${node.mapName}' overlaps '${sameCell.mapName}' at same parent, z=${node.z}, and anchor cell`,
+      );
+    }
+  }
+
+  return { ok: true, warnings };
 }
 
 // ---------------------------------------------------------------------------
@@ -155,54 +207,11 @@ export const useWorldSetStore = create<WorldSetStore>((set, get) => ({
       return { ok: false, error: 'No active world set' };
     }
 
-    // Hard block 1: parent link consistency
-    if (!_parentLinkConsistent(node)) {
-      return {
-        ok: false,
-        error: 'parentMapName and parentAnchor must both be set or both be null',
-      };
-    }
-
-    // Hard block 2: duplicate mapName
     if (activeWorldSet.nodes.some((n) => n.mapName === node.mapName)) {
       return { ok: false, error: `Node for map '${node.mapName}' already exists` };
     }
-
-    // Hard block 3: cycle detection — walk parent chain from candidate.parentMapName
-    // If we encounter node.mapName anywhere, the candidate creates a cycle.
-    if (
-      node.parentMapName !== null &&
-      _createsCycle(activeWorldSet.nodes, node.parentMapName, node.mapName)
-    ) {
-      return {
-        ok: false,
-        error: `Adding node '${node.mapName}' under '${node.parentMapName}' would create a cycle`,
-      };
-    }
-
-    // Soft warnings — insert but flag
-    const warnings: string[] = [];
-
-    // Same-Z overlap: compare candidate footprint to existing siblings at same parent+z.
-    // The store has no access to per-map cell size / dimensions; it treats every
-    // node as a 1x1 anchor footprint for the purposes of this warning. Higher-level
-    // callers (management dialog in Phase 4) may supply richer data using
-    // computeFootprint directly before calling addNode.
-    if (node.parentMapName !== null && node.parentAnchor !== null) {
-      const siblings = activeWorldSet.nodes.filter(
-        (n) => n.parentMapName === node.parentMapName && n.z === node.z && n.parentAnchor !== null,
-      );
-      const sameCell = siblings.find(
-        (n) =>
-          n.parentAnchor!.col === node.parentAnchor!.col &&
-          n.parentAnchor!.row === node.parentAnchor!.row,
-      );
-      if (sameCell) {
-        warnings.push(
-          `Node '${node.mapName}' overlaps '${sameCell.mapName}' at same parent, z=${node.z}, and anchor cell`,
-        );
-      }
-    }
+    const result = _checkPlacement(activeWorldSet.nodes, node);
+    if (!result.ok) return result;
 
     // Insert via immutable update (do NOT push to the existing array)
     set({
@@ -212,7 +221,19 @@ export const useWorldSetStore = create<WorldSetStore>((set, get) => ({
       },
     });
 
-    return { ok: true, warnings };
+    return result;
+  },
+
+  moveNode: (node) => {
+    const { activeWorldSet } = get();
+    if (!activeWorldSet) return { ok: false, error: 'No active world set' };
+    if (!activeWorldSet.nodes.some((n) => n.mapName === node.mapName)) {
+      return { ok: false, error: `Node '${node.mapName}' no longer exists` };
+    }
+    const result = _checkPlacement(activeWorldSet.nodes, node);
+    if (!result.ok) return result;
+    set({ activeWorldSet: { ...activeWorldSet, nodes: activeWorldSet.nodes.map((n) => (n.mapName === node.mapName ? node : n)) } });
+    return result;
   },
 
   removeNode: (mapName) => {

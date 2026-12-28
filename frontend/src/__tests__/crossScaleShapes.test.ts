@@ -58,7 +58,7 @@ describe('shapes from other maps', () => {
     expect(ghosts[0].clipTo).toEqual(rect);
     expect(ghosts[1].copies[0].bounds.x0).toBeCloseTo(40);
     expect(ghosts[1].copies[0].bounds.x1).toBeCloseTo(50);
-    expect(ghosts[1].clipTo.x1).toBeCloseTo(60); // its own map's area
+    expect(ghosts[1].clipTo.x1).toBeCloseTo(61); // its own map's area
   });
 
   it('one from above that covers the whole open map is listed and inspected, but not drawn or clicked', () => {
@@ -96,8 +96,10 @@ describe('a shape refined on a more detailed map', () => {
     const { ghosts, hidden } = across();
     expect(ghosts.map((g) => g.ghost.key)).toEqual(['ward#20']);
     expect([...hidden.keys()]).toEqual([10]);
-    expect(hidden.get(10)![0].x0).toBeCloseTo(40);
-    expect(hidden.get(10)![0].x1).toBeCloseTo(60);
+    // Up to one of the ward's squares (1 px here) past its edge, where a copy is cut off
+    expect(hidden.get(10)![0].x0).toBeCloseTo(39);
+    expect(hidden.get(10)![0].x1).toBeCloseTo(61);
+    expect(ghosts[0].ghost.clipTo).toEqual(hidden.get(10)![0]);
   });
 
   it("with that map's shapes hidden, the original shows itself", () => {
@@ -110,13 +112,24 @@ describe('a shape refined on a more detailed map', () => {
     expect(open('ward', sources).keys()).toEqual([]);
   });
 
-  it('on a map further up: each version shows on its side of the edge', () => {
+  it('on a map further up: each version shows on its side of the line where a copy is cut off', () => {
     const { ghosts, hidden } = open('land', sources).across();
     expect(hidden.size).toBe(0);
     const town10 = ghosts.find((g) => g.ghost.key === 'town#10')!;
-    expect(town10.exclude[0].x0).toBeCloseTo(44); // town px 40
-    expect(ghosts.find((g) => g.ghost.key === 'ward#20')!.ghost.clipTo.x0).toBeCloseTo(44);
+    expect(town10.exclude[0].x0).toBeCloseTo(43.9); // town px 39
+    expect(ghosts.find((g) => g.ghost.key === 'ward#20')!.ghost.clipTo.x0).toBeCloseTo(43.9);
     expect(ghosts.find((g) => g.ghost.key === 'town#11')!.exclude).toEqual([]);
+  });
+
+  it('two maps side by side: past its edge, each version gives way to the other map\'s', () => {
+    const s = { ...sources, park: grid(1, [box(30, 'house', -20, 40, 40, 80, refines('town#10')), box(31, 'house', -20, 0, 40, 20)]) };
+    const beside = [...nodes, { ...node('park', 'town'), parentAnchor: { col: 7, row: 5 } }]; // town px 60..80
+    const related = relatedMaps('town', beside, (n) => s[n as keyof typeof s]), map = s.town.map, rect = mapExtent(map);
+    const { ghosts } = acrossMaps({ name: 'town', map, related, rect, turn: 0 }, SHAPES, ghostShapes(related, rect), { here: true, ...both });
+    const excluded = (key: string) => ghosts.find((g) => g.ghost.key === key)!.exclude.map((r) => [Math.round(r.x0), Math.round(r.x1)]);
+    expect(excluded('ward#20')).toEqual([[60, 80]]);
+    expect(excluded('park#30')).toEqual([[40, 60]]);
+    expect(excluded('park#31')).toEqual([]); // not a version of anything
   });
 
   it('a copy hidden by itself replaces nothing', () => {
@@ -156,6 +169,17 @@ describe('drawing', () => {
     expect(at(20)).toBe(0);  // both beyond the canvas
     expect(at(20, { x: -800, y: -800 })).toBe(2);
     expect(at(0.2)).toBe(0);
+  });
+
+  it("the side where a copy was cut off isn't drawn", () => {
+    const lines = (x0: number) => {
+      const { across } = open('town', { ...sources, ward: grid(1, [box(1, 'house', x0, 20, 100, 100)]) });
+      const r = recorder();
+      drawGhostShapes(r.ctx, across().ghosts, { zoom: 1, pan: { x: 0, y: 0 } });
+      return r.calls.slice(r.calls.lastIndexOf('beginPath'), r.calls.lastIndexOf('stroke')).filter((c) => /To$|closePath/.test(c));
+    };
+    expect(lines(0)).toEqual(['moveTo', 'lineTo', 'lineTo', 'lineTo', 'closePath']);
+    expect(lines(-10)).toEqual(['moveTo', 'lineTo', 'lineTo', 'lineTo']); // cut off one square past the edge
   });
 
   it("an own shape's outline and name are kept out of the hidden area", () => {

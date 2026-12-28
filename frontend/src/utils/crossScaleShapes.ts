@@ -2,8 +2,8 @@
  * Free shapes across map scales (#82): the shapes (buildings, fields, copies of floor plans…) of
  * the maps above and below the open one, placed on it (see crossScale.ts), read-only.
  *
- * A copy is the part of a shape on its map, and a little past the edge (`copyPieces`): there, other
- * maps show the original, each version being drawn on its own side of the edge.
+ * A copy is the part of a shape on its map and up to one cell past the edge (`copyPieces`). Other
+ * maps show it that far and the original from there on (`_area`): that's where the two meet.
  */
 import { isObjectLayer } from '../types/tmj';
 import type { TmjMap, TmjObject } from '../types/tmj';
@@ -11,7 +11,7 @@ import type { FloorPlan } from '../types/floorPlan';
 import { resolveMetersPerUnit } from '../data/mapScales';
 import { pixelsPerMeter } from './lines';
 import type { Pt } from './lines';
-import { drawingOrder, mapExtent, refinesOf, showsAt } from './crossScale';
+import { applyRect, drawingOrder, extentPastEdge, mapExtent, refinesOf, showsAt } from './crossScale';
 import type { ObjectKind, Rect, RelatedMap, ShownGhost } from './crossScale';
 import { areaCopyAt, partsIn, placeArea } from './crossScaleAreas';
 import type { GhostArea } from './crossScaleAreas';
@@ -22,9 +22,12 @@ import { readShapes } from './shapes';
 /** A shape from another map, placed in the open map's pixels. Its name is its own, or its floor plan's. */
 export interface GhostShape extends GhostArea { object: TmjObject }
 
+const _area = (m: RelatedMap): Rect => applyRect(m.toOpen, extentPastEdge(m.map));
+
 export const SHAPES: ObjectKind = {
   refiners: (map) => map.layers.flatMap((l) => (isObjectLayer(l) ? l.objects.filter((o) => o.polygon && o.visible !== false && refinesOf(o)) : [])),
   shown: (map) => readShapes(map),
+  area: _area,
 };
 
 /**
@@ -36,13 +39,14 @@ export function ghostShapes(
 ): GhostShape[] {
   const byName = new Map(plans.map((p) => [p.name, p]));
   return drawingOrder(related).flatMap((source) => {
+    const area = _area(source);
     const ppm = pixelsPerMeter(source.map, resolveMetersPerUnit(source.map, units));
     return readShapes(source.map, false).flatMap(({ object, name, points }) => {
       if (object.visible === false) return [];
       const plan = planOf(object);
       const rings = plan === null ? [points] : copyRings(object, byName.get(plan), ppm);
-      const area = placeArea(source, object.id, name.trim() || (plan ?? ''), rings, openRect, turn);
-      return area ? [{ ...area, object }] : [];
+      const placed = placeArea(source, object.id, name.trim() || (plan ?? ''), rings, openRect, turn, area);
+      return placed ? [{ ...placed, object }] : [];
     });
   });
 }
@@ -53,8 +57,7 @@ export function ghostShapes(
  * stays whole. One for each time the shape comes onto the map, so for both sides of one that wraps.
  */
 export function copyPieces(ghost: GhostShape, map: TmjMap): Pt[][] {
-  const r = mapExtent(map);
-  const around = { x0: r.x0 - map.tilewidth, y0: r.y0 - map.tileheight, x1: r.x1 + map.tilewidth, y1: r.y1 + map.tileheight };
+  const r = mapExtent(map), around = extentPastEdge(map);
   return ghost.copies.flatMap(({ paths: [outline] }) => partsIn(outline, around).filter((part) => partsIn(part, r).length));
 }
 

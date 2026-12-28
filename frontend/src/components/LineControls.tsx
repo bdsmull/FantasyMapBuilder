@@ -138,7 +138,7 @@ export const LineControls: React.FC<{ kind: LineKind }> = ({ kind }) => {
                       name: ghost.object.name,
                       widths: piece.widths,
                       properties: [{ name: REFINES_PROPERTY, type: 'string', value: ghost.key }],
-                    });
+                    }, `copy ${ghost.key}`);
                     if (first === null) first = id;
                   }
                   setSelectedGhost(null);

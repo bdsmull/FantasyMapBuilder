@@ -122,7 +122,7 @@ const GhostControls: React.FC = () => {
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
         {source.depth < 0 && (
           <button className="btn-primary" style={{ fontSize: 11 }} disabled={problem !== null}
-            title={problem ?? "Copy this shape, to refine it here. It's linked to the original, and replaces it in this map's area."}
+            title={problem ?? "Copy the part of this shape on this map (a floor plan's copy whole), to refine it here. It's linked to the original, and replaces it in this map's area."}
             onClick={() => copyGhostShape(store, ghost)}>Copy to this map</button>
         )}
         <button className="btn-secondary" style={{ fontSize: 11 }} onClick={() => useViewStore.getState().requestOpenMap(source.name)}>Open {source.name}</button>

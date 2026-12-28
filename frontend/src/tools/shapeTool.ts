@@ -38,7 +38,7 @@ import type { TmjObject } from '../types/tmj';
 import { resolveMetersPerUnit } from '../data/mapScales';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { shapesAcrossNow } from '../store/acrossMaps';
-import { ghostShapeAt } from '../utils/crossScaleShapes';
+import { copyPieces, ghostShapeAt } from '../utils/crossScaleShapes';
 import type { GhostShape } from '../utils/crossScaleShapes';
 import { REFINES_PROPERTY, apply } from '../utils/crossScale';
 import { shapeArea } from '../utils/regions';
@@ -161,26 +161,32 @@ export function whyNotCopied(store: MapStore, ghost: GhostShape): string | null 
 }
 
 /**
- * Copies a shape of a map above to the open map, all of it, linked to the original (`refines`):
- * from then on this map's version shows in this map's area. Selects the copy; one undo step.
+ * Copies a shape of a map above to the open map, linked to the original (`refines`): from then on
+ * this map's version shows in this map's area. A plain shape is copied where it's on the map
+ * (`copyPieces`); a copy of a floor plan stays whole, on both sides of a world that wraps if it
+ * shows there. Selects the first piece; one undo step.
  */
 export function copyGhostShape(store: MapStore, ghost: GhostShape): number | null {
   if (whyNotCopied(store, ghost) !== null) return null;
-  const { object, copies: [{ paths, dx }] } = ghost;
+  const { object, copies } = ghost;
   const properties = [
     ...otherProperties(object).filter((p) => p.name !== REFINES_PROPERTY),
     { name: REFINES_PROPERTY, type: 'string' as const, value: ghost.key },
   ];
   const copy = readCopy(object);
-  let id: number | null;
+  const step = `copy ${ghost.key}`;
+  let ids: (number | null)[];
   if (copy) {
     const { plans, ppm } = _library(store);
     const at = apply(ghost.source.toOpen, copyCentre(object));
-    const fields = planCopy(plans.find((p) => p.name === copy.plan)!, ppm!, { x: at.x + dx, y: at.y }, copy, properties);
-    id = fields && store.addPlanCopy({ ...fields, name: object.name });
+    ids = copies.map(({ dx }) => {
+      const fields = planCopy(plans.find((p) => p.name === copy.plan)!, ppm!, { x: at.x + dx, y: at.y }, copy, properties);
+      return fields && store.addPlanCopy({ ...fields, name: object.name }, step);
+    });
   } else {
-    id = store.addShape(paths[0], { name: object.name ?? '', type: object.type ?? '', properties });
+    ids = copyPieces(ghost, store.mapData!).map((points) => store.addShape(points, { name: object.name ?? '', type: object.type ?? '', properties }, step));
   }
+  const id = ids.find((i) => i !== null) ?? null;
   if (id !== null) _view().selectShape(id);
   return id;
 }

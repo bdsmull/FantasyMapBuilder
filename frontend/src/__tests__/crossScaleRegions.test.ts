@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { mapExtent, relatedMaps } from '../utils/crossScale';
 import type { MapSource, RelatedMap } from '../utils/crossScale';
+import { insideShape } from '../utils/ceilings';
 import { clipShape } from '../utils/crossScaleAreas';
 import { distinctRegions, ghostRegions, shownGhostRegions, withRegionsBelow } from '../utils/crossScaleRegions';
 import type { GhostRegion } from '../utils/crossScaleRegions';
@@ -36,8 +37,39 @@ const names = (ghosts: GhostRegion[]) => ghosts.map((g) => `${g.source.name}:${g
 describe('clipShape', () => {
   const r = { x0: 0, y0: 0, x1: 10, y1: 10 };
   it('keeps the part inside', () => {
-    expect(shapeArea(clipShape([{ x: -5, y: 2 }, { x: 5, y: 2 }, { x: 5, y: 8 }, { x: -5, y: 8 }], r))).toBeCloseTo(30);
+    const parts = clipShape([{ x: -5, y: 2 }, { x: 5, y: 2 }, { x: 5, y: 8 }, { x: -5, y: 8 }], r);
+    expect(parts.map(shapeArea)).toEqual([30]);
     expect(clipShape([{ x: 20, y: 20 }, { x: 30, y: 20 }, { x: 30, y: 30 }], r)).toEqual([]);
+    const around = [{ x: -5, y: -5 }, { x: 15, y: -5 }, { x: 15, y: 15 }, { x: -5, y: 15 }];
+    expect(clipShape(around, r).map(shapeArea)).toEqual([100]);
+  });
+
+  it('gives a part for each time a hollow shape comes in', () => {
+    // A C open to the east, its back beside the map; the same drawn the other way round
+    const c = [{ x: -9, y: 1 }, { x: 6, y: 1 }, { x: 6, y: 3 }, { x: -7, y: 3 }, { x: -7, y: 7 }, { x: 6, y: 7 }, { x: 6, y: 9 }, { x: -9, y: 9 }];
+    for (const shape of [c, [...c].reverse()]) {
+      const parts = clipShape(shape, r);
+      expect(parts.map(shapeArea)).toEqual([12, 12]);
+      for (const part of parts) expect(part).toHaveLength(4);
+    }
+  });
+
+  it('holds just the spots that are in both, whatever the shape', () => {
+    let seed = 7;
+    const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let n = 0; n < 150; n++) {
+      const cx = random() * 14 - 2, cy = random() * 14 - 2, corners = 5 + Math.floor(random() * 12);
+      const star = Array.from({ length: corners }, (_, i) => {
+        const a = (i / corners) * 2 * Math.PI, d = 1 + random() * 14;
+        return { x: cx + d * Math.cos(a), y: cy + d * Math.sin(a) };
+      });
+      const parts = clipShape(star, r);
+      for (let k = 0; k < 40; k++) {
+        const x = random() * 16 - 3, y = random() * 16 - 3;
+        const inside = x > 0 && x < 10 && y > 0 && y < 10 && insideShape(star, x, y);
+        expect(parts.filter((part) => insideShape(part, x, y))).toHaveLength(inside ? 1 : 0);
+      }
+    }
   });
 });
 

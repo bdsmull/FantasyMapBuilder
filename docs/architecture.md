@@ -71,6 +71,7 @@ FantasyMapBuilder/
 │   │   ├── worldSetStore.ts     # The active world set
 │   │   ├── worldSurfaceStore.ts # Child maps' heights for the open map
 │   │   ├── crossScaleStore.ts   # Maps above and below the open map, placed on it
+│   │   ├── mapReads.ts          # Reads the maps and heights around the open one, each once per opening
 │   │   ├── acrossMaps.ts        # What those maps' lines, regions and shapes show on it
 │   │   ├── terrainCheckStore.ts # Open map's terrain vs. its child maps and parent
 │   │   ├── viewStore.ts         # Tool panel, tool modes, inspector, selections, Show toggles

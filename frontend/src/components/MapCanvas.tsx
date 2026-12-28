@@ -81,7 +81,7 @@ import { useWorldSetStore } from '../store/worldSetStore';
 import { navigateToMap } from '../utils/navigation';
 import type { OpenTarget } from '../utils/navigation';
 import { UnsavedChangesDialog } from './dialogs/UnsavedChangesDialog';
-import { getMap } from '../api/client';
+import { readMaps } from '../store/mapReads';
 import { resolveMetersPerUnit, resolveUnits } from '../data/mapScales';
 import { renderElevationOverlay } from '../canvas/elevationOverlay';
 import { bandIntervalCm } from '../utils/heightGrid';
@@ -344,8 +344,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
   const [footprintMap, setFootprintMap] = useState<Map<string, ChildRect>>(new Map());
   // Cache of fetched child TmjMap data so we don't re-fetch on every hover re-render.
   // Keyed by "<world set>/<map>": map names are only unique within a world set.
-  const childMapCacheRef = useRef<Map<string, import('../types/tmj').TmjMap>>(new Map());
-  const cacheKey = (name: string) => `${activeWorldSetName}/${name}`;
+  const childMapsRef = useRef<ReadonlyMap<string, import('../types/tmj').TmjMap>>(new Map());
 
   // --------------------------------------------------------------------------
   // Render
@@ -925,7 +924,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
   }, [linesAcross, shapesAcross, otherRegions, regionsAbove, regionsBelow, mirrored, sampleRoll, originDrag, pointDrag, refinementChecks, terrainMismatches, showLines, footprintsShown, childHeightsShown, showSymbols, selectedGhost, inspected, selectedSpotId, selectedWaterId, selectedObjectId, waterMode, waterView, hoverRiver, selectedLineId, selectedContourId, contourMode, selectedCeilingId, ceilingMode, selectedRegionId, regionsMode, showRegions, selectedShapeId, shapeDrag, shapesMode, shapeMode, headroom, selectedPoint, draftLine, dragPoints, cursorPos, activeWorldSetName, store.mapData, store.selectedTool, store.zoom, store.pan, store.showGrid, store.heights, store.heightsRev, store.elevationView, surfaceOverrides, defaultUnits, hoveredFootprint, worldSetStore, mapName, footprintMap]);
 
   // Fetch child map data and pre-compute footprints whenever the children or
-  // parent's cell size changes. Results are cached so navigation doesn't re-fetch.
+  // parent's cell size changes, or a map is opened.
   useEffect(() => {
     const parentMPU = resolveMetersPerUnit(store.mapData ?? undefined, defaultUnits);
     if (!mapName || !parentMPU) {
@@ -938,37 +937,21 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
       return;
     }
 
-    const toFetch = children.filter((c) => !childMapCacheRef.current.has(cacheKey(c.mapName)));
     let cancelled = false;
-
-    const buildMap = () => {
+    readMaps(activeWorldSetName ?? '', children.map((c) => c.mapName)).then((maps) => {
       if (cancelled) return;
+      childMapsRef.current = maps;
       const fp = new Map<string, ChildRect>();
       for (const child of children) {
-        if (!child.parentAnchor) continue;
-        const data = childMapCacheRef.current.get(cacheKey(child.mapName));
+        const data = maps.get(child.mapName);
         const childMPU = resolveMetersPerUnit(data, defaultUnits);
-        if (!data || !childMPU) continue;
+        if (!child.parentAnchor || !data || !childMPU) continue;
         fp.set(child.mapName, childRect(data.width, data.height, childMPU, parentMPU, child.parentAnchor, child.parentOffset));
       }
       setFootprintMap(fp);
-    };
-
-    if (toFetch.length === 0) {
-      buildMap();
-      return;
-    }
-
-    Promise.all(toFetch.map((c) => getMap(activeWorldSetName ?? '', c.mapName).then((d) => [c.mapName, d] as const)))
-      .then((entries) => {
-        if (cancelled) return;
-        for (const [name, data] of entries) childMapCacheRef.current.set(cacheKey(name), data);
-        buildMap();
-      })
-      .catch(() => { if (!cancelled) setFootprintMap(new Map()); });
-
+    });
     return () => { cancelled = true; };
-  }, [mapName, worldSetStore, defaultUnits, store.mapData?.metersPerUnit, store.mapData?.scale, store.mapData?.units]);
+  }, [mapName, worldSetStore, defaultUnits, store.mapData?.metersPerUnit, store.mapData?.scale, store.mapData?.units, store.mapLoads]);
 
   useEffect(() => {
     // Resize canvas to fill its container
@@ -1417,11 +1400,11 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     }),
     // Children whose size is known can be centred exactly on a point
     movable: !parentMPU ? [] : (mapName ? worldSetStore.childrenOf(mapName) : []).filter((c) => {
-      const data = childMapCacheRef.current.get(cacheKey(c.mapName));
+      const data = childMapsRef.current.get(c.mapName);
       return c.parentAnchor && data && resolveMetersPerUnit(data, defaultUnits);
     }).map((c) => c.mapName),
     moveChildTo: async (name, x, y) => {
-      const data = childMapCacheRef.current.get(cacheKey(name));
+      const data = childMapsRef.current.get(name);
       const childMPU = data && resolveMetersPerUnit(data, defaultUnits);
       if (!store.mapData || !parentMPU || !data || !childMPU) return;
       const { u, v } = pixelToCell(store.mapData, x, y);

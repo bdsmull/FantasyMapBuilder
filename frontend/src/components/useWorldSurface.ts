@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useMapStore } from '../store/mapStore';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { useWorldSurfaceStore, surfaceKey } from '../store/worldSurfaceStore';
-import { getMap, getHeights } from '../api/client';
+import { readMap, readHeights } from '../store/mapReads';
 import { resolveMetersPerUnit, resolveUnits } from '../data/mapScales';
 import { hasHeightsProperty, sampleGrid, bandIntervalCm } from '../utils/heightGrid';
 import type { WorldSetNode } from '../types/worldSet';
@@ -29,10 +29,10 @@ async function _gather(
     kids.forEach((n) => seen.add(n.mapName));
     const fetched = await Promise.all(kids.map(async (n) => {
       try {
-        const map = await getMap(worldSet, n.mapName);
+        const map = await readMap(worldSet, n.mapName);
         const mpu = resolveMetersPerUnit(map, defaultUnits);
         if (!mpu || Math.max(map.width, map.height) * mpu < _MIN_EXTENT_CELLS * rootMPU) return null;
-        const patch = hasHeightsProperty(map) ? await getHeights(worldSet, n.mapName) : null;
+        const patch = hasHeightsProperty(map) ? await readHeights(worldSet, n.mapName) : null;
         return [n.mapName, { map, mpu, patch }] as const;
       } catch {
         return null; // a missing or unreadable child just doesn't show
@@ -59,12 +59,13 @@ export function useWorldSurface(): void {
   const mapWorldSet = useMapStore((s) => s.mapWorldSet);
   const mapData = useMapStore((s) => s.mapData);
   const activeWorldSetName = useWorldSetStore((s) => s.activeWorldSetName);
-  const activeWorldSet = useWorldSetStore((s) => s.activeWorldSet);
+  const layout = useWorldSetStore((s) => s.activeWorldSet?.nodes);
+  const defaultUnits = useWorldSetStore((s) => s.activeWorldSet?.units);
+  const mapLoads = useMapStore((s) => s.mapLoads); // opening a map reads the others again
   const setSurface = useWorldSurfaceStore((s) => s.setSurface);
   const setParent = useWorldSurfaceStore((s) => s.setParent);
 
   const inActive = !!mapName && mapWorldSet === activeWorldSetName;
-  const defaultUnits = activeWorldSet?.units;
   const mpu = inActive ? resolveMetersPerUnit(mapData ?? undefined, defaultUnits) : undefined;
   // Only geometry matters here, not tile edits
   const geometry = mapData
@@ -75,7 +76,7 @@ export function useWorldSurface(): void {
   useEffect(() => {
     const key = surfaceKey(mapWorldSet, mapName);
     const map = useMapStore.getState().mapData;
-    const nodes = activeWorldSet?.nodes ?? [];
+    const nodes = layout ?? [];
     if (!inActive || !map || !mpu || !mapWorldSet || !nodes.some((n) => n.parentMapName === mapName)) {
       setSurface(key, [], null);
       return;
@@ -90,13 +91,13 @@ export function useWorldSurface(): void {
       })
       .catch((e) => console.error('Loading child elevation failed:', e));
     return () => { cancelled = true; };
-  }, [inActive, mapName, mapWorldSet, geometry, activeWorldSet, defaultUnits]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [inActive, mapName, mapWorldSet, geometry, layout, defaultUnits, mapLoads]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The parent's own heights, to check how this map's edges fit it
   useEffect(() => {
     const key = surfaceKey(mapWorldSet, mapName);
     const map = useMapStore.getState().mapData;
-    const node = activeWorldSet?.nodes.find((n) => n.mapName === mapName);
+    const node = layout?.find((n) => n.mapName === mapName);
     if (!inActive || !map || !mpu || !mapWorldSet || !node?.parentMapName || !node.parentAnchor || node.z !== 0) {
       setParent(key, null);
       return;
@@ -104,9 +105,9 @@ export function useWorldSurface(): void {
     const { parentMapName, parentAnchor, parentOffset } = node;
     let cancelled = false;
     (async () => {
-      const parentMap = await getMap(mapWorldSet, parentMapName);
+      const parentMap = await readMap(mapWorldSet, parentMapName);
       const parentMPU = resolveMetersPerUnit(parentMap, defaultUnits);
-      const patch = parentMPU && hasHeightsProperty(parentMap) ? await getHeights(mapWorldSet, parentMapName) : null;
+      const patch = parentMPU && hasHeightsProperty(parentMap) ? await readHeights(mapWorldSet, parentMapName) : null;
       if (cancelled) return;
       if (!patch || !parentMPU) { setParent(key, null); return; }
       setParent(key, {
@@ -118,5 +119,5 @@ export function useWorldSurface(): void {
       });
     })().catch((e) => { if (!cancelled) { console.error('Loading parent elevation failed:', e); setParent(key, null); } });
     return () => { cancelled = true; };
-  }, [inActive, mapName, mapWorldSet, geometry, activeWorldSet, defaultUnits]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [inActive, mapName, mapWorldSet, geometry, layout, defaultUnits, mapLoads]); // eslint-disable-line react-hooks/exhaustive-deps
 }

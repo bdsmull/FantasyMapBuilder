@@ -9,7 +9,8 @@ import {
   isNodeCollapsed,
 } from '../utils/hierarchyPanelLogic';
 import type { CollapseState } from '../utils/hierarchyPanelLogic';
-import { listWorldSets, listMaps, getMap } from '../api/client';
+import { listWorldSets, listMaps } from '../api/client';
+import { readMaps } from '../store/mapReads';
 import type { WorldSetNode } from '../types/worldSet';
 import type { TmjMap } from '../types/tmj';
 import { useEdgeFits } from './useEdgeFits';
@@ -96,21 +97,11 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, col
       .map((n) => n.mapName)
       .filter((name) => !(name in mapDataCache));
     if (namesToFetch.length === 0) return;
-    Promise.all(
-      namesToFetch.map((name) =>
-        getMap(activeWorldSetName ?? '', name).then((data) => [name, data] as const).catch(() => [name, null] as const),
-      ),
-    ).then((results) => {
+    readMaps(activeWorldSetName ?? '', namesToFetch).then((maps) => {
       // A map that loads exists, even if the list was read before it was created
-      const loaded = results.filter(([, data]) => data).map(([name]) => name);
+      const loaded = [...maps.keys()];
       if (loaded.length) setKnownMapNames((prev) => (loaded.every((n) => prev.has(n)) ? prev : new Set([...prev, ...loaded])));
-      setMapDataCache((prev) => {
-        const next = { ...prev };
-        for (const [name, data] of results) {
-          if (data) next[name] = data;
-        }
-        return next;
-      });
+      setMapDataCache((prev) => ({ ...prev, ...Object.fromEntries(maps) }));
     });
   }, [activeWorldSet]); // eslint-disable-line react-hooks/exhaustive-deps
 

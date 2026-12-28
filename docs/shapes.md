@@ -72,6 +72,13 @@ They have the colors of their types, and names in italics. Shapes too small to m
 3 pixels) appear as you zoom in. Other maps are read when this one opens, so reopen it to see
 changes saved to them since.
 
+**Shapes overlapping this map**, in the Shapes panel, lists them all by map. Click one to select it and
+centre the map on the part that's here. A shape that holds the whole map is listed too, marked *whole
+map*. Those hidden in the Show section are counted under the list.
+
+**Inspect** lists them as well, with their type and properties and the map each is drawn on. So it does
+the roads and rivers of other maps.
+
 ### Drawing a building in more detail
 
 A house on the town map can be drawn again, in more detail, on the map of its district:

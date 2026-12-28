@@ -4,7 +4,7 @@ import { MapCanvas } from './components/MapCanvas';
 import { LayerPanel } from './components/LayerPanel';
 import { useHeightsLoader } from './components/useHeightsLoader';
 import { useWorldSurface } from './components/useWorldSurface';
-import { useCrossScaleLines } from './components/useCrossScaleLines';
+import { useCrossScaleMaps } from './components/useCrossScaleMaps';
 import { useTerrainChecks } from './components/useTerrainChecks';
 import { useCeilings } from './components/useCeilings';
 import { useFloorPlanCopies } from './components/useFloorPlanCopies';
@@ -61,7 +61,7 @@ export const App: React.FC = () => {
   useHeightsLoader();
   const { showPalette, setShowPalette, showToolbar, showLeftPanel, showStatusBar, lineClassesOpen, setLineClassesOpen, propKindsOpen, setPropKindsOpen } = useViewStore();
   useWorldSurface();
-  useCrossScaleLines();
+  useCrossScaleMaps();
   useTerrainChecks();
   useCeilings();
   useWorldAncestors();

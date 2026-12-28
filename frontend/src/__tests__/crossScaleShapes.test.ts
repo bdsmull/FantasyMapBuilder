@@ -1,17 +1,18 @@
 /** Shapes of the maps above and below, and the copies that refine them (#82). */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { mapExtent, relatedMaps, refinesOf } from '../utils/crossScaleLines';
-import type { MapSource } from '../utils/crossScaleLines';
-import { ghostShapeAt, ghostShapes, shapesAcross } from '../utils/crossScaleShapes';
-import { drawGhostShapes } from '../canvas/ghostShapeRenderer';
+import { acrossMaps, mapExtent, relatedMaps, refinesOf } from '../utils/crossScale';
+import type { MapSource } from '../utils/crossScale';
+import { SHAPES, ghostShapeAt, ghostShapes } from '../utils/crossScaleShapes';
+import { drawGhostShapes } from '../canvas/ghostRenderer';
 import { drawObjectNames, drawObjectShape } from '../canvas/tileRenderer';
 import { copyGhostShape, shapeKey, shapeTool, whyNotCopied } from '../tools/shapeTool';
-import { ghostShapesNow } from '../store/ghostShapes';
+import { ghostShapesNow } from '../store/acrossMaps';
 import { useCrossScaleStore } from '../store/crossScaleStore';
 import { useMapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { surfaceKey } from '../store/worldSurfaceStore';
+import { ghostObjectsAt } from '../utils/inspect';
 import { polygonPoints, readShapes } from '../utils/shapes';
 import { copyCentre, planCopy } from '../utils/planCopies';
 import type { FloorPlan } from '../types/floorPlan';
@@ -39,7 +40,7 @@ function open(name: string, sources: Record<string, MapSource>, plans: FloorPlan
   const related = relatedMaps(name, nodes, (n) => sources[n]);
   const map = sources[name].map, rect = mapExtent(map);
   const ghosts = ghostShapes(related, rect, 0, plans);
-  const across = (shown = both, editing = false) => shapesAcross(name, map, related, rect, 0, ghosts, shown, editing);
+  const across = (shown = both, editing = false) => acrossMaps({ name, map, related, rect, turn: 0 }, SHAPES, ghosts, { here: true, ...shown }, editing);
   return { map, related, rect, ghosts, across, keys: (shown = both, editing = false) => across(shown, editing).ghosts.map((g) => g.ghost.key) };
 }
 
@@ -60,8 +61,19 @@ describe('shapes from other maps', () => {
     expect(ghosts[1].clipTo.x1).toBeCloseTo(60); // its own map's area
   });
 
-  it('one from above that covers the whole open map is left out', () => {
-    expect(open('town', { ...sources, land: grid(100, [box(1, 'field', 0, 0, 200, 200), box(2, 'field', 0, 0, 59, 200)]), ward: grid(1, []) }).keys()).toEqual(['land#2']);
+  it('one from above that covers the whole open map is listed and inspected, but not drawn or clicked', () => {
+    const { map, ghosts, across } = open('town', { ...sources, land: grid(100, [box(1, 'field', 0, 0, 200, 200), box(2, 'field', 0, 0, 59, 200)]), ward: grid(1, []) });
+    expect(ghosts.map((g) => [g.key, g.covers])).toEqual([['land#1', true], ['land#2', false]]);
+    expect(ghostShapeAt(across().ghosts, { x: 195, y: 100 })).toBeNull();
+    expect(ghostShapeAt(across().ghosts, { x: 100, y: 100 })?.ghost.key).toBe('land#2');
+    expect(ghostObjectsAt(map, 195, 100, 4, across().ghosts, []).map((o) => [o.from, o.id, o.kind])).toEqual([['land', 1, 'polygon']]);
+  });
+
+  it('one whose bounds reach the open map but no part of it does is left out', () => {
+    const corner = { ...box(1, 'field', 30, 30, 50, 50), polygon: [{ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 0, y: 20 }] };
+    const at = (extra: Partial<TmjObject>) => open('town', { ...sources, land: grid(100, [{ ...corner, ...extra }]), ward: grid(1, []) }).keys();
+    expect(at({ x: 38, y: 38 })).toEqual(['land#1']);
+    expect(at({ x: 29, y: 29 })).toEqual([]); // its slanted side passes the town's corner at 40, 40
   });
 
   it('follow the groups', () => {
@@ -142,7 +154,7 @@ describe('drawing', () => {
 
   it('leaves out specks and what is out of view', () => {
     const { across } = open('town', sources);
-    const at = (zoom: number, pan = { x: 0, y: 0 }) => { const r = recorder(); drawGhostShapes(r.ctx, across().ghosts, { zoom, pan }, 0.5); return r.count('stroke') - r.count('strokeText'); };
+    const at = (zoom: number, pan = { x: 0, y: 0 }) => { const r = recorder(); drawGhostShapes(r.ctx, across().ghosts, { zoom, pan }); return r.count('stroke') - r.count('strokeText'); };
     expect(at(1)).toBe(1);   // the shed is 0.2 px
     expect(at(8)).toBe(1);   // still under 3 px
     expect(at(20)).toBe(0);  // both beyond the canvas
@@ -168,7 +180,7 @@ describe('copying a shape to the open map', () => {
     const { map, related, rect } = open(name, sources);
     useMapStore.setState({ mapData: map, mapName: name, mapWorldSet: 'ws', activeLayerIndex: 0, past: [], future: [], selectedTool: 'shapes', zoom: 1 });
     useWorldSetStore.setState({ activeWorldSetName: 'ws', activeWorldSet: { name: 'ws', nodes } as unknown as WorldSet, floorPlans: [plan] });
-    useCrossScaleStore.getState().setRelated(surfaceKey('ws', name), related, [], rect);
+    useCrossScaleStore.getState().setRelated(surfaceKey('ws', name), related, rect);
   }
   const store = () => useMapStore.getState();
   const click = (x: number, y: number) => { shapeTool.onPress(0, 0, store(), { x, y }); shapeTool.onRelease!(store()); };
@@ -234,7 +246,7 @@ describe('copying a shape to the open map', () => {
     const { across } = open('ward', { land: grid(100, []), town: grid(10, [box(10, 'house', 42, 42, 58, 58)]), ward: grid(1, []) });
     const [g] = across().ghosts;
     const ring = [{ x: 90, y: 90 }, { x: 110, y: 90 }, { x: 110, y: 110 }, { x: 90, y: 110 }];
-    const holed = { ...g, ghost: { ...g.ghost, copies: [{ ...g.ghost.copies[0], rings: [g.ghost.copies[0].rings[0], ring] }] } };
+    const holed = { ...g, ghost: { ...g.ghost, copies: [{ ...g.ghost.copies[0], paths: [g.ghost.copies[0].paths[0], ring] }] } };
     expect(ghostShapeAt([holed], { x: 100, y: 100 })).toBeNull();
     expect(ghostShapeAt([holed], { x: 40, y: 40 })?.ghost.key).toBe('town#10');
   });

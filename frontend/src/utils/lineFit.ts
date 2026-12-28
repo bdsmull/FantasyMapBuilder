@@ -13,8 +13,9 @@
 import type { TmjMap } from '../types/tmj';
 import type { Pt } from './lines';
 import { readLines, linePoints } from './lines';
-import type { RelatedMap, Rect } from './crossScaleLines';
-import { apply, clipPolyline, lineKey, mapExtent, refinesOf, shifted, worldTurn } from './crossScaleLines';
+import type { RelatedMap, Rect } from './crossScale';
+import { apply, mapExtent, objectKey, refinesOf, shifted, worldTurn } from './crossScale';
+import { clipPolyline } from './crossScaleLines';
 import { shiftsOnto, xSpan } from './worldWrap';
 
 /** How far an end may be from the original's crossing, in the refining map's cells. */
@@ -130,7 +131,7 @@ export function checkRefinements(openName: string, openMap: TmjMap, related: Rel
     for (const { object } of readLines(map)) {
       const r = refinesOf(object);
       if (!r || !accept(r.map)) continue;
-      const key = lineKey(r.map, r.id);
+      const key = objectKey(r.map, r.id);
       groups.set(key, [...(groups.get(key) ?? []), { id: object.id, points: linePoints(object) }]);
     }
     return groups;

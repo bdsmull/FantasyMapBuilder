@@ -24,7 +24,7 @@ import type { RectNode } from '../../utils/worldSetUtils';
 import { wrapsX } from '../../utils/worldWrap';
 import { applyFill, fillFromParent, isBlank } from '../../utils/terrainFill';
 import type { TerrainFill } from '../../utils/terrainFill';
-import { childToParent } from '../../utils/crossScaleLines';
+import { childToParent } from '../../utils/crossScale';
 import type { WorldSet, WorldSetNode } from '../../types/worldSet';
 import { WORLD_SET_VERSION } from '../../types/worldSet';
 import type { TmjMap } from '../../types/tmj';

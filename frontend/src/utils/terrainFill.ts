@@ -15,8 +15,8 @@
 import type { TmjMap } from '../types/tmj';
 import { isTileLayer } from '../types/tmj';
 import { cellCenter } from '../canvas/canvasUtils';
-import type { Affine } from './crossScaleLines';
-import { apply } from './crossScaleLines';
+import type { Affine } from './crossScale';
+import { apply } from './crossScale';
 import { cellLookup, groundAt, terrainTable } from './terrainMismatch';
 import { turnPx } from './worldWrap';
 

@@ -19,7 +19,7 @@ pytest
 pytest --cov=map_editor --cov=server --cov-report=term-missing
 ```
 
-**Frontend** (815 Vitest tests):
+**Frontend** (819 Vitest tests):
 
 ```bash
 cd frontend
@@ -88,6 +88,7 @@ branch cancels the run still in progress.
 | Import / export | `mapset`, `importPlan` |
 | Elevation | `heightGrid`, `elevation`, `heightBrush`, `worldSurface`, `worldHeights`, `elevationFit`, `terrainHeights`, `heightGeneration`, `spotHeights`, `contours`, `water`, `streamTrace` |
 | Roads and rivers | `lines`, `crossScaleLines`, `lineFit` |
+| Regions and shapes across maps | `crossScaleRegions`, `crossScaleShapes`, `showGroups` |
 | Inspect | `inspect` |
 
 ---

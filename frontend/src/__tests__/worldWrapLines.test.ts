@@ -12,9 +12,11 @@ import type { Pt } from '../utils/lines';
 import { ceilingAt, NO_CEILING_CONTEXT, readCeilings } from '../utils/ceilings';
 import { inspectAt } from '../utils/inspect';
 import {
-  adoptPieces, ghostLines, hiddenAreas, lineKey, mapExtent, refinedByIndex, relatedMaps, worldTurn, REFINES_PROPERTY,
-} from '../utils/crossScaleLines';
-import type { MapSource } from '../utils/crossScaleLines';
+  hiddenAreas, objectKey, mapExtent, refinedByIndex, relatedMaps, worldTurn, REFINES_PROPERTY,
+} from '../utils/crossScale';
+import { LINES, adoptPieces, ghostLines } from '../utils/crossScaleLines';
+import type { GhostCopy } from '../utils/crossScale';
+import type { MapSource } from '../utils/crossScale';
 import { checkRefinements } from '../utils/lineFit';
 import { drawLine } from '../canvas/lineRenderer';
 import { ghostAt, lineToolKey, roadsTool } from '../tools/lineTool';
@@ -192,7 +194,7 @@ describe('drawing over the seam', () => {
       heightBrush: { ...DEFAULT_HEIGHT_BRUSH, mode: 'contour', contourCm: 5_000 },
     });
     v().selectLine(null); v().selectContour(null); v().setDraftLine(null); v().setDragPoints(null); v().setSelectedGhost(null);
-    useCrossScaleStore.getState().setRelated(null, [], [], null);
+    useCrossScaleStore.getState().setRelated(null, [], null);
   });
 
   it('a road is one line, stored from its first point on', () => {
@@ -283,7 +285,7 @@ describe('lines between maps across the seam', () => {
     const map = sources[name].map, rel = relatedMaps(name, nodes, (n) => sources[n]), turn = worldTurn(map, rel);
     return { map, rel, turn, ghosts: ghostLines(rel, mapExtent(map), turn) };
   };
-  const xs = (o: TmjObject) => o.polyline!.map((p) => Math.round(p.x));
+  const xs = (c: GhostCopy) => c.paths[0].map((p) => Math.round(p.x));
 
   it("the world's lines show on a child map from whichever side they come", () => {
     const { ghosts, turn, map } = open('region', { world: world(), region: grid(100, []) });
@@ -292,25 +294,22 @@ describe('lines between maps across the seam', () => {
     expect(g(1).copies.map(xs)).toEqual([[-50, 250]]);
     expect(g(2).copies.map(xs)).toEqual([[150, 700]]);
     expect(g(3).copies.map(xs)).toEqual([[-1870, 130], [130, 2130]]);
-    expect(g(4).copies).toHaveLength(1);
-    expect(g(1).placed).toBe(g(1).copies[0]);
+    expect(g(4)).toBeUndefined();
     // Copying one takes every part of it inside the map
     const rect = mapExtent(map);
     expect(adoptPieces(g(1), rect).map((p) => p.points.map((q) => Math.round(q.x)))).toEqual([[0, 200]]);
     expect(adoptPieces(g(3), rect).map((p) => p.points.map((q) => Math.round(q.x)))).toEqual([[0, 130], [130, 200]]);
-    expect(adoptPieces(g(4), rect)).toEqual([]);
     // Without the wrap, only where they are drawn
     const plain = open('region', { world: world(false), region: grid(100, []) });
     expect(plain.turn).toBe(0);
-    expect(plain.ghosts.map((x) => x.copies.length)).toEqual([1, 1, 1, 1]);
-    expect(xs(plain.ghosts[0].placed)).toEqual([1950, 2250]);
+    expect(plain.ghosts.map((x) => [x.key, xs(x.copies[0])])).toEqual([['world#2', [150, 700]], ['world#3', [130, 2130]]]);
   });
 
   it('a ghost is picked on any of its turns', () => {
-    const { rel, ghosts, map } = open('region', { world: world(), region: grid(100, []) });
+    const { rel, map } = open('region', { world: world(), region: grid(100, []) });
     useMapStore.setState({ mapData: map, mapName: 'region', mapWorldSet: 'ws' });
     useViewStore.getState().setShowLines(true);
-    useCrossScaleStore.getState().setRelated('ws/region', rel, ghosts, mapExtent(map));
+    useCrossScaleStore.getState().setRelated('ws/region', rel, mapExtent(map));
     const at = (x: number, y: number) => ghostAt(useMapStore.getState(), { x, y }, 4);
     expect([at(100, 100), at(160, 50), at(60, 150), at(180, 150), at(100, 20)]).toEqual(['world#1', 'world#2', 'world#3', 'world#3', null]);
   });
@@ -323,8 +322,8 @@ describe('lines between maps across the seam', () => {
     ]);
     const { map, rel, turn } = open('world', { world: world(), region });
     expect(turn).toBe(200);
-    const index = refinedByIndex('world', map, rel);
-    const hidden = (id: number, pts: Pt[]) => hiddenAreas(lineKey('world', id), index, 'world', mapExtent(map), rel, turn, pts)
+    const index = refinedByIndex('world', map, rel, LINES.refiners);
+    const hidden = (id: number, pts: Pt[]) => hiddenAreas(objectKey('world', id), index, 'world', mapExtent(map), rel, turn, pts)
       .map((r) => [Math.round(r.x0), Math.round(r.x1)]);
     expect(hidden(1, linePoints(worldLines[0]))).toEqual([[190, 210]]);
     expect(hidden(3, linePoints(worldLines[2]))).toEqual([[-10, 10], [190, 210]]);

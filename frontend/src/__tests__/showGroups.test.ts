@@ -4,8 +4,8 @@
  * only where a shown map refines it.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ghostShown, shownRefinements } from '../utils/crossScaleLines';
-import type { RelatedMap } from '../utils/crossScaleLines';
+import { ghostShown, shownRefinements } from '../utils/crossScale';
+import type { RelatedMap } from '../utils/crossScale';
 
 function fakeStorage(items = new Map<string, string>()): Storage {
   return {

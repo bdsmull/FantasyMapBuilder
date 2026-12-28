@@ -1,6 +1,9 @@
 import React, { useMemo } from 'react';
 import { useMapStore } from '../store/mapStore';
-import { useViewStore } from '../store/viewStore';
+import { shownOverlays, useViewStore } from '../store/viewStore';
+import { distinctRegions } from '../utils/crossScaleRegions';
+import { useGhostRegions, useRelatedMaps } from './useAcrossMaps';
+import { OverlapList } from './OverlapList';
 import { labelPoint, readRegions, regionKey, regionHue, regionsAt } from '../utils/regions';
 import { cellToPixel } from '../utils/worldSurface';
 import { useAncestorFrames, useWorldFrame } from './useWorldFrame';
@@ -20,8 +23,8 @@ export const RegionSwatch: React.FC<{ name: string }> = ({ name }) => (
 );
 
 /**
- * The Regions tool's panel (#10): the selected region's name, the map's regions, and the
- * regions of the maps above that this one lies in.
+ * The Regions tool's panel (#10): the selected region's name, the map's regions, and those of
+ * the maps above and below that overlap it (#82).
  */
 export const RegionControls: React.FC = () => {
   const { mapData, mapName, updateRegion, deleteRegion } = useMapStore();
@@ -30,14 +33,22 @@ export const RegionControls: React.FC = () => {
   const drafting = useViewStore((s) => s.draftLine !== null);
   const frame = useWorldFrame();
   const ancestors = useAncestorFrames();
-  // The regions of the maps above, at this map's centre
-  const above = useMemo(() => {
-    if (!mapData || !frame) return [];
+  const related = useRelatedMaps();
+  const others = useGhostRegions();
+  const { above, below } = shownOverlays(useViewStore()).regions;
+  // Maps above reached through another level (Z) have no place on this one: their regions at its centre
+  const fromLevels = useMemo(() => {
+    const unplaced = ancestors.filter((a) => !related.some((r) => r.name === a.name));
+    if (!mapData || !frame || !unplaced.length) return [];
     const c = cellToPixel(mapData, mapData.width / 2, mapData.height / 2);
-    return regionsAt({ name: mapName, map: mapData, frame }, ancestors, c.x, c.y, false);
-  }, [mapData, mapName, frame, ancestors]);
+    return regionsAt({ name: mapName, map: mapData, frame }, unplaced, c.x, c.y, false);
+  }, [mapData, mapName, frame, ancestors, related]);
   if (!mapData) return null;
   const regions = readRegions(mapData);
+  // Those drawn, by the names drawn on this map (its shown layers')
+  const drawnNames = regions.filter((r) => mapData.layers[r.layerIndex].visible).map((r) => r.name);
+  const overlapping = distinctRegions(others, drawnNames, { above, below });
+  const hidden = distinctRegions(others, drawnNames, { above: true, below: true }).length - overlapping.length;
   const selected = regions.find((r) => r.id === selectedId) ?? null;
   const sameName = selected ? regions.filter((r) => r.id !== selected.id && regionKey(r.name) === regionKey(selected.name)).length : 0;
 
@@ -85,20 +96,15 @@ export const RegionControls: React.FC = () => {
           </button>
         ))}
       </div>
-      <div style={{ borderTop: '1px solid #333', paddingTop: 4 }}>
-        <div style={{ color: '#aaa', marginBottom: 2 }} title="Regions drawn on the maps above this one, at this map's centre. Inspect shows them for any spot.">
-          This map lies in
-        </div>
-        {!frame ? <div style={_note}>Not placed in a world set: only this map's own regions count.</div>
-          : above.length === 0 ? <div style={_note}>No region of the maps above covers this map's centre.</div>
-          : above.map((h) => (
-            <div key={`${h.mapName}#${h.id}`} style={{ display: 'flex', alignItems: 'center' }}>
-              <RegionSwatch name={h.name} />
-              <span style={{ flex: 1 }}>{h.name}</span>
-              <span style={{ color: '#777', fontSize: 11 }}>{h.mapName}</span>
-            </div>
-          ))}
-      </div>
+      <OverlapList noun="region" ghosts={overlapping} hidden={hidden} swatch={(g) => <RegionSwatch name={g.name} />} label={(g) => g.name || '(unnamed)'}>
+        {fromLevels.length === 0 ? null : fromLevels.map((h) => (
+          <div key={`${h.mapName}#${h.id}`} style={{ display: 'flex', alignItems: 'center', padding: '2px 4px' }} title="At this map's centre, on a map above another level">
+            <RegionSwatch name={h.name} />
+            <span style={{ flex: 1, fontStyle: 'italic' }}>{h.name}</span>
+            <span style={{ color: '#777', fontSize: 11 }}>{h.mapName}</span>
+          </div>
+        ))}
+      </OverlapList>
     </div>
   );
 };

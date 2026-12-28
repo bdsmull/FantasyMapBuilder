@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { applyFill, fillFromParent, isBlank } from '../utils/terrainFill';
-import { childToParent } from '../utils/crossScaleLines';
+import { childToParent } from '../utils/crossScale';
 import { cellCenter } from '../canvas/canvasUtils';
 import { pixelToHex, hexLayout } from '../canvas/hexGeometry';
 import type { TmjMap, TmjTileset, TmjTileLayer, TmjProperty } from '../types/tmj';

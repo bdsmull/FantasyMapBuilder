@@ -7,7 +7,7 @@ import type { CopyFields } from '../utils/planCopies';
 import { create } from 'zustand';
 import type { MapPoint } from '../tools/baseTool';
 import type { LineKind } from '../data/lineClasses';
-import type { LinesShown } from '../utils/crossScaleLines';
+import type { MapsShown } from '../utils/crossScale';
 import type { OpenTarget } from '../utils/navigation';
 import { parseLevelMapName } from '../utils/floorPlans';
 
@@ -402,7 +402,7 @@ export function planShownMirrored(s: Pick<ViewStore, 'planMirrored'>, mapName: s
 
 /** What the Show panel's settings draw from other maps, after its group checkboxes (#82). */
 export interface ShownOverlays {
-  lines: LinesShown;
+  lines: MapsShown;
   /** Regions of the maps above and below. */
   regions: { above: boolean; below: boolean };
   /** Shapes of the maps above and below. */

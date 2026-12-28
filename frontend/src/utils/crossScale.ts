@@ -83,6 +83,14 @@ export function extentPastEdge(map: TmjMap): Rect {
 
 export const inRect = (p: Pt, r: Rect): boolean => p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1;
 
+/** The parts of `a` that aren't in `b`. */
+function _outside(a: Rect, b: Rect): Rect[] {
+  const y0 = Math.max(a.y0, b.y0), y1 = Math.min(a.y1, b.y1);
+  if (Math.max(a.x0, b.x0) >= Math.min(a.x1, b.x1) || y0 >= y1) return [a];
+  return [{ ...a, y1: y0 }, { ...a, y0: y1 }, { x0: a.x0, y0, x1: b.x0, y1 }, { x0: b.x1, y0, x1: a.x1, y1 }]
+    .filter((r) => r.x0 < r.x1 && r.y0 < r.y1);
+}
+
 const _overlap = (a: Rect, b: Rect): boolean => a.x1 >= b.x0 && a.x0 <= b.x1 && a.y1 >= b.y0 && a.y0 <= b.y1;
 
 /** The area some outlines or lines take up. */
@@ -347,7 +355,7 @@ export function acrossMaps<G extends Ghost & { object: TmjObject }>(
   const neighbours = ({ object, source }: G): Rect[] => {
     const to = source.depth > 0 ? refinesOf(object) : null;
     const others = to ? index.get(objectKey(to.map, to.id)) ?? [] : [];
-    return related.filter((m) => m !== source && m.depth === source.depth && others.includes(m.name)).map((m) => m.rect);
+    return related.filter((m) => m !== source && m.depth === source.depth && others.includes(m.name)).flatMap((m) => _outside(m.rect, source.rect));
   };
   const hidden = new Map<number, Rect[]>();
   for (const o of kind.shown(map)) {

@@ -66,7 +66,8 @@ maps around that one:
 
 - **Show → Maps above → Shapes**: the shapes of the parent, grandparent and so on, inside this map's
   area (not one that covers the whole map, such as the field a farmhouse map lies in);
-- **Show → Maps below → Shapes**: child maps' shapes, inside their footprints.
+- **Show → Maps below → Shapes**: child maps' shapes, inside their footprints and up to one of the
+  child map's cells past the edge.
 
 They have the colors of their types, and names in italics. Shapes too small to make out (under
 3 pixels) appear as you zoom in. Other maps are read when this one opens, so reopen it to see
@@ -96,9 +97,21 @@ gives a copy for each part: both ends of one that reaches round a world that wra
 Undo takes them back together. A copy of a floor plan stays a whole copy of that plan.
 
 The copy is linked to the original, so **the most detailed version wins inside its own map's area**:
-the district's house shows there on every map, and the town's is hidden there. A building across the
-district's edge shows each map's version on its own side. With **Maps below → Shapes** off, the
-town's own house shows again.
+the district's house shows there on every map, and the town's is hidden there. With **Maps below →
+Shapes** off, the town's own house shows again.
+
+A shape across the district's edge changes from one version to the other where the copy was cut off,
+one of the district's cells past the edge. The outlines meet there, and the cut itself isn't drawn, so
+the two look like one shape. To keep it that way:
+
+- **Leave the corners at the cut where they are**, and reshape the rest. If you move them, the outlines
+  no longer meet, and other maps show a step there.
+- **Keep the copy within one cell of the edge.** Anything you draw further out shows on the district's
+  map but is cut off on the others.
+- **Where two child maps side by side both have a version**, each shows inside its own map, and they
+  change over at the edge the maps share. Shape both the same there, or a step shows.
+
+Roads and rivers are different: they change over at the edge of the map itself.
 
 In the **Shapes** tool a map's own shapes always show whole, so you can select and edit them, with
 the more detailed versions faded over them and in the list. Where they overlap, a click selects this

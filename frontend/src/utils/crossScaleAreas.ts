@@ -82,8 +82,8 @@ export function partsIn(points: Pt[], r: Rect): Pt[][] {
  * Closed shape `id` of a related map placed on the open one, or null when no part of it shows
  * there. `rings`: its outline, or its pieces and courtyards (a copy of a floor plan).
  */
-export function placeArea(source: RelatedMap, id: number, name: string, rings: Pt[][], openRect: Rect, turn = 0): GhostArea | null {
-  const ghost = placeGhost(source, id, rings, openRect, turn);
+export function placeArea(source: RelatedMap, id: number, name: string, rings: Pt[][], openRect: Rect, turn = 0, area = source.rect): GhostArea | null {
+  const ghost = placeGhost(source, id, rings, openRect, turn, area);
   if (!ghost) return null;
   const { clipTo } = ghost, whole = (clipTo.x1 - clipTo.x0) * (clipTo.y1 - clipTo.y0);
   let covers = false;

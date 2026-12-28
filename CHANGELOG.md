@@ -25,7 +25,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   linked to the original and replaces it inside this map's area, as roads and rivers do. Floor plan
   copies stay whole copies of their plan. The Shapes panel lists every one that overlaps this map.
   In the Shapes tool, this map's own shapes stay whole and the more detailed versions of them show
-  over them; other tools show one version in each place.
+  over them; other tools show one version in each place. A copy and its original meet one cell past
+  the child map's edge, where the copy was cut off, and look like one shape.
 - **Inspect sees the maps above and below**: it lists their shapes, roads, rivers and child maps'
   regions at the spot you click, with the map each is drawn on.
 

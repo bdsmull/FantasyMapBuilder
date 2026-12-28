@@ -31,6 +31,36 @@ function _traceRings(ctx: CanvasRenderingContext2D, rings: Pt[][], zoom: number)
   for (const ring of rings) { tracePath(ctx, ring, zoom); ctx.closePath(); }
 }
 
+/** How close to an area's edge is on it, as a part of its longer side. */
+const _ON_EDGE = 1e-5;
+
+/** Whether `b` lies in `r` without touching its edge. */
+function _wellInside(b: Rect, r: Rect): boolean {
+  const eps = _longSide(r) * _ON_EDGE;
+  return b.x0 > r.x0 + eps && b.x1 < r.x1 - eps && b.y0 > r.y0 + eps && b.y1 < r.y1 - eps;
+}
+
+/** The outlines without the sides along the edge of `r`, where a copied shape was cut off. */
+function _traceUncut(ctx: CanvasRenderingContext2D, rings: Pt[][], r: Rect, zoom: number): void {
+  const eps = _longSide(r) * _ON_EDGE;
+  const near = (a: number, b: number, at: number) => Math.abs(a - at) < eps && Math.abs(b - at) < eps;
+  const cut = (p: Pt, q: Pt) => near(p.x, q.x, r.x0) || near(p.x, q.x, r.x1) || near(p.y, q.y, r.y0) || near(p.y, q.y, r.y1);
+  ctx.beginPath();
+  for (const ring of rings) {
+    const n = ring.length, first = ring.findIndex((p, i) => cut(p, ring[(i + 1) % n]));
+    if (first < 0) { tracePath(ctx, ring, zoom); ctx.closePath(); continue; }
+    // Round from the end of a cut side, lifting the pen at each
+    let line: Pt[] = [];
+    for (let k = 1; k <= n; k++) {
+      const p = ring[(first + k) % n];
+      line.push(p);
+      if (!cut(p, ring[(first + k + 1) % n])) continue;
+      if (line.length > 1) tracePath(ctx, line, zoom);
+      line = [];
+    }
+  }
+}
+
 /** `ctx` is moved by the view's pan. `ppm`: the open map's pixels per meter. */
 export function drawGhostLines(ctx: CanvasRenderingContext2D, shown: ShownGhost<GhostLine>[], zoom: number, classes: LineClass[], ppm: number | null): void {
   for (const { ghost, exclude } of shown) {
@@ -65,6 +95,7 @@ export function drawGhostShapes(ctx: CanvasRenderingContext2D, shown: ShownGhost
     ctx.fillStyle = hexToRgba(color, planOf(ghost.object) === null ? 0.24 : 0.4);
     ctx.fill('evenodd'); // courtyards stay open
     ctx.strokeStyle = color;
+    if (ghost.source.depth > 0 && !_wellInside(b, r)) _traceUncut(ctx, paths, r, zoom);
     ctx.stroke();
     if (clipped) ctx.restore();
   }

@@ -72,6 +72,15 @@ export function mapExtent(map: TmjMap): Rect {
 
 export interface Rect { x0: number; y0: number; x1: number; y1: number }
 
+/**
+ * A map's area in its own pixels and one cell more on each side: how far a copied shape goes
+ * (`copyPieces`). Past that line the original goes on, so the two versions meet there.
+ */
+export function extentPastEdge(map: TmjMap): Rect {
+  const r = mapExtent(map);
+  return { x0: r.x0 - map.tilewidth, y0: r.y0 - map.tileheight, x1: r.x1 + map.tilewidth, y1: r.y1 + map.tileheight };
+}
+
 export const inRect = (p: Pt, r: Rect): boolean => p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1;
 
 const _overlap = (a: Rect, b: Rect): boolean => a.x1 >= b.x0 && a.x0 <= b.x1 && a.y1 >= b.y0 && a.y0 <= b.y1;
@@ -207,13 +216,17 @@ export function refinedByIndex(
  * Areas (open-map pixels) where object `key` is hidden because a more detailed map
  * refines it there. The open map's own refinement hides it across the whole open map.
  * For the open map's own object in a world that wraps (`turn`, see worldTurn), on every turn
- * its `points` reach. (Other maps' objects come with the areas in step.)
+ * its `points` reach. (Other maps' objects come with the areas in step.) `areaOf`: see ObjectKind.
  */
 export function hiddenAreas(
   key: string, index: Map<string, string[]>, openName: string, openRect: Rect, related: RelatedMap[], turn = 0, points: Pt[] = [],
+  areaOf: (m: RelatedMap) => Rect = (m) => m.rect,
 ): Rect[] {
-  const areas = (index.get(key) ?? []).map((name) => (name === openName ? openRect : related.find((m) => m.name === name)?.rect))
-    .filter((r): r is Rect => !!r);
+  const areas = (index.get(key) ?? []).flatMap((name) => {
+    if (name === openName) return [openRect];
+    const m = related.find((r) => r.name === name);
+    return m ? [areaOf(m)] : [];
+  });
   if (!turn || !areas.length) return areas;
   const { x0, x1 } = xSpan(points);
   return areas.flatMap((r) => shiftsOnto(turn, r.x0, r.x1, x0, x1).map((s) => ({ ...r, x0: r.x0 + s, x1: r.x1 + s })));
@@ -268,22 +281,22 @@ export interface Ghost {
   key: string;
   id: number;
   source: RelatedMap;
-  /** Where it may show: inside the open map for an ancestor's, inside its own map for a descendant's. */
+  /** Where it may show: inside the open map for an ancestor's, inside its own map (or a cell past it, for shapes) for a descendant's. */
   clipTo: Rect;
   /** More than one where the world wraps and an ancestor's reaches the open map on several turns. */
   copies: GhostCopy[];
 }
 
-/** Object `id` of a related map placed on the open map; null when it doesn't reach it. `turn`: one turn of the world (worldTurn). */
-export function placeGhost(source: RelatedMap, id: number, paths: Pt[][], openRect: Rect, turn = 0): Ghost | null {
+/** Object `id` of a related map placed on the open map; null when it doesn't reach it. `turn`: one turn of the world (worldTurn). `area`: where a descendant's shows. */
+export function placeGhost(source: RelatedMap, id: number, paths: Pt[][], openRect: Rect, turn = 0, area = source.rect): Ghost | null {
   const placed = paths.map((path) => path.map((p) => apply(source.toOpen, p)));
   const b = boundsOf(placed);
   const above = source.depth < 0;
-  const clipTo = above ? openRect : source.rect;
+  const on = above ? openRect : source.rect;
   const copies = (above ? shiftsOnto(turn, b.x0, b.x1, openRect.x0, openRect.x1) : [0])
     .map((dx): GhostCopy => ({ paths: placed.map((path) => shifted(path, dx)), bounds: { ...b, x0: b.x0 + dx, x1: b.x1 + dx }, dx }))
-    .filter((c) => _overlap(c.bounds, clipTo));
-  return copies.length ? { key: objectKey(source.name, id), id, source, clipTo, copies } : null;
+    .filter((c) => _overlap(c.bounds, on));
+  return copies.length ? { key: objectKey(source.name, id), id, source, clipTo: above ? openRect : area, copies } : null;
 }
 
 /** Related maps in drawing order: the furthest above first, the furthest below (the most detailed) last. */
@@ -317,6 +330,8 @@ export interface ObjectKind {
   refiners: (map: TmjMap) => TmjObject[];
   /** Those a map shows. */
   shown: (map: TmjMap) => { id: number; points: Pt[] }[];
+  /** Where a map's versions show in place of the originals, in the open map's pixels; its own area unless given. */
+  area?: (m: RelatedMap) => Rect;
 }
 
 /**
@@ -328,16 +343,25 @@ export function acrossMaps<G extends Ghost & { object: TmjObject }>(
 ): AcrossMaps<G> {
   const { name, map, rect, related, turn } = open;
   const index = shownRefinements(refinedByIndex(name, map, related, kind.refiners), name, related, shown);
+  // Past its map's edge, a version gives way to that of the map next to it
+  const neighbours = ({ object, source }: G): Rect[] => {
+    const to = source.depth > 0 ? refinesOf(object) : null;
+    const others = to ? index.get(objectKey(to.map, to.id)) ?? [] : [];
+    return related.filter((m) => m !== source && m.depth === source.depth && others.includes(m.name)).map((m) => m.rect);
+  };
   const hidden = new Map<number, Rect[]>();
   for (const o of kind.shown(map)) {
     const key = objectKey(name, o.id);
-    const areas = index.has(key) ? hiddenAreas(key, index, name, rect, related, turn, o.points) : [];
+    const areas = index.has(key) ? hiddenAreas(key, index, name, rect, related, turn, o.points, kind.area) : [];
     if (areas.length) hidden.set(o.id, areas);
   }
   return {
     ghosts: ghosts
       .filter((g) => ghostShown(g, shown) && !index.get(g.key)?.includes(name))
-      .map((ghost) => ({ ghost, exclude: index.has(ghost.key) ? hiddenAreas(ghost.key, index, name, rect, related) : [] })),
+      .map((ghost) => ({
+        ghost,
+        exclude: [...(index.has(ghost.key) ? hiddenAreas(ghost.key, index, name, rect, related, 0, [], kind.area) : []), ...(kind.area ? neighbours(ghost) : [])],
+      })),
     hidden,
   };
 }

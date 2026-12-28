@@ -150,7 +150,7 @@ const ShapeLinks: React.FC<{ shape: FreeShape }> = ({ shape }) => {
         </div>
       )}
       {refinedOn.length > 0 && (
-        <div style={{ marginBottom: 4 }} title="Outside the Shapes tool, those maps' versions show inside their areas">
+        <div style={{ marginBottom: 4 }} title="Those maps' versions show inside their areas. In other tools, they replace this one there">
           Refined on: {refinedOn.map((n) => <MapLink key={n} name={n} onOpen={open} />)}
         </div>
       )}

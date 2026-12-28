@@ -100,8 +100,10 @@ the district's house shows there on every map, and the town's is hidden there. A
 district's edge shows each map's version on its own side. With **Maps below → Shapes** off, the
 town's own house shows again.
 
-In the **Shapes** tool a map's own shapes always show, so you can select and edit them, and more
-detailed versions of them don't. The panel shows the links both ways, each with an **Open** button:
+In the **Shapes** tool a map's own shapes always show whole, so you can select and edit them, with
+the more detailed versions faded over them and in the list. Where they overlap, a click selects this
+map's shape; pick a detailed version from the list. If the double outlines get in the way, turn off
+**Maps below → Shapes**. The panel shows the links both ways, each with an **Open** button:
 **Refines "&lt;name&gt;" on &lt;map&gt;** on a copy, **Refined on: &lt;maps&gt;** on an original.
 
 - **To unlink a copy**, remove its `refines` property (**×**). Both versions then show.

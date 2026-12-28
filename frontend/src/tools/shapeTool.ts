@@ -37,10 +37,10 @@ import type { FloorPlan } from '../types/floorPlan';
 import type { TmjObject } from '../types/tmj';
 import { resolveMetersPerUnit } from '../data/mapScales';
 import { useWorldSetStore } from '../store/worldSetStore';
-import { shapesAcrossNow } from '../store/acrossMaps';
+import { ghostShapesNow, shapesAcrossNow } from '../store/acrossMaps';
 import { copyPieces, ghostShapeAt } from '../utils/crossScaleShapes';
 import type { GhostShape } from '../utils/crossScaleShapes';
-import { REFINES_PROPERTY, apply } from '../utils/crossScale';
+import { REFINES_PROPERTY, apply, isVersionOf, objectKey } from '../utils/crossScale';
 import { shapeArea } from '../utils/regions';
 import { MIN_SHAPE_CORNERS, SHAPE_PICK_RADIUS_PX, shapeEditor } from './shapeEditor';
 
@@ -143,12 +143,13 @@ export function copyToPlace(store: MapStore, pos: Pt): CopyFields | null {
 
 /**
  * The shape from another map a click at `pos` means, given the open map's own shape there (if
- * any): only one much smaller than that, such as a parent's house on a field of this map's. Two
- * versions of one building are about the same size, and then the open map's is meant.
+ * any): only one much smaller than that, such as a parent's house on a field of this map's, and
+ * not a version of that shape. Where both maps have a building, the open map's is meant.
  */
-function _ghostAt(pos: Pt, own: FreeShape | null): GhostShape | null {
+function _ghostAt(store: MapStore, pos: Pt, own: FreeShape | null): GhostShape | null {
   const hit = ghostShapeAt(shapesAcrossNow().ghosts, pos);
-  return hit && (!own || hit.area * 2 < shapeArea(own.points)) ? hit.ghost : null;
+  if (!hit || !own) return hit?.ghost ?? null;
+  return hit.area * 2 < shapeArea(own.points) && !isVersionOf(hit.ghost.key, objectKey(store.mapName, own.id), ghostShapesNow()) ? hit.ghost : null;
 }
 
 /** Whether a shape from another map can be copied to the open one: null, or why not. */
@@ -232,7 +233,7 @@ export const shapeTool: Tool = {
     const sel = _selected(store);
     if (sel && (mode === 'select' || _copyOf(sel)) && (_handleAt(store, sel, pos) || inShape(sel, pos.x, pos.y))) return true;
     if (mode === 'floorplan') return false;
-    return shapeAt(_shapes(store), pos.x, pos.y) !== null || _ghostAt(pos, null) !== null;
+    return shapeAt(_shapes(store), pos.x, pos.y) !== null || _ghostAt(store, pos, null) !== null;
   },
 
   onPress(_col, _row, store, pos) {
@@ -264,7 +265,7 @@ export const shapeTool: Tool = {
       return;
     }
     const hit = shapeAt(_shapes(store), pos.x, pos.y);
-    const ghost = _ghostAt(pos, hit);
+    const ghost = _ghostAt(store, pos, hit);
     if (ghost) {
       _view().selectShape(null);
       _view().setSelectedGhost(ghost.key);

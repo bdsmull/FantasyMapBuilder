@@ -123,13 +123,19 @@ describe('a shape refined on a more detailed map', () => {
 
   it('two maps side by side: past its edge, each version gives way to the other map\'s', () => {
     const s = { ...sources, park: grid(1, [box(30, 'house', -20, 40, 40, 80, refines('town#10')), box(31, 'house', -20, 0, 40, 20)]) };
-    const beside = [...nodes, { ...node('park', 'town'), parentAnchor: { col: 7, row: 5 } }]; // town px 60..80
-    const related = relatedMaps('town', beside, (n) => s[n as keyof typeof s]), map = s.town.map, rect = mapExtent(map);
-    const { ghosts } = acrossMaps({ name: 'town', map, related, rect, turn: 0 }, SHAPES, ghostShapes(related, rect), { here: true, ...both });
-    const excluded = (key: string) => ghosts.find((g) => g.ghost.key === key)!.exclude.map((r) => [Math.round(r.x0), Math.round(r.x1)]);
-    expect(excluded('ward#20')).toEqual([[60, 80]]);
-    expect(excluded('park#30')).toEqual([[40, 60]]);
-    expect(excluded('park#31')).toEqual([]); // not a version of anything
+    const map = s.town.map, rect = mapExtent(map);
+    // The park's anchor column; the ward covers town px 40..60 both ways
+    const excluded = (col: number, key: string) => {
+      const related = relatedMaps('town', [...nodes, { ...node('park', 'town'), parentAnchor: { col, row: 5 } }], (n) => s[n as keyof typeof s]);
+      const { ghosts } = acrossMaps({ name: 'town', map, related, rect, turn: 0 }, SHAPES, ghostShapes(related, rect), { here: true, ...both });
+      return ghosts.find((g) => g.ghost.key === key)!.exclude.map((r) => [r.x0, r.x1, r.y0, r.y1].map(Math.round));
+    };
+    expect(excluded(7, 'ward#20')).toEqual([[60, 80, 40, 60]]);
+    expect(excluded(7, 'park#30')).toEqual([[40, 60, 40, 60]]);
+    expect(excluded(7, 'park#31')).toEqual([]); // not a version of anything
+    // Where the maps overlap (50..60), both show
+    expect(excluded(6, 'ward#20')).toEqual([[60, 70, 40, 60]]);
+    expect(excluded(6, 'park#30')).toEqual([[40, 50, 40, 60]]);
   });
 
   it('a copy hidden by itself replaces nothing', () => {

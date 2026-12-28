@@ -5,7 +5,7 @@
  * Called inside the renderer's pan transform; map pixels scale by `zoom`.
  */
 
-import { clipOut } from './canvasUtils';
+import { clipIn, clipOut } from './canvasUtils';
 import type { TmjObject } from '../types/tmj';
 import type { LineClass } from '../data/lineClasses';
 import { linePoints, pointWidthsM } from '../utils/lines';
@@ -67,12 +67,7 @@ export function drawLine(
   const widths = screenWidths(obj, cls, pixelsPerMeter, zoom);
   ctx.save();
   if (opts.alpha !== undefined) ctx.globalAlpha *= opts.alpha;
-  if (opts.clipTo) {
-    const r = opts.clipTo;
-    ctx.beginPath();
-    ctx.rect(r.x0 * zoom, r.y0 * zoom, (r.x1 - r.x0) * zoom, (r.y1 - r.y0) * zoom);
-    ctx.clip();
-  }
+  if (opts.clipTo) clipIn(ctx, opts.clipTo, zoom);
   clipOut(ctx, opts.exclude ?? [], zoom);
   if (cls.kind === 'road') _stroke(ctx, pts, widths, _CASING, 2);
   _stroke(ctx, pts, widths, cls.color, 0);

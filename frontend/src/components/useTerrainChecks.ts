@@ -5,7 +5,7 @@ import { useTerrainCheckStore } from '../store/terrainCheckStore';
 import { surfaceKey } from '../store/worldSurfaceStore';
 import { checkTerrain } from '../utils/terrainMismatch';
 import type { TerrainMismatch } from '../utils/terrainMismatch';
-import { invert } from '../utils/crossScaleLines';
+import { invert } from '../utils/crossScale';
 
 /**
  * Keep the terrain checks (#11) in step with the open map: its cells against its child

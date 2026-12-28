@@ -9,7 +9,7 @@ import { resolveMetersPerUnit, resolveUnits } from '../data/mapScales';
 import type { UnitSystem } from '../data/mapScales';
 import { formatHeight, heightAt } from '../utils/heightGrid';
 import { surfaceAt, pixelToCell, turnShifts } from '../utils/worldSurface';
-import { inspectAt } from '../utils/inspect';
+import { ghostObjectsAt, inspectAt } from '../utils/inspect';
 import { pixelsPerMeter } from '../utils/lines';
 import { levelMapName } from '../utils/floorPlans';
 import { FLOORPLAN_PROPERTY } from '../utils/planCopies';
@@ -20,6 +20,8 @@ import { ceilingAtPixel, describeCeiling, readCeilings } from '../utils/ceilings
 import { useCeilingContext } from './useCeilings';
 import { useAncestorFrames, useWorldFrame } from './useWorldFrame';
 import { regionsAt } from '../utils/regions';
+import { withRegionsBelow } from '../utils/crossScaleRegions';
+import { useGhostRegions, useLinesAcross, useShapesAcross } from './useAcrossMaps';
 import { RegionSwatch } from './RegionControls';
 import { formatWorld, pixelToWorld } from '../utils/worldCoords';
 
@@ -73,6 +75,9 @@ export const InspectorCard: React.FC<Props> = ({ footprints, onOpenMap, placing 
   const frame = useWorldFrame();
   const ancestors = useAncestorFrames();
   const terrainChecks = useTerrainCheckStore();
+  const otherShapes = useShapesAcross().ghosts;
+  const otherLines = useLinesAcross().ghosts;
+  const otherRegions = useGhostRegions();
   const [copied, setCopied] = useState(false);
   const [moving, setMoving] = useState('');
   const [moved, setMoved] = useState('');
@@ -83,6 +88,7 @@ export const InspectorCard: React.FC<Props> = ({ footprints, onOpenMap, placing 
   const mpu = resolveMetersPerUnit(mapData, defaultUnits);
   const info = inspectAt(mapData, inspected.x, inspected.y, _PICK_RADIUS_PX / zoom, floorPlans, pixelsPerMeter(mapData, mpu));
   const units = resolveUnits(mapData, defaultUnits);
+  const objects = info ? [...info.objects, ...ghostObjectsAt(mapData, inspected.x, inspected.y, _PICK_RADIUS_PX / zoom, otherShapes, otherLines)] : [];
 
   let elevation: { cm: number; source: string; handSet: boolean } | null = null;
   if (heights && info) {
@@ -145,8 +151,8 @@ export const InspectorCard: React.FC<Props> = ({ footprints, onOpenMap, placing 
       })()}
 
       {info && (() => {
-        // Named regions (#10): this map's, innermost first, then those of the maps above
-        const regions = regionsAt({ name: mapName, map: mapData, frame }, ancestors, inspected.x, inspected.y);
+        // Named regions (#10): this map's, innermost first, then those of the maps above and below
+        const regions = withRegionsBelow(regionsAt({ name: mapName, map: mapData, frame }, ancestors, inspected.x, inspected.y), otherRegions, mapData, inspected.x, inspected.y);
         if (regions.length === 0) return null;
         return (
           <div style={_section}>
@@ -227,15 +233,15 @@ export const InspectorCard: React.FC<Props> = ({ footprints, onOpenMap, placing 
         </div>
       )}
 
-      {info && info.objects.length > 0 && (
+      {objects.length > 0 && (
         <div style={_section}>
           <div style={_label}>Objects</div>
-          {info.objects.map((o) => (
-            <div key={`${o.layer}/${o.id}`} style={{ marginBottom: 4 }}>
+          {objects.map((o) => (
+            <div key={`${o.from ?? ''}/${o.layer}/${o.id}`} style={{ marginBottom: 4 }}>
               <div>
                 {o.name || o.floorplan || <span style={{ color: '#888' }}>(unnamed)</span>}
                 <span style={{ color: '#888' }}> · {o.type ? `${o.type} ` : ''}{o.floorplan ? 'floor plan' : o.kind}</span>
-                <span style={{ color: '#777', fontSize: 11, float: 'right' }}>{o.layer}</span>
+                <span style={{ color: '#777', fontSize: 11, float: 'right' }} title={o.from && `Drawn on '${o.from}'`}>{o.from ?? o.layer}</span>
               </div>
               {o.floorplan && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, paddingLeft: 8 }}>

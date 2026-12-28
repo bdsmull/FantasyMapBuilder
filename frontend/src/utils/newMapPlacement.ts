@@ -8,7 +8,7 @@ import { placementAt } from './worldSetUtils';
 import { pixelToCell } from './worldSurface';
 import type { WorldSetNode } from '../types/worldSet';
 import { applyFill, fillFromParent, isBlank } from './terrainFill';
-import { childToParent } from './crossScaleLines';
+import { childToParent } from './crossScale';
 
 /** The next finer scale than a map's (a town under a city), or null for the finest or none. */
 export function finerScale(scale: string | undefined): string | null {

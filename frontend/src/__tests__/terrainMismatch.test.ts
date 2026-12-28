@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { checkTerrain, describeMismatch, groundAt, terrainTable } from '../utils/terrainMismatch';
-import { childToParent, invert } from '../utils/crossScaleLines';
+import { childToParent, invert } from '../utils/crossScale';
 import { getWarnings } from '../utils/hierarchyPanelLogic';
 import { useMapStore } from '../store/mapStore';
 import type { TmjMap, TmjTileset, TmjTileLayer, TmjProperty } from '../types/tmj';

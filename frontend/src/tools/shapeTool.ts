@@ -37,10 +37,10 @@ import type { FloorPlan } from '../types/floorPlan';
 import type { TmjObject } from '../types/tmj';
 import { resolveMetersPerUnit } from '../data/mapScales';
 import { useWorldSetStore } from '../store/worldSetStore';
-import { shapesAcrossNow } from '../store/ghostShapes';
+import { shapesAcrossNow } from '../store/acrossMaps';
 import { ghostShapeAt } from '../utils/crossScaleShapes';
 import type { GhostShape } from '../utils/crossScaleShapes';
-import { REFINES_PROPERTY, apply } from '../utils/crossScaleLines';
+import { REFINES_PROPERTY, apply } from '../utils/crossScale';
 import { shapeArea } from '../utils/regions';
 import { MIN_SHAPE_CORNERS, SHAPE_PICK_RADIUS_PX, shapeEditor } from './shapeEditor';
 
@@ -147,7 +147,7 @@ export function copyToPlace(store: MapStore, pos: Pt): CopyFields | null {
  * versions of one building are about the same size, and then the open map's is meant.
  */
 function _ghostAt(pos: Pt, own: FreeShape | null): GhostShape | null {
-  const hit = ghostShapeAt(shapesAcrossNow(true).ghosts, pos);
+  const hit = ghostShapeAt(shapesAcrossNow().ghosts, pos);
   return hit && (!own || hit.area * 2 < shapeArea(own.points)) ? hit.ghost : null;
 }
 
@@ -166,7 +166,7 @@ export function whyNotCopied(store: MapStore, ghost: GhostShape): string | null 
  */
 export function copyGhostShape(store: MapStore, ghost: GhostShape): number | null {
   if (whyNotCopied(store, ghost) !== null) return null;
-  const { object, copies: [{ rings, dx }] } = ghost;
+  const { object, copies: [{ paths, dx }] } = ghost;
   const properties = [
     ...otherProperties(object).filter((p) => p.name !== REFINES_PROPERTY),
     { name: REFINES_PROPERTY, type: 'string' as const, value: ghost.key },
@@ -179,7 +179,7 @@ export function copyGhostShape(store: MapStore, ghost: GhostShape): number | nul
     const fields = planCopy(plans.find((p) => p.name === copy.plan)!, ppm!, { x: at.x + dx, y: at.y }, copy, properties);
     id = fields && store.addPlanCopy({ ...fields, name: object.name });
   } else {
-    id = store.addShape(rings[0], { name: object.name ?? '', type: object.type ?? '', properties });
+    id = store.addShape(paths[0], { name: object.name ?? '', type: object.type ?? '', properties });
   }
   if (id !== null) _view().selectShape(id);
   return id;

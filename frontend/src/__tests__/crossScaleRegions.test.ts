@@ -1,8 +1,9 @@
 /** Regions of the maps above and below, placed on the open map (#82). */
 import { describe, expect, it } from 'vitest';
-import { mapExtent, relatedMaps } from '../utils/crossScaleLines';
-import type { MapSource, RelatedMap } from '../utils/crossScaleLines';
-import { clipShape, ghostRegions, shownGhostRegions } from '../utils/crossScaleRegions';
+import { mapExtent, relatedMaps } from '../utils/crossScale';
+import type { MapSource, RelatedMap } from '../utils/crossScale';
+import { clipShape } from '../utils/crossScaleAreas';
+import { distinctRegions, ghostRegions, shownGhostRegions, withRegionsBelow } from '../utils/crossScaleRegions';
 import type { GhostRegion } from '../utils/crossScaleRegions';
 import { shapeArea } from '../utils/regions';
 import type { TmjObject } from '../types/tmj';
@@ -52,7 +53,7 @@ describe('regions from other maps', () => {
     const north = byName(ghosts, 'North');
     expect(north.clipTo).toEqual(rect);
     expect(north.covers).toBe(false);
-    expect(Math.max(...north.copies[0].points.map((p) => p.x))).toBeCloseTo(100); // world px 50
+    expect(Math.max(...north.copies[0].paths[0].map((p) => p.x))).toBeCloseTo(100); // world px 50
     expect(north.copies[0].label.x).toBeCloseTo(50);
     expect(north.copies[0].label.y).toBeCloseTo(100);
   });
@@ -60,7 +61,7 @@ describe('regions from other maps', () => {
   it("a child's region lies inside its footprint, whether or not its layer shows there", () => {
     const docks = byName(ghosts, 'Docks');
     expect(docks.clipTo.x1).toBeCloseTo(60); // its own map's area
-    expect(docks.copies[0].points.map((p) => p.x).sort((a, b) => a - b)[0]).toBeCloseTo(40);
+    expect(docks.copies[0].paths[0].map((p) => p.x).sort((a, b) => a - b)[0]).toBeCloseTo(40);
     expect(docks.copies[0].label.x).toBeCloseTo(45);
   });
 
@@ -70,13 +71,27 @@ describe('regions from other maps', () => {
     expect(names(shownGhostRegions(ghosts, [], all)).sort()).toEqual(['town:Docks', 'world:North']);
   });
 
+  it('one that covers the map is still listed, once per name', () => {
+    expect(names(distinctRegions(ghosts, [], all)).sort()).toEqual(['town:Docks', 'world:North', 'world:Realm']);
+    expect(names(distinctRegions(ghosts, ['REALM'], all)).sort()).toEqual(['town:Docks', 'world:North']);
+  });
+
+  it("Inspect finds a child map's region, unless its name is there already", () => {
+    const at = (x: number, y: number, found: string[] = []) => withRegionsBelow(
+      found.map((name) => ({ name, mapName: 'kingdom', id: 1, inherited: false })), ghosts, sources.kingdom.map, x, y,
+    ).map((r) => `${r.mapName}:${r.name}`);
+    expect(at(45, 50)).toEqual(['town:Docks']);
+    expect(at(55, 50)).toEqual([]);
+    expect(at(45, 50, ['docks'])).toEqual(['kingdom:docks']);
+  });
+
   it('is measured, and named, by the part that shows', () => {
     // North reaches past the open map: 100 by 200 px of it show
     const north = byName(ghosts, 'North').copies[0];
-    expect([north.width, north.height].map(Math.round)).toEqual([100, 200]);
+    expect([north.shows.x1 - north.shows.x0, north.shows.y1 - north.shows.y0].map(Math.round)).toEqual([100, 200]);
     // A child's region past its map's edge: only the part on that map counts
     const past = open('kingdom', { ...sources, town: grid(10, [box(5, 'Docks', -300, 0, 100, 200)]) }).ghosts.find((g) => g.name === 'Docks')!;
-    expect(past.copies[0].width).toBeCloseTo(10);
+    expect(past.copies[0].shows.x1 - past.copies[0].shows.x0).toBeCloseTo(10);
     expect(past.copies[0].label.x).toBeCloseTo(45);
   });
 
@@ -106,6 +121,6 @@ describe('regions from other maps', () => {
     expect(ghostRegions(west, rect)).toEqual([]);
     const [isles] = ghostRegions(west, rect, 2000);
     expect(isles.copies).toHaveLength(1);
-    expect(Math.min(...isles.copies[0].points.map((p) => p.x))).toBeCloseTo(0);
+    expect(Math.min(...isles.copies[0].paths[0].map((p) => p.x))).toBeCloseTo(0);
   });
 });

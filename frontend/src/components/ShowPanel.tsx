@@ -2,7 +2,6 @@ import React from 'react';
 import { useMapStore } from '../store/mapStore';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { useViewStore } from '../store/viewStore';
-import { useCrossScaleStore } from '../store/crossScaleStore';
 import { useTerrainCheckStore } from '../store/terrainCheckStore';
 import { useWorldSurfaceStore, surfaceKey } from '../store/worldSurfaceStore';
 import { resolveUnits } from '../data/mapScales';
@@ -12,8 +11,7 @@ import { shownLines } from '../utils/lines';
 import { mapHeadroomCm } from '../utils/ceilings';
 import { readRegions } from '../utils/regions';
 import { shownGhostRegions } from '../utils/crossScaleRegions';
-import { useGhostRegions } from './useGhostRegions';
-import { useGhostShapes } from './useGhostShapes';
+import { useGhostLines, useGhostRegions, useGhostShapes } from './useAcrossMaps';
 
 /** The Flow view's stream detail: fewer (only big streams) to more. */
 export const StreamSlider: React.FC = () => {
@@ -117,11 +115,11 @@ export const ShowPanel: React.FC = () => {
   const activeWorldSetName = useWorldSetStore((s) => s.activeWorldSetName);
   const nodes = useWorldSetStore((s) => s.activeWorldSet?.nodes);
   const view = useViewStore();
-  const cross = useCrossScaleStore();
   const surface = useWorldSurfaceStore();
   const terrainChecks = useTerrainCheckStore();
+  const otherLines = useGhostLines();
   const otherRegions = useGhostRegions();
-  const otherShapes = useGhostShapes();
+  const otherShapes = useGhostShapes().filter((g) => !g.covers); // those that are drawn
   if (!mapData) return null;
   const inWorldSet = !!mapWorldSet && mapWorldSet === activeWorldSetName;
   const node = inWorldSet ? nodes?.find((n) => n.mapName === mapName) : undefined;
@@ -132,9 +130,8 @@ export const ShowPanel: React.FC = () => {
   const checkedChildren = terrainChecks.key === here ? Object.keys(terrainChecks.children) : [];
   const childNames = surface.key === here ? surface.children.map((c) => c.node.name) : [];
   const units = resolveUnits(mapData, worldSetUnits);
-  const ghosts = cross.key === here ? cross.ghosts : [];
-  const linesAbove = ghosts.filter((g) => g.source.depth < 0).length;
-  const linesBelow = ghosts.length - linesAbove;
+  const linesAbove = otherLines.filter((g) => g.source.depth < 0).length;
+  const linesBelow = otherLines.length - linesAbove;
   // Those the rows draw: not a name this map draws itself, nor one covering the map
   const ownRegions = view.showRegions || selectedTool === 'regions' ? readRegions(mapData).filter((r) => mapData.layers[r.layerIndex].visible) : [];
   const drawnRegions = shownGhostRegions(otherRegions, ownRegions.map((r) => r.name), { above: true, below: true });

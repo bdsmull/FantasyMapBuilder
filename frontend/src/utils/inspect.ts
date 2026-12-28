@@ -9,6 +9,11 @@ import { tileTerrainHeight } from './terrainHeights';
 import { nearestOnLine } from './lines';
 import { polygonPoints, readShapes } from './shapes';
 import { planOf, readCopy, withPieces } from './planCopies';
+import type { ShownGhost } from './crossScale';
+import { ghostLineNear } from './crossScaleLines';
+import type { GhostLine } from './crossScaleLines';
+import { ghostShapeHolds } from './crossScaleShapes';
+import type { GhostShape } from './crossScaleShapes';
 import { footprintCorners, readLocation } from './locations';
 import { mod, reachShifts, unrolledHex, wrapPixelX, wrapsX } from './worldWrap';
 import type { TerrainHeight } from './terrainHeights';
@@ -39,6 +44,8 @@ export interface InspectedObject {
   /** …and that copy is mirrored. */
   mirrored?: boolean;
   properties: TmjProperty[];
+  /** The map it's from, when that's not the open one (#82). */
+  from?: string;
 }
 
 export interface Inspection {
@@ -126,6 +133,23 @@ function _hits(o: TmjObject, x: number, y: number, pickRadius: number): boolean 
   }
 }
 
+const _objectInfo = (o: TmjObject, layer: string): InspectedObject => ({
+  layer, id: o.id, name: o.name, type: o.type, kind: _kind(o),
+  ...(planOf(o) !== null ? { floorplan: planOf(o)!, mirrored: readCopy(o)!.mirror } : {}), properties: o.properties ?? [],
+});
+
+/**
+ * The shapes, roads and rivers of the maps above and below at pixel (x, y), as shown on the open
+ * one: the topmost first. A shape that covers the whole map counts, though it isn't drawn.
+ */
+export function ghostObjectsAt(map: TmjMap, x: number, y: number, pickRadius: number, shapes: ShownGhost<GhostShape>[], lines: ShownGhost<GhostLine>[]): InspectedObject[] {
+  const spots = reachShifts(map).map((s) => ({ x: wrapPixelX(map, x) + s, y }));
+  return [
+    ...shapes.filter((g) => spots.some((p) => ghostShapeHolds(g, p))).reverse(),
+    ...lines.filter((g) => spots.some((p) => ghostLineNear(g, p, pickRadius))).reverse(),
+  ].map(({ ghost }) => ({ ..._objectInfo(ghost.object, ''), from: ghost.source.name }));
+}
+
 /**
  * Inspect the map at pixel (x, y). Null when the point is off the map. `plans` and `ppm` (the
  * map's pixels per meter) find copies of floor plans by their separate pieces too.
@@ -162,7 +186,7 @@ export function inspectAt(map: TmjMap, x: number, y: number, pickRadius: number,
       for (let k = layer.objects.length - 1; k >= 0; k--) {
         const o = layer.objects[k];
         if (!hits(o)) continue;
-        objects.push({ layer: layer.name, id: o.id, name: o.name, type: o.type, kind: _kind(o), ...(planOf(o) !== null ? { floorplan: planOf(o)!, mirrored: readCopy(o)!.mirror } : {}), properties: o.properties ?? [] });
+        objects.push(_objectInfo(o, layer.name));
       }
     }
   }

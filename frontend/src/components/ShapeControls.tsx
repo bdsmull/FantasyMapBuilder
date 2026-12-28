@@ -1,6 +1,6 @@
 import React from 'react';
 import { useMapStore } from '../store/mapStore';
-import { useViewStore } from '../store/viewStore';
+import { shownOverlays, useViewStore } from '../store/viewStore';
 import type { ShapeMode } from '../store/viewStore';
 import { isObjectLayer } from '../types/tmj';
 import { readShapes } from '../utils/shapes';
@@ -9,10 +9,10 @@ import { labelPoint } from '../utils/regions';
 import { objectColor } from '../canvas/canvasUtils';
 import { copyGhostShape, planToPlace, removeShapeCorner, whyNotCopied } from '../tools/shapeTool';
 import { MapLink, relation } from './LineControls';
-import { useShapesAcross } from './useGhostShapes';
-import { relatedNow } from '../store/ghostShapes';
-import { lineKey, refinesOf } from '../utils/crossScaleLines';
-import { shapesRefinedBy } from '../utils/crossScaleShapes';
+import { OverlapList } from './OverlapList';
+import { useGhostShapes, useRelatedMaps, useShapesAcross } from './useAcrossMaps';
+import { objectKey, refinedByIndex, refinesOf } from '../utils/crossScale';
+import { SHAPES } from '../utils/crossScaleShapes';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { resolveMetersPerUnit } from '../data/mapScales';
 import { pixelsPerMeter } from '../utils/lines';
@@ -134,14 +134,13 @@ const GhostControls: React.FC = () => {
 /** How the selected shape is linked to other maps' (#82): the one it refines, and the maps that refine it. */
 const ShapeLinks: React.FC<{ shape: FreeShape }> = ({ shape }) => {
   const { mapData, mapName } = useMapStore();
-  useShapesAcross(); // again when the maps around this one have loaded
+  const related = useRelatedMaps();
   const open = useViewStore((s) => s.requestOpenMap);
   if (!mapData) return null;
-  const related = relatedNow();
   const src = refinesOf(shape.object);
   const srcMap = src ? related.find((m) => m.name === src.map) : undefined;
   const original = srcMap && readShapes(srcMap.map, false).find((s) => s.id === src!.id);
-  const refinedOn = (shapesRefinedBy(mapName, mapData, related).get(lineKey(mapName, shape.id)) ?? []).filter((n) => n !== mapName);
+  const refinedOn = (refinedByIndex(mapName, mapData, related, SHAPES.refiners).get(objectKey(mapName, shape.id)) ?? []).filter((n) => n !== mapName);
   return (
     <>
       {src && (
@@ -240,6 +239,10 @@ export const ShapeControls: React.FC = () => {
   const setNewType = useViewStore((s) => s.setNewShapeType);
   const selectedId = useViewStore((s) => s.selectedShapeId);
   const selectShape = useViewStore((s) => s.selectShape);
+  const selectedGhost = useViewStore((s) => s.selectedGhost);
+  const { ghosts } = useShapesAcross();
+  const others = useGhostShapes();
+  const { above, below } = shownOverlays(useViewStore()).shapes;
   if (!mapData) return null;
   const all = readShapes(mapData, false);
   const shown = new Set(readShapes(mapData).map((s) => s.id));
@@ -334,6 +337,10 @@ export const ShapeControls: React.FC = () => {
           </details>
         ))}
       </div>
+      <OverlapList noun="shape" ghosts={ghosts.map((g) => g.ghost)} hidden={others.filter((g) => !(g.source.depth < 0 ? above : below)).length}
+        swatch={(g) => <span style={{ display: 'inline-flex', marginRight: 6 }}><Swatch type={g.object.type} /></span>} label={(g) => g.name || g.object.type || `Shape ${g.object.id}`}
+        selected={selectedId === null ? selectedGhost : null}
+        onPick={(g) => { selectShape(null); setMode('select'); useViewStore.getState().setSelectedGhost(g.key); }} />
     </div>
   );
 };

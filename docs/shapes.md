@@ -110,6 +110,7 @@ the two look like one shape. To keep it that way:
   map but is cut off on the others.
 - **Where two child maps side by side both have a version**, each shows inside its own map, and they
   change over at the edge the maps share. Shape both the same there, or a step shows.
+  Where the two maps overlap, both versions show.
 
 Roads and rivers are different: they change over at the edge of the map itself.
 

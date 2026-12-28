@@ -2,18 +2,18 @@
  * Free shapes across map scales (#82): the shapes (buildings, fields, copies of floor plans…) of
  * the maps above and below the open one, placed on it (see crossScale.ts), read-only.
  *
- * A copy keeps the whole outline, even past its map's edge, so that a building across the edge
- * stays whole: seen from another map, each version is drawn on its own side of the edge.
+ * A copy is the part of a shape on its map, and a little past the edge (`copyPieces`): there, other
+ * maps show the original, each version being drawn on its own side of the edge.
  */
 import { isObjectLayer } from '../types/tmj';
-import type { TmjObject } from '../types/tmj';
+import type { TmjMap, TmjObject } from '../types/tmj';
 import type { FloorPlan } from '../types/floorPlan';
 import { resolveMetersPerUnit } from '../data/mapScales';
 import { pixelsPerMeter } from './lines';
 import type { Pt } from './lines';
-import { drawingOrder, refinesOf, showsAt } from './crossScale';
+import { drawingOrder, mapExtent, refinesOf, showsAt } from './crossScale';
 import type { ObjectKind, Rect, RelatedMap, ShownGhost } from './crossScale';
-import { areaCopyAt, placeArea } from './crossScaleAreas';
+import { areaCopyAt, partsIn, placeArea } from './crossScaleAreas';
 import type { GhostArea } from './crossScaleAreas';
 import { copyRings, planOf } from './planCopies';
 import { shapeArea } from './regions';
@@ -45,6 +45,17 @@ export function ghostShapes(
       return area ? [{ ...area, object }] : [];
     });
   });
+}
+
+/**
+ * The outlines "Copy to this map" makes: the parts of the shape on the open map, each cut off one
+ * cell past its edge, so that the cut isn't drawn on the map and a building across the edge mostly
+ * stays whole. One for each time the shape comes onto the map, so for both sides of one that wraps.
+ */
+export function copyPieces(ghost: GhostShape, map: TmjMap): Pt[][] {
+  const r = mapExtent(map);
+  const around = { x0: r.x0 - map.tilewidth, y0: r.y0 - map.tileheight, x1: r.x1 + map.tilewidth, y1: r.y1 + map.tileheight };
+  return ghost.copies.flatMap(({ paths: [outline] }) => partsIn(outline, around).filter((part) => partsIn(part, r).length));
 }
 
 /** Whether a shown shape is at `p` (also one that covers the map, which isn't drawn). */

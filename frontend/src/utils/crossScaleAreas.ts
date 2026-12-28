@@ -20,31 +20,63 @@ export interface GhostArea extends Ghost {
   covers: boolean;
 }
 
-/** The part of a closed shape inside `r` (Sutherland–Hodgman; parts of a hollow shape stay joined along the edge). */
-export function clipShape(points: Pt[], r: Rect): Pt[] {
-  const sides: [(p: Pt) => boolean, (a: Pt, b: Pt) => number][] = [
-    [(p) => p.x >= r.x0, (a, b) => (r.x0 - a.x) / (b.x - a.x)],
-    [(p) => p.x <= r.x1, (a, b) => (r.x1 - a.x) / (b.x - a.x)],
-    [(p) => p.y >= r.y0, (a, b) => (r.y0 - a.y) / (b.y - a.y)],
-    [(p) => p.y <= r.y1, (a, b) => (r.y1 - a.y) / (b.y - a.y)],
-  ];
-  let out = points;
-  for (const [inside, cross] of sides) {
-    const from = out;
-    out = [];
-    from.forEach((b, i) => {
-      const a = from[(i + from.length - 1) % from.length];
-      if (inside(a) !== inside(b)) {
-        const t = cross(a, b);
-        out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
-      }
-      if (inside(b)) out.push(b);
-    });
+/**
+ * The parts of a closed shape on the side of a straight line where `side` isn't negative.
+ * `along`: position along that line.
+ */
+function _clipSide(points: Pt[], side: (p: Pt) => number, along: (p: Pt) => number): Pt[][] {
+  const n = points.length, d = points.map(side);
+  if (d.every((v) => v >= 0)) return [points];
+  const first = d.findIndex((v, i) => v >= 0 && d[(i + n - 1) % n] < 0);
+  if (first < 0) return [];
+  // The stretches of outline on that side, each from where it comes in to where it goes out
+  const runs: Pt[][] = [];
+  for (let k = 0; k < n; k++) {
+    const i = (first + k) % n, h = (i + n - 1) % n, a = points[h], b = points[i], t = d[h] / (d[h] - d[i]);
+    if ((d[h] >= 0) !== (d[i] >= 0)) {
+      const cross = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      if (d[i] >= 0) runs.push([cross]); else runs[runs.length - 1].push(cross);
+    }
+    if (d[i] >= 0) runs[runs.length - 1].push(b);
   }
-  return out;
+  // Along the line, the shape lies between the 1st and 2nd crossing, the 3rd and 4th…: the cut joins those
+  const ends = runs
+    .flatMap((run, i) => [{ run: i, out: false, at: along(run[0]) }, { run: i, out: true, at: along(run[run.length - 1]) }])
+    .sort((p, q) => p.at - q.at);
+  const next = new Map<number, number>();
+  for (let i = 0; i < ends.length; i += 2) {
+    const [p, q] = [ends[i], ends[i + 1]];
+    if (p.out === q.out) return [runs.flat()]; // an outline that crosses itself: keep it in one piece
+    next.set(p.out ? p.run : q.run, p.out ? q.run : p.run);
+  }
+  const parts: Pt[][] = [], used = new Set<number>();
+  runs.forEach((_, start) => {
+    const part: Pt[] = [];
+    for (let i = start; !used.has(i); i = next.get(i)!) { used.add(i); part.push(...runs[i]); }
+    if (part.length) parts.push(part);
+  });
+  return parts;
 }
 
-const _within = (a: Rect, b: Rect) => a.x0 >= b.x0 && a.x1 <= b.x1 && a.y0 >= b.y0 && a.y1 <= b.y1;
+/** The parts of a closed shape inside `r`: more than one where it leaves and comes back. */
+export function clipShape(points: Pt[], r: Rect): Pt[][] {
+  const x = (p: Pt) => p.x, y = (p: Pt) => p.y;
+  return [points]
+    .flatMap((part) => _clipSide(part, (p) => p.x - r.x0, y))
+    .flatMap((part) => _clipSide(part, (p) => r.x1 - p.x, y))
+    .flatMap((part) => _clipSide(part, (p) => p.y - r.y0, x))
+    .flatMap((part) => _clipSide(part, (p) => r.y1 - p.y, x))
+    .map((part) => part.filter((p, i) => { const q = part[(i + part.length - 1) % part.length]; return Math.hypot(p.x - q.x, p.y - q.y) > 1e-6; }))
+    .filter((part) => part.length >= 3);
+}
+
+/** The parts of a closed shape inside `r`, leaving out specks where it only touches it; the shape itself when it's all inside. */
+export function partsIn(points: Pt[], r: Rect): Pt[][] {
+  const b = boundsOf([points]);
+  if (b.x0 >= r.x0 && b.x1 <= r.x1 && b.y0 >= r.y0 && b.y1 <= r.y1) return [points];
+  const speck = shapeArea(points) * 1e-6;
+  return clipShape(points, r).filter((part) => shapeArea(part) > speck);
+}
 
 /**
  * Closed shape `id` of a related map placed on the open one, or null when no part of it shows
@@ -57,10 +89,7 @@ export function placeArea(source: RelatedMap, id: number, name: string, rings: P
   let covers = false;
   const copies = ghost.copies.flatMap((c): AreaCopy[] => {
     let largest: Pt[] = [], size = -1;
-    const parts = _within(c.bounds, clipTo) ? c.paths : c.paths.flatMap((ring) => {
-      const part = clipShape(ring, clipTo);
-      return shapeArea(part) > shapeArea(ring) * 1e-6 ? [part] : []; // else beside the map
-    });
+    const parts = c.paths.flatMap((ring) => partsIn(ring, clipTo));
     for (const part of parts) {
       const area = shapeArea(part);
       if (area > size) { size = area; largest = part; }

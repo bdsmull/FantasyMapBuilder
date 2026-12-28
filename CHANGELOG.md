@@ -21,14 +21,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   place of **This map lies in**, which only had those at its centre.
 - **Buildings and other shapes across maps** (issue #82): a **Shapes** row under **Maps above** and
   **Maps below** draws the shapes of the maps around this one, faded. With the Shapes tool, click one
-  from a map above and **Copy to this map** to draw it in more detail: the copy is linked to the
-  original and replaces it inside this map's area, as roads and rivers do. Floor plan copies stay
-  copies of their plan. The Shapes panel lists every one that overlaps this map.
+  from a map above and **Copy to this map** to draw the part that's here in more detail: the copy is
+  linked to the original and replaces it inside this map's area, as roads and rivers do. Floor plan
+  copies stay whole copies of their plan. The Shapes panel lists every one that overlaps this map.
 - **Inspect sees the maps above and below**: it lists their shapes, roads, rivers and child maps'
   regions at the spot you click, with the map each is drawn on.
 
 ### Changed
 - **A bigger status bar**: larger text and buttons, easier to read on a desktop.
+- **Copy to this map** on a road or river that crosses the map more than once is one undo step.
 - Roads and rivers from other maps: **Show** counts only the lines that reach this map, and a child
   map's line shows only inside its own map's area.
 

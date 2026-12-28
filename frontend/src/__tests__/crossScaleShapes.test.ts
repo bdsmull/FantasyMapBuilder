@@ -198,12 +198,56 @@ describe('copying a shape to the open map', () => {
     const [copy] = readShapes(store().mapData!);
     expect(copy.id).toBe(id);
     expect([copy.name, copy.type]).toEqual(['house 10', 'house']);
-    expect(Math.min(...copy.points.map((p) => p.x))).toBeCloseTo(-20); // all of it, past the edge too
+    expect(Math.min(...copy.points.map((p) => p.x))).toBeCloseTo(-10); // to one cell past the edge
     expect(copy.object.properties?.map((p) => p.name)).toEqual(['stories', 'refines']);
     expect(refinesOf(copy.object)).toEqual({ map: 'town', id: 10 });
     expect([useViewStore.getState().selectedShapeId, useViewStore.getState().selectedGhost]).toEqual([id, null]);
     store().undo();
     expect(readShapes(store().mapData!)).toEqual([]);
+  });
+
+  it('copies what is on the map and a cell past its edge: whole if no more sticks out, a piece for each part', () => {
+    const copied = (shape: TmjObject) => {
+      load({ land: grid(100, []), town: grid(10, [shape]), ward: grid(1, []) });
+      copyGhostShape(store(), ghostShapesNow()[0]);
+      const shapes = readShapes(store().mapData!);
+      expect(store().past).toHaveLength(1); // one undo step
+      expect(shapes.every((s) => refinesOf(s.object)?.id === 10)).toBe(true);
+      return shapes.map((s) => [Math.min, Math.max].flatMap((f) => [f(...s.points.map((p) => p.x)), f(...s.points.map((p) => p.y))]).map(Math.round));
+    };
+    // The ward is town px 40..60, 0..200 of its own
+    expect(copied(box(10, 'house', 39.5, 44, 48, 48))).toEqual([[-5, 40, 80, 80]]);
+    expect(copied(box(10, 'field', 0, 0, 200, 200))).toEqual([[-10, -10, 210, 210]]);
+    // Two arms on the ward, joined to its west; and an arm that only comes near it
+    const arms = (x: number) => ({ ...box(10, 'wall', 0, 0, 1, 1), polygon: [[0, 42], [x, 42], [x, 45], [20, 45], [20, 50], [50, 50], [50, 53], [0, 53]].map(([px, py]) => ({ x: px, y: py })) });
+    expect(copied(arms(50))).toEqual([[-10, 20, 100, 50], [-10, 100, 100, 130]]);
+    expect(copied(arms(39.5))).toEqual([[-10, 100, 100, 130]]);
+  });
+
+  it('in a world that wraps, both sides of a shape are copied, and a floor plan copy on both', () => {
+    // The town is nearly as wide as the land it's on: 18 of its 20 cells
+    const wide = [node('land', null), { ...node('town', 'land'), parentAnchor: { col: 9, row: 9 } }];
+    const spans = (shape: TmjObject, plans: FloorPlan[] = []) => {
+      const sources: Record<string, MapSource> = { land: grid(100, [shape]), town: grid(90, []) };
+      sources.land.map.properties = [{ name: 'wrapX', type: 'bool', value: true }];
+      load({ ...sources, ward: grid(1, []) }, 'town');
+      useWorldSetStore.setState({ floorPlans: plans });
+      const map = sources.town.map, related = relatedMaps('town', wide, (n) => sources[n]);
+      useCrossScaleStore.getState().setRelated(surfaceKey('ws', 'town'), related, mapExtent(map));
+      copyGhostShape(store(), ghostShapesNow()[0]);
+      expect(store().past).toHaveLength(1);
+      return readShapes(store().mapData!).map((s) => [Math.min(...s.points.map((p) => p.x)), Math.max(...s.points.map((p) => p.x))].map(Math.round)).sort((p, q) => p[0] - q[0]);
+    };
+    const [west, east] = spans(box(10, 'sea', 170, 50, 230, 80));
+    expect([west[0], east[1]]).toEqual([-10, 210]);
+    expect(west[1]).toBeLessThan(east[0]);
+    // 600 m long, over the seam: whole on both sides, a turn (200 land px) apart
+    const long = { ...plan, outline: [{ outer: [[-300, -50], [300, -50], [300, 50], [-300, 50]], holes: [] }] } as unknown as FloorPlan;
+    const inn = { id: 10, name: 'Inn', type: 'house', x: 0, y: 0, width: 0, height: 0, visible: true, ...planCopy(long, 0.1, { x: 197, y: 60 }, { plan: 'House A', mirror: false, rotation: 0 })! };
+    const both = spans(inn, [long]);
+    expect(both).toHaveLength(2);
+    for (const [x0, x1] of both) expect(Math.abs(x1 - x0 - 60 / 0.9)).toBeLessThan(2);
+    expect(Math.abs(both[1][0] - both[0][0] - 200 / 0.9)).toBeLessThan(2);
   });
 
   it('a copy of a floor plan stays one, in the same place', () => {

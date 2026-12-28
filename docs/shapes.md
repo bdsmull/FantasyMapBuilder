@@ -86,10 +86,14 @@ A house on the town map can be drawn again, in more detail, on the map of its di
 1. On the district's map, choose the **Shapes** tool, **Select** mode, and click the town's faded
    house. Where it's under a shape of this map, that shape is picked unless the faded one is much
    smaller.
-2. Press **Copy to this map**. The copy keeps the whole outline (even past this map's edge), name,
-   type and properties, and a copy of a floor plan stays a copy of that plan. It goes on the layer
-   any new shape would.
+2. Press **Copy to this map**. The copy has the original's name, type and properties, and goes on the
+   layer any new shape would.
 3. Reshape it, or set its properties.
+
+Only the part on this map is copied, up to one cell past its edge, so a building just across the edge
+stays whole and a border far away doesn't come along. A shape that comes onto the map more than once
+gives a copy for each part: both ends of one that reaches round a world that wraps, for example.
+Undo takes them back together. A copy of a floor plan stays a whole copy of that plan.
 
 The copy is linked to the original, so **the most detailed version wins inside its own map's area**:
 the district's house shows there on every map, and the town's is hidden there. A building across the

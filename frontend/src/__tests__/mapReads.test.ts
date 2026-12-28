@@ -1,6 +1,6 @@
 /** Maps read to show with the open one: each fetched once, until something could have changed. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { saveMap, saveWorldSet } from '../api/client';
+import { addFloorPlanLevel, copyFloorPlan, deleteFloorPlan, deleteFloorPlanLevel, renameFloorPlan, saveMap, saveWorldSet } from '../api/client';
 import { readHeights, readMap, readMaps } from '../store/mapReads';
 import { useMapStore } from '../store/mapStore';
 import type { TmjMap } from '../types/tmj';
@@ -46,6 +46,18 @@ describe('reading maps to show with the open one', () => {
     open();
     await readMap('ws', 'town');
     expect(fetched).toHaveLength(3);
+  });
+
+  it('reads them again once a floor plan\'s levels change', async () => {
+    const changes = [
+      () => addFloorPlanLevel('ws', 'inn', 0, 'above'), () => deleteFloorPlanLevel('ws', 'inn@1'),
+      () => renameFloorPlan('ws', 'inn', 'tavern'), () => copyFloorPlan('ws', 'inn', 'tavern'), () => deleteFloorPlan('ws', 'inn'),
+    ];
+    for (const [i, change] of changes.entries()) {
+      await readMap('ws', 'inn@1');
+      expect(fetched).toHaveLength(i + 1);
+      await change();
+    }
   });
 
   it('shares what was read while the page loads with the first map opened', async () => {

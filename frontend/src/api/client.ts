@@ -426,7 +426,7 @@ export async function saveFloorPlan(worldSet: string, plan: FloorPlan): Promise<
 
 /** Delete a floor plan with its levels. */
 export async function deleteFloorPlan(worldSet: string, name: string): Promise<void> {
-  await handleResponse(await fetch(`${floorPlansUrl(worldSet)}/${encodeURIComponent(name)}`, { method: 'DELETE' }));
+  await handleResponse(await _fetchChanging(`${floorPlansUrl(worldSet)}/${encodeURIComponent(name)}`, { method: 'DELETE' }));
 }
 
 /** Rename a floor plan; its levels move with it, and its copies on the world set's maps follow. */
@@ -446,7 +446,7 @@ export async function listFloorPlanUses(worldSet: string): Promise<PlanUses> {
 
 /** Copy a floor plan, with its levels and heights, under a new name. */
 export async function copyFloorPlan(worldSet: string, name: string, newName: string): Promise<FloorPlan> {
-  const res = await fetch(`${floorPlansUrl(worldSet)}/${encodeURIComponent(name)}/copy`, {
+  const res = await _fetchChanging(`${floorPlansUrl(worldSet)}/${encodeURIComponent(name)}/copy`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: newName }),
@@ -459,7 +459,7 @@ export type LevelMoves = Record<string, number>;
 
 /** Delete a level; the levels beyond it move a step towards level 0. Returns those that moved. */
 export async function deleteFloorPlanLevel(worldSet: string, levelName: string): Promise<LevelMoves> {
-  return (await handleResponse<{ moved: LevelMoves }>(await fetch(mapUrl(worldSet, levelName), { method: 'DELETE' }))).moved;
+  return (await handleResponse<{ moved: LevelMoves }>(await _fetchChanging(mapUrl(worldSet, levelName), { method: 'DELETE' }))).moved;
 }
 
 /**
@@ -470,7 +470,7 @@ export async function deleteFloorPlanLevel(worldSet: string, levelName: string):
 export async function addFloorPlanLevel(
   worldSet: string, plan: string, nextTo: number, side: 'above' | 'below',
 ): Promise<{ z: number; moved: LevelMoves }> {
-  const res = await fetch(`${floorPlansUrl(worldSet)}/${encodeURIComponent(plan)}/levels`, {
+  const res = await _fetchChanging(`${floorPlansUrl(worldSet)}/${encodeURIComponent(plan)}/levels`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ nextTo, side }),

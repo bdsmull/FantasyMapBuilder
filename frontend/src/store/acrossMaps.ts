@@ -79,13 +79,16 @@ export function linesAcrossNow(): AcrossMaps<GhostLine> {
 }
 
 /**
- * What shows of the shapes across maps. With the Shapes tool in use, the open map's own all show,
- * so they can be edited.
+ * What shows of the shapes across maps. With the Shapes tool in use, the open map's own show whole,
+ * so they can be edited, along with the more detailed versions of them.
  */
 export function shapesAcrossNow(): AcrossMaps<GhostShape> {
   const open = _open();
   if (!open) return _NOTHING;
   const editing = useMapStore.getState().selectedTool === 'shapes';
   const ghosts = ghostShapesNow(), { above, below } = shownOverlays(useViewStore.getState()).shapes;
-  return _keptShapesAcross([ghosts, ..._depsOf(open), above, below, editing], () => acrossMaps(open, SHAPES, ghosts, { here: true, above, below }, editing));
+  return _keptShapesAcross([ghosts, ..._depsOf(open), above, below, editing], () => {
+    const across = acrossMaps(open, SHAPES, ghosts, { here: true, above, below });
+    return editing ? { ...across, hidden: _NOTHING.hidden } : across;
+  });
 }

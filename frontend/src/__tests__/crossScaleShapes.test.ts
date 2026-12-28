@@ -1,12 +1,12 @@
 /** Shapes of the maps above and below, and the copies that refine them (#82). */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { acrossMaps, mapExtent, relatedMaps, refinesOf } from '../utils/crossScale';
+import { acrossMaps, isVersionOf, mapExtent, relatedMaps, refinesOf } from '../utils/crossScale';
 import type { MapSource } from '../utils/crossScale';
 import { SHAPES, ghostShapeAt, ghostShapes } from '../utils/crossScaleShapes';
 import { drawGhostShapes } from '../canvas/ghostRenderer';
 import { drawObjectNames, drawObjectShape } from '../canvas/tileRenderer';
 import { copyGhostShape, shapeKey, shapeTool, whyNotCopied } from '../tools/shapeTool';
-import { ghostShapesNow } from '../store/acrossMaps';
+import { ghostShapesNow, shapesAcrossNow } from '../store/acrossMaps';
 import { useCrossScaleStore } from '../store/crossScaleStore';
 import { useMapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
@@ -40,8 +40,8 @@ function open(name: string, sources: Record<string, MapSource>, plans: FloorPlan
   const related = relatedMaps(name, nodes, (n) => sources[n]);
   const map = sources[name].map, rect = mapExtent(map);
   const ghosts = ghostShapes(related, rect, 0, plans);
-  const across = (shown = both, editing = false) => acrossMaps({ name, map, related, rect, turn: 0 }, SHAPES, ghosts, { here: true, ...shown }, editing);
-  return { map, related, rect, ghosts, across, keys: (shown = both, editing = false) => across(shown, editing).ghosts.map((g) => g.ghost.key) };
+  const across = (shown = both) => acrossMaps({ name, map, related, rect, turn: 0 }, SHAPES, ghosts, { here: true, ...shown });
+  return { map, related, rect, ghosts, across, keys: (shown = both) => across(shown).ghosts.map((g) => g.ghost.key) };
 }
 
 describe('shapes from other maps', () => {
@@ -106,12 +106,6 @@ describe('a shape refined on a more detailed map', () => {
     expect(hidden.size).toBe(0);
   });
 
-  it("while editing shapes, the open map's own version shows and the refined one doesn't", () => {
-    const { ghosts, hidden } = open('town', sources).across(both, true);
-    expect(ghosts).toEqual([]);
-    expect(hidden.size).toBe(0);
-  });
-
   it('on the refining map: its own shows, not the original', () => {
     expect(open('ward', sources).keys()).toEqual([]);
   });
@@ -130,14 +124,16 @@ describe('a shape refined on a more detailed map', () => {
     expect(open('town', s).across().hidden.size).toBe(0);
   });
 
-  it('a version of a version counts while editing too', () => {
+  it('a version of a version is one too', () => {
     const s = {
-      land: grid(100, [box(1, 'field', 42, 42, 58, 58)]),
+      land: grid(100, [box(1, 'field', 42, 42, 58, 58), box(2, 'field', 0, 0, 10, 10)]),
       town: grid(10, [box(10, 'field', 20, 20, 180, 180, refines('land#1'))]),
       ward: grid(1, [box(20, 'field', 0, 0, 200, 200, refines('town#10')), box(21, 'house', 5, 5, 50, 50)]),
     };
-    expect(open('land', s).keys(both, true)).toEqual(['ward#21']);
-    expect(open('land', s).keys()).toEqual(['town#10', 'ward#20', 'ward#21']);
+    const { keys, ghosts } = open('land', s);
+    expect([...keys()].sort()).toEqual(['town#10', 'ward#20', 'ward#21']);
+    expect(['town#10', 'ward#20', 'ward#21'].map((k) => isVersionOf(k, 'land#1', ghosts))).toEqual([true, true, false]);
+    expect(isVersionOf('ward#20', 'land#2', ghosts)).toBe(false);
   });
 });
 
@@ -278,6 +274,18 @@ describe('copying a shape to the open map', () => {
     expect([useViewStore.getState().selectedShapeId, useViewStore.getState().selectedGhost]).toEqual([null, 'town#10']);
     expect(shapeKey('Escape', store())).toBe(true);
     expect(useViewStore.getState().selectedGhost).toBeNull();
+  });
+
+  it("in the Shapes tool, the open map's shape shows whole along with its refined version, and a click means the open map's", () => {
+    // The ward's version is a small part of the town's field
+    load({ land: grid(100, []), town: grid(10, [box(10, 'field', 0, 0, 55, 100)]), ward: grid(1, [box(20, 'field', 0, 50, 100, 100, refines('town#10'))]) }, 'town');
+    expect(shapesAcrossNow().ghosts.map((g) => g.ghost.key)).toEqual(['ward#20']);
+    expect(shapesAcrossNow().hidden.size).toBe(0);
+    click(45, 48);
+    expect([useViewStore.getState().selectedShapeId, useViewStore.getState().selectedGhost]).toEqual([10, null]);
+    useMapStore.setState({ selectedTool: 'inspect' });
+    expect(shapesAcrossNow().ghosts).toHaveLength(1);
+    expect([...shapesAcrossNow().hidden.keys()]).toEqual([10]);
   });
 
   it("hidden shapes aren't clicked", () => {

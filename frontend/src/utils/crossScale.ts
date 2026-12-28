@@ -322,43 +322,37 @@ export interface ObjectKind {
 /**
  * What to show of one kind of object on the open map and the maps around it: each is hidden
  * inside a map that refines it, when that map's are shown.
- *
- * `editing`: the open map's own all show, so they can be edited, and the versions of them from
- * the maps below don't.
  */
 export function acrossMaps<G extends Ghost & { object: TmjObject }>(
-  open: OpenMap, kind: ObjectKind, ghosts: G[], shown: MapsShown, editing = false,
+  open: OpenMap, kind: ObjectKind, ghosts: G[], shown: MapsShown,
 ): AcrossMaps<G> {
   const { name, map, rect, related, turn } = open;
   const index = shownRefinements(refinedByIndex(name, map, related, kind.refiners), name, related, shown);
-  const own = new Map(kind.shown(map).map((o) => [objectKey(name, o.id), o]));
-
-  // Whether a ghost is a version, at any remove, of one of the open map's own
-  const links = new Map(ghosts.map((g) => [g.key, refinesOf(g.object)]));
-  const refinesOwn = (key: string) => {
-    let at = key;
-    for (let i = 0; i <= related.length; i++) {
-      const next = links.get(at);
-      if (!next) return false;
-      at = objectKey(next.map, next.id);
-      if (own.has(at)) return true;
-    }
-    return false;
-  };
-
   const hidden = new Map<number, Rect[]>();
-  if (!editing) {
-    for (const [key, o] of own) {
-      const areas = index.has(key) ? hiddenAreas(key, index, name, rect, related, turn, o.points) : [];
-      if (areas.length) hidden.set(o.id, areas);
-    }
+  for (const o of kind.shown(map)) {
+    const key = objectKey(name, o.id);
+    const areas = index.has(key) ? hiddenAreas(key, index, name, rect, related, turn, o.points) : [];
+    if (areas.length) hidden.set(o.id, areas);
   }
   return {
     ghosts: ghosts
-      .filter((g) => ghostShown(g, shown) && !index.get(g.key)?.includes(name) && !(editing && refinesOwn(g.key)))
+      .filter((g) => ghostShown(g, shown) && !index.get(g.key)?.includes(name))
       .map((ghost) => ({ ghost, exclude: index.has(ghost.key) ? hiddenAreas(ghost.key, index, name, rect, related) : [] })),
     hidden,
   };
+}
+
+/** Whether ghost `key` is a more detailed version of object `original` ("<map>#<id>"), or a version of a version… */
+export function isVersionOf(key: string, original: string, ghosts: (Ghost & { object: TmjObject })[]): boolean {
+  const seen = new Set<string>();
+  for (let at = key; !seen.has(at);) {
+    seen.add(at);
+    const ghost = ghosts.find((g) => g.key === at), next = ghost && refinesOf(ghost.object);
+    if (!next) return false;
+    at = objectKey(next.map, next.id);
+    if (at === original) return true;
+  }
+  return false;
 }
 
 /** Whether a shown ghost may show at `p`: in its area, and not where a more detailed version replaces it. */

@@ -15,6 +15,9 @@
  * A copy of a floor plan moves and turns like a shape, but its corners are its plan's, so
  * they can't be edited; its turn is stored as `rotation` (see utils/planCopies.ts).
  *
+ * Faded shapes from the maps above and below (#82) can be selected in Select, read-only: those
+ * above to copy to this map (`copyGhostShape`), any to open their map.
+ *
  * New shapes go on the active object layer with the panel's type, and are selected. Each
  * change is one undo step; a turn is stored in the corners, so the object needs no
  * `rotation`.
@@ -27,13 +30,18 @@ import { cornerRemovable, midpointAt, pixelsPerMeter, pointAt } from '../utils/l
 import type { Pt } from '../utils/lines';
 import { inShape, outlinesOf, polygonPoints, readShapes, shapeAt, movePoints, rotatePoints } from '../utils/shapes';
 import type { FreeShape } from '../utils/shapes';
-import { hasOutline, planCopy, planOf, readCopy, turnedCopy, copyCentre, withPieces } from '../utils/planCopies';
+import { hasOutline, otherProperties, planCopy, planOf, readCopy, turnedCopy, copyCentre, withPieces } from '../utils/planCopies';
 import type { CopyFields } from '../utils/planCopies';
 import { parseLevelMapName } from '../utils/floorPlans';
 import type { FloorPlan } from '../types/floorPlan';
 import type { TmjObject } from '../types/tmj';
 import { resolveMetersPerUnit } from '../data/mapScales';
 import { useWorldSetStore } from '../store/worldSetStore';
+import { ghostShapesNow, shapesAcrossNow } from '../store/acrossMaps';
+import { copyPieces, ghostShapeAt } from '../utils/crossScaleShapes';
+import type { GhostShape } from '../utils/crossScaleShapes';
+import { REFINES_PROPERTY, apply, isVersionOf, objectKey } from '../utils/crossScale';
+import { shapeArea } from '../utils/regions';
 import { MIN_SHAPE_CORNERS, SHAPE_PICK_RADIUS_PX, shapeEditor } from './shapeEditor';
 
 /** Screen pixels from the top of the selected shape to its turn handle. */
@@ -133,6 +141,57 @@ export function copyToPlace(store: MapStore, pos: Pt): CopyFields | null {
   return plan && ppm ? planCopy(plan, ppm, pos, sel && readCopy(sel.object)) : null;
 }
 
+/**
+ * The shape from another map a click at `pos` means, given the open map's own shape there (if
+ * any): only one much smaller than that, such as a parent's house on a field of this map's, and
+ * not a version of that shape. Where both maps have a building, the open map's is meant.
+ */
+function _ghostAt(store: MapStore, pos: Pt, own: FreeShape | null): GhostShape | null {
+  const hit = ghostShapeAt(shapesAcrossNow().ghosts, pos);
+  if (!hit || !own) return hit?.ghost ?? null;
+  return hit.area * 2 < shapeArea(own.points) && !isVersionOf(hit.ghost.key, objectKey(store.mapName, own.id), ghostShapesNow()) ? hit.ghost : null;
+}
+
+/** Whether a shape from another map can be copied to the open one: null, or why not. */
+export function whyNotCopied(store: MapStore, ghost: GhostShape): string | null {
+  const plan = planOf(ghost.object);
+  if (plan === null) return null;
+  const { plans, ppm } = _library(store);
+  const found = plans.find((p) => p.name === plan);
+  return !found ? `The floor plan "${plan}" isn't in the library` : !hasOutline(found) || !ppm ? `The floor plan "${plan}" has no outline to place` : null;
+}
+
+/**
+ * Copies a shape of a map above to the open map, linked to the original (`refines`): from then on
+ * this map's version shows in this map's area. A plain shape is copied where it's on the map
+ * (`copyPieces`); a copy of a floor plan stays whole, on both sides of a world that wraps if it
+ * shows there. Selects the first piece; one undo step.
+ */
+export function copyGhostShape(store: MapStore, ghost: GhostShape): number | null {
+  if (whyNotCopied(store, ghost) !== null) return null;
+  const { object, copies } = ghost;
+  const properties = [
+    ...otherProperties(object).filter((p) => p.name !== REFINES_PROPERTY),
+    { name: REFINES_PROPERTY, type: 'string' as const, value: ghost.key },
+  ];
+  const copy = readCopy(object);
+  const step = `copy ${ghost.key}`;
+  let ids: (number | null)[];
+  if (copy) {
+    const { plans, ppm } = _library(store);
+    const at = apply(ghost.source.toOpen, copyCentre(object));
+    ids = copies.map(({ dx }) => {
+      const fields = planCopy(plans.find((p) => p.name === copy.plan)!, ppm!, { x: at.x + dx, y: at.y }, copy, properties);
+      return fields && store.addPlanCopy({ ...fields, name: object.name }, step);
+    });
+  } else {
+    ids = copyPieces(ghost, store.mapData!).map((points) => store.addShape(points, { name: object.name ?? '', type: object.type ?? '', properties }, step));
+  }
+  const id = ids.find((i) => i !== null) ?? null;
+  if (id !== null) _view().selectShape(id);
+  return id;
+}
+
 /** The handle of the selected shape at `pos`, if any. */
 function _handleAt(store: MapStore, sel: FreeShape, pos: MapPoint): Drag | null {
   const r = SHAPE_PICK_RADIUS_PX / store.zoom;
@@ -174,7 +233,7 @@ export const shapeTool: Tool = {
     const sel = _selected(store);
     if (sel && (mode === 'select' || _copyOf(sel)) && (_handleAt(store, sel, pos) || inShape(sel, pos.x, pos.y))) return true;
     if (mode === 'floorplan') return false;
-    return shapeAt(_shapes(store), pos.x, pos.y) !== null;
+    return shapeAt(_shapes(store), pos.x, pos.y) !== null || _ghostAt(store, pos, null) !== null;
   },
 
   onPress(_col, _row, store, pos) {
@@ -206,6 +265,12 @@ export const shapeTool: Tool = {
       return;
     }
     const hit = shapeAt(_shapes(store), pos.x, pos.y);
+    const ghost = _ghostAt(store, pos, hit);
+    if (ghost) {
+      _view().selectShape(null);
+      _view().setSelectedGhost(ghost.key);
+      return;
+    }
     if (hit) {
       _view().selectShape(hit.id);
       _drag = { kind: 'move', id: hit.id, from: pos, start: hit.points, moved: false, copy: _copyOf(hit) };
@@ -285,7 +350,7 @@ export function shapeKey(key: string, store: MapStore): boolean {
   const view = _view();
   if (view.shapeMode === 'polygon' && view.draftLine) return _drawer.key(key, store);
   if (key === 'Escape') {
-    if (view.selectedShapeId !== null) { view.selectShape(null); return true; }
+    if (view.selectedShapeId !== null || view.selectedGhost !== null) { view.selectShape(null); return true; }
     if (view.shapeMode !== 'select') { view.setShapeMode('select'); return true; }
     return false;
   }

@@ -236,9 +236,9 @@ export interface MapStore {
   // ---- Lines: roads and rivers (each change is one undo step) ----
   /**
    * Add a line (map-pixel points) of a class. It goes into the active layer if that is
-   * an object layer, else into "Roads and rivers" (created if needed). Returns its ID.
+   * an object layer, else into "Roads and rivers" (created if needed). Returns its ID. `merge`: as for updateShape.
    */
-  addLine: (points: Pt[], classId: string, extra?: { name?: string; widths?: (number | null)[]; properties?: TmjProperty[] }) => number | null;
+  addLine: (points: Pt[], classId: string, extra?: { name?: string; widths?: (number | null)[]; properties?: TmjProperty[] }, merge?: string) => number | null;
   updateLine: (id: number, changes: { name?: string; classId?: string; points?: Pt[]; widths?: (number | null)[] }) => void;
   deleteLine: (id: number) => void;
 
@@ -246,9 +246,9 @@ export interface MapStore {
   /**
    * Add a polygon (map-pixel corners). It goes into the active layer if that is an object
    * layer; else into the object layer with the most shapes of its type (houses join the
-   * houses); else into "Shapes" (created above the active layer if needed). Returns its ID.
+   * houses); else into "Shapes" (created above the active layer if needed). Returns its ID. `merge`: as for updateShape.
    */
-  addShape: (points: Pt[], fields: { name: string; type: string }) => number | null;
+  addShape: (points: Pt[], fields: { name: string; type: string; properties?: TmjProperty[] }, merge?: string) => number | null;
   /**
    * Change a free shape: its corners (the rotation is then part of them), name, type, or
    * custom properties (replacing them all). `merge`: changes with the same key in a row are
@@ -256,7 +256,7 @@ export interface MapStore {
    */
   updateShape: (id: number, changes: { points?: Pt[]; name?: string; type?: string; properties?: TmjProperty[]; copy?: CopyFields }, merge?: string) => void;
   /** Add a copy of a floor plan (#86, its fields from utils/planCopies.ts) where addShape would put a shape. Returns its ID. */
-  addPlanCopy: (fields: CopyFields) => number | null;
+  addPlanCopy: (fields: CopyFields & { name?: string }, merge?: string) => number | null;
   /** Make the open map's copies of a renamed plan copies of its new name, in the undo steps too. Not a change to the map: the saved maps are updated with the plan. */
   renamePlanCopies: (from: string, to: string) => void;
   deleteShape: (id: number) => void;
@@ -468,7 +468,7 @@ function _commitLayers(
  * Adds a shape object (with the next ID) to the active object layer; else the layer with the
  * most shapes of its type; else "Shapes", created if needed. One undo step; returns its ID.
  */
-function _addShapeObject(set: StoreSet, get: () => MapStore, object: TmjObject): number | null {
+function _addShapeObject(set: StoreSet, get: () => MapStore, object: TmjObject, merge?: string): number | null {
   const { mapData, activeLayerIndex } = get();
   if (!mapData) return null;
   const id = mapData.nextobjectid;
@@ -488,7 +488,7 @@ function _addShapeObject(set: StoreSet, get: () => MapStore, object: TmjObject):
   }
   layers = updateObjectLayer(layers, index, (objects) => [...objects, shape]);
   const active = index <= activeLayerIndex && layers.length > mapData.layers.length ? activeLayerIndex + 1 : activeLayerIndex;
-  _commitLayers(set, get, layers, active, nextlayerid);
+  _commitLayers(set, get, layers, active, nextlayerid, merge);
   set((state) => ({ mapData: state.mapData && { ...state.mapData, nextobjectid: id + 1 } }));
   return id;
 }
@@ -1088,21 +1088,22 @@ export const useMapStore = create<MapStore>((set, get) => ({
     _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid, merge, properties);
   },
 
-  addShape: (points, fields) => {
+  addShape: (points, fields, merge) => {
     const { mapData } = get();
     if (!mapData || points.length < 3) return null;
     return _addShapeObject(set, get, {
       id: 0, name: fields.name.trim(), type: fields.type.trim(), width: 0, height: 0, visible: true, ...shapeFields(onOwnTurn(mapData, points)),
-    });
+      ...(fields.properties?.length ? { properties: fields.properties } : {}),
+    }, merge);
   },
 
-  addPlanCopy: (fields) => {
+  addPlanCopy: (fields, merge) => {
     const { mapData } = get();
     if (!mapData) return null;
     const copy: TmjObject = { id: 0, name: '', type: '', x: 0, y: 0, width: 0, height: 0, visible: true, ...fields };
     const centre = copyCentre(copy);
     copy.x += onOwnTurn(mapData, [centre])[0].x - centre.x;
-    return _addShapeObject(set, get, copy);
+    return _addShapeObject(set, get, copy, merge);
   },
 
   renamePlanCopies: (from, to) => set((state) => {
@@ -1157,7 +1158,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
     if (found) _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid);
   },
 
-  addLine: (points, classId, extra) => {
+  addLine: (points, classId, extra, merge) => {
     const { mapData, activeLayerIndex } = get();
     if (!mapData || points.length < 2) return null;
     const id = mapData.nextobjectid;
@@ -1179,7 +1180,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
     }
     layers = updateObjectLayer(layers, index, (objects) => [...objects, line]);
     const active = index <= activeLayerIndex && layers.length > mapData.layers.length ? activeLayerIndex + 1 : activeLayerIndex;
-    _commitLayers(set, get, layers, active, nextlayerid);
+    _commitLayers(set, get, layers, active, nextlayerid, merge);
     set((state) => ({ mapData: state.mapData && { ...state.mapData, nextobjectid: id + 1 } }));
     return id;
   },

@@ -6,18 +6,15 @@ import { resolveLineClasses, classForType } from '../data/lineClasses';
 import type { LineKind } from '../data/lineClasses';
 import { resolveMetersPerUnit, resolveUnits } from '../data/mapScales';
 import { readLines, linePoints, readWidths, lineLengthM, pixelsPerMeter } from '../utils/lines';
-import { useCrossScaleStore } from '../store/crossScaleStore';
-import { surfaceKey } from '../store/worldSurfaceStore';
-import {
-  refinedByIndex, refinesOf, lineKey, adoptPieces, REFINES_PROPERTY,
-} from '../utils/crossScaleLines';
-import type { RelatedMap } from '../utils/crossScaleLines';
+import { useGhostLines, useRelatedMaps } from './useAcrossMaps';
+import { mapExtent, objectKey, refinedByIndex, refinesOf, REFINES_PROPERTY } from '../utils/crossScale';
+import { adoptPieces, LINES } from '../utils/crossScaleLines';
 import { useRefinementChecks } from './useRefinementChecks';
 import { describeRefinement } from '../utils/lineFit';
 import { linePoints as _pts } from '../utils/lines';
 
 /** "parent", "grandparent", "child map"… for a related map's depth. */
-function _relation(depth: number): string {
+export function relation(depth: number): string {
   if (depth === -1) return 'parent';
   if (depth === -2) return 'grandparent';
   if (depth < 0) return `ancestor (${-depth} levels up)`;
@@ -26,7 +23,7 @@ function _relation(depth: number): string {
 }
 
 /** A map name with an Open button. */
-const MapLink: React.FC<{ name: string; onOpen: (name: string) => void }> = ({ name, onOpen }) => (
+export const MapLink: React.FC<{ name: string; onOpen: (name: string) => void }> = ({ name, onOpen }) => (
   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginRight: 6 }}>
     {name}
     <button className="btn-secondary" style={{ fontSize: 10, padding: '0 5px' }} onClick={() => onOpen(name)}>Open</button>
@@ -70,12 +67,12 @@ export const LineControls: React.FC<{ kind: LineKind }> = ({ kind }) => {
     selectedLineId, selectedPoint, selectLine, newLineClass, setNewLineClass, draftLine, setLineClassesOpen,
     selectedGhost, setSelectedGhost, requestOpenMap,
   } = useViewStore();
-  const cross = useCrossScaleStore();
+  const related = useRelatedMaps();
+  const ghosts = useGhostLines();
   const checks = useRefinementChecks();
   if (!mapData) return null;
-  const related: RelatedMap[] = cross.key === surfaceKey(mapWorldSet, mapName) ? cross.related : [];
-  const index = refinedByIndex(mapName, mapData, related);
-  const ghost = selectedGhost ? cross.ghosts.find((g) => g.key === selectedGhost) : undefined;
+  const index = refinedByIndex(mapName, mapData, related, LINES.refiners);
+  const ghost = selectedGhost ? ghosts.find((g) => g.key === selectedGhost) : undefined;
   const allClasses = resolveLineClasses(mapWorldSet === activeWorldSetName ? activeWorldSet?.lineClasses : undefined);
   // This tool's classes (roads or waterways); lookups still know them all
   const classes = allClasses.filter((c) => c.kind === kind);
@@ -120,11 +117,11 @@ export const LineControls: React.FC<{ kind: LineKind }> = ({ kind }) => {
         const gcls = classForType(ghost.object.type, allClasses);
         const ancestor = ghost.source.depth < 0;
         const copied = index.get(ghost.key)?.includes(mapName) ?? false;
-        const pieces = ancestor && cross.openRect ? adoptPieces(ghost, cross.openRect) : [];
+        const pieces = ancestor ? adoptPieces(ghost, mapExtent(mapData)) : [];
         return (
           <div style={{ borderTop: '1px solid #333', paddingTop: 4 }}>
             <div style={{ color: '#aaa', marginBottom: 4 }}>
-              From {_relation(ghost.source.depth)} <strong>{ghost.source.name}</strong> (read-only)
+              From {relation(ghost.source.depth)} <strong>{ghost.source.name}</strong> (read-only)
             </div>
             <div style={{ marginBottom: 4 }}>{ghost.object.name || <span style={{ color: '#888' }}>(unnamed)</span>} · {gcls.cls.name}</div>
             {ancestor && (
@@ -141,7 +138,7 @@ export const LineControls: React.FC<{ kind: LineKind }> = ({ kind }) => {
                       name: ghost.object.name,
                       widths: piece.widths,
                       properties: [{ name: REFINES_PROPERTY, type: 'string', value: ghost.key }],
-                    });
+                    }, `copy ${ghost.key}`);
                     if (first === null) first = id;
                   }
                   setSelectedGhost(null);
@@ -198,7 +195,7 @@ export const LineControls: React.FC<{ kind: LineKind }> = ({ kind }) => {
             <div style={{ color: '#888', marginBottom: 4 }}>Click a point to set its width (rivers widening downstream, etc.).</div>
           )}
           {(() => {
-            const refinedOn = (index.get(lineKey(mapName, line.id)) ?? []).filter((n) => n !== mapName);
+            const refinedOn = (index.get(objectKey(mapName, line.id)) ?? []).filter((n) => n !== mapName);
             const src = refinesOf(line.object);
             const srcMap = src ? related.find((m) => m.name === src.map) : undefined;
             const srcLine = srcMap ? readLines(srcMap.map).find((l) => l.id === src!.id) : undefined;
@@ -212,7 +209,7 @@ export const LineControls: React.FC<{ kind: LineKind }> = ({ kind }) => {
             const ownFixes = own ? own.result.fixes.filter((f) => f.copyId === line.id) : [];
             // Copies of this line on child maps that no longer fit
             const childProblem = (name: string) => {
-              const c = checks.find((x) => x.refiningMap === name && x.original === lineKey(mapName, line.id));
+              const c = checks.find((x) => x.refiningMap === name && x.original === objectKey(mapName, line.id));
               return c ? describeRefinement(c, metersPerPx, dist) : null;
             };
             return (

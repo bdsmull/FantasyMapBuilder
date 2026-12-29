@@ -20,7 +20,7 @@
  * An unpainted parent cell over a painted child disagrees.
  *
  * Positions are matched with the same placement as elevation and roads (affine maps
- * between the two maps' pixels, see crossScaleLines.ts).
+ * between the two maps' pixels, see crossScale.ts).
  */
 
 import type { TmjMap, TmjTileEntry } from '../types/tmj';
@@ -29,8 +29,8 @@ import { tileSymbol } from '../canvas/terrainSymbols';
 import { cellCenter } from '../canvas/canvasUtils';
 import { hexLayout, pixelToHex } from '../canvas/hexGeometry';
 import { cellToPixel, pixelToCell } from './worldSurface';
-import type { Affine, Rect } from './crossScaleLines';
-import { apply, applyRect, invert, mapExtent } from './crossScaleLines';
+import type { Affine, Rect } from './crossScale';
+import { apply, applyRect, invert, mapExtent } from './crossScale';
 import { mod, turnPx, wrapsX } from './worldWrap';
 
 /** A parent cell is checked when the child covers at least this share of it. */

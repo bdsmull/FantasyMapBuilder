@@ -1,13 +1,18 @@
 import React from 'react';
 import { useMapStore } from '../store/mapStore';
-import { useViewStore } from '../store/viewStore';
+import { shownOverlays, useViewStore } from '../store/viewStore';
 import type { ShapeMode } from '../store/viewStore';
 import { isObjectLayer } from '../types/tmj';
 import { readShapes } from '../utils/shapes';
 import type { FreeShape } from '../utils/shapes';
 import { labelPoint } from '../utils/regions';
 import { objectColor } from '../canvas/canvasUtils';
-import { planToPlace, removeShapeCorner } from '../tools/shapeTool';
+import { copyGhostShape, planToPlace, removeShapeCorner, whyNotCopied } from '../tools/shapeTool';
+import { MapLink, relation } from './LineControls';
+import { OverlapList } from './OverlapList';
+import { useGhostShapes, useRelatedMaps, useShapesAcross } from './useAcrossMaps';
+import { objectKey, refinedByIndex, refinesOf } from '../utils/crossScale';
+import { SHAPES } from '../utils/crossScaleShapes';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { resolveMetersPerUnit } from '../data/mapScales';
 import { pixelsPerMeter } from '../utils/lines';
@@ -101,6 +106,58 @@ const MirrorSwitch: React.FC = () => {
   );
 };
 
+/** The selected shape from another map (#82): what it is, Copy to this map, and Open. */
+const GhostControls: React.FC = () => {
+  const key = useViewStore((s) => s.selectedGhost);
+  const { ghosts } = useShapesAcross();
+  const store = useMapStore();
+  const ghost = ghosts.find((g) => g.ghost.key === key)?.ghost;
+  if (!ghost) return null;
+  const { source, object, name } = ghost;
+  const problem = whyNotCopied(store, ghost);
+  return (
+    <div style={_section}>
+      <div style={{ color: '#aaa', marginBottom: 4 }}>From {relation(source.depth)} <strong>{source.name}</strong> (read-only)</div>
+      <div style={{ marginBottom: 4 }}>{name || <span style={{ color: '#888' }}>(unnamed)</span>}{object.type ? ` · ${object.type}` : ''}</div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+        {source.depth < 0 && (
+          <button className="btn-primary" style={{ fontSize: 11 }} disabled={problem !== null}
+            title={problem ?? "Copy the part of this shape on this map (a floor plan's copy whole), to refine it here. It's linked to the original, and replaces it in this map's area."}
+            onClick={() => copyGhostShape(store, ghost)}>Copy to this map</button>
+        )}
+        <button className="btn-secondary" style={{ fontSize: 11 }} onClick={() => useViewStore.getState().requestOpenMap(source.name)}>Open {source.name}</button>
+      </div>
+    </div>
+  );
+};
+
+/** How the selected shape is linked to other maps' (#82): the one it refines, and the maps that refine it. */
+const ShapeLinks: React.FC<{ shape: FreeShape }> = ({ shape }) => {
+  const { mapData, mapName } = useMapStore();
+  const related = useRelatedMaps();
+  const open = useViewStore((s) => s.requestOpenMap);
+  if (!mapData) return null;
+  const src = refinesOf(shape.object);
+  const srcMap = src ? related.find((m) => m.name === src.map) : undefined;
+  const original = srcMap && readShapes(srcMap.map, false).find((s) => s.id === src!.id);
+  const refinedOn = (refinedByIndex(mapName, mapData, related, SHAPES.refiners).get(objectKey(mapName, shape.id)) ?? []).filter((n) => n !== mapName);
+  return (
+    <>
+      {src && (
+        <div style={{ marginBottom: 4 }} title="This map's version shows in this map's area, on every map. Remove the refines property to unlink it.">
+          Refines {original ? <>"{_label(original)}" on </> : null}<MapLink name={src.map} onOpen={open} />
+          {srcMap && !original && <span style={{ color: '#fbbf24' }}>(that shape no longer exists)</span>}
+        </div>
+      )}
+      {refinedOn.length > 0 && (
+        <div style={{ marginBottom: 4 }} title="Those maps' versions show inside their areas. In other tools, they replace this one there">
+          Refined on: {refinedOn.map((n) => <MapLink key={n} name={n} onOpen={open} />)}
+        </div>
+      )}
+    </>
+  );
+};
+
 /** The selected copy of a floor plan: its name, plan, turn, mirroring and properties. */
 const CopyControls: React.FC<{ shape: FreeShape }> = ({ shape }) => {
   const { mapData, updateShape, deleteShape } = useMapStore();
@@ -151,6 +208,7 @@ const CopyControls: React.FC<{ shape: FreeShape }> = ({ shape }) => {
         <span>Mirror</span>
         <input type="checkbox" checked={copy.mirror} onChange={() => updateShape(shape.id, { copy: mirroredCopy(o) })} />
       </label>
+      <ShapeLinks shape={shape} />
       <PropertiesEditor properties={otherProperties(o)}
         onChange={(properties, merge) => updateShape(shape.id, { copy: { properties: copyProperties(copy.plan, copy.mirror, properties) } }, merge)} />
       {plan && mapData && <div style={_note}>"{plan.name}" is {describeUses(planUses(uses, plan.name, { name: mapName, map: mapData }).total)}: editing it changes every copy.</div>}
@@ -181,6 +239,10 @@ export const ShapeControls: React.FC = () => {
   const setNewType = useViewStore((s) => s.setNewShapeType);
   const selectedId = useViewStore((s) => s.selectedShapeId);
   const selectShape = useViewStore((s) => s.selectShape);
+  const selectedGhost = useViewStore((s) => s.selectedGhost);
+  const { ghosts } = useShapesAcross();
+  const others = useGhostShapes();
+  const { above, below } = shownOverlays(useViewStore()).shapes;
   if (!mapData) return null;
   const all = readShapes(mapData, false);
   const shown = new Set(readShapes(mapData).map((s) => s.id));
@@ -217,6 +279,7 @@ export const ShapeControls: React.FC = () => {
           )}
         </>
       )}
+      {!selected && <GhostControls />}
       {selected && planOf(selected.object) !== null && <CopyControls key={selected.id} shape={selected} />}
       {selected && planOf(selected.object) === null && (
         <div style={_section} key={selected.id}>
@@ -235,6 +298,7 @@ export const ShapeControls: React.FC = () => {
               title="The shape's type: house, field, square… It sets the colour"
               onChange={(t, merge) => updateShape(selected.id, { type: t }, merge)} />
           </label>
+          <ShapeLinks shape={selected} />
           <PropertiesEditor properties={selected.object.properties ?? []}
             onChange={(properties, merge) => updateShape(selected.id, { properties }, merge)} />
           {mode === 'select' && <div style={_note}>Click a corner to select it.</div>}
@@ -273,6 +337,10 @@ export const ShapeControls: React.FC = () => {
           </details>
         ))}
       </div>
+      <OverlapList noun="shape" ghosts={ghosts.map((g) => g.ghost)} hidden={others.filter((g) => !(g.source.depth < 0 ? above : below)).length}
+        swatch={(g) => <span style={{ display: 'inline-flex', marginRight: 6 }}><Swatch type={g.object.type} /></span>} label={(g) => g.name || g.object.type || `Shape ${g.object.id}`}
+        selected={selectedId === null ? selectedGhost : null}
+        onPick={(g) => { selectShape(null); setMode('select'); useViewStore.getState().setSelectedGhost(g.key); }} />
     </div>
   );
 };

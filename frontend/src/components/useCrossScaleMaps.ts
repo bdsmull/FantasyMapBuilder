@@ -6,10 +6,10 @@ import { surfaceKey } from '../store/worldSurfaceStore';
 import { getMap } from '../api/client';
 import { resolveMetersPerUnit } from '../data/mapScales';
 import type { WorldSetNode } from '../types/worldSet';
-import { relatedMaps, ghostLines, mapExtent, worldTurn } from '../utils/crossScaleLines';
-import type { MapSource } from '../utils/crossScaleLines';
+import { mapExtent, relatedMaps } from '../utils/crossScale';
+import type { MapSource } from '../utils/crossScale';
 
-/** Descendants smaller than this (longest side, in cells of the open map) are left out: their lines would be specks. */
+/** Descendants smaller than this (longest side, in cells of the open map) are left out: what's on them would be specks. */
 const _MIN_EXTENT_CELLS = 0.25;
 
 /** Fetch the open map's Z = 0 ancestors and descendants (with a scale). */
@@ -50,10 +50,10 @@ async function _gather(worldSet: string, open: string, nodes: WorldSetNode[], un
 
 /**
  * Keep the cross-scale store in step with the open map: fetch its ancestors and
- * descendants and place their lines on it. Refetches when the open map, its geometry
+ * descendants and place them on it. Refetches when the open map, its geometry
  * or the world set's layout changes (so saved edits elsewhere show the next time).
  */
-export function useCrossScaleLines(): void {
+export function useCrossScaleMaps(): void {
   const mapName = useMapStore((s) => s.mapName);
   const mapWorldSet = useMapStore((s) => s.mapWorldSet);
   const geometry = useMapStore((s) => s.mapData && [s.mapData.orientation, s.mapData.width, s.mapData.height,
@@ -70,7 +70,7 @@ export function useCrossScaleLines(): void {
     const mpu = resolveMetersPerUnit(map ?? undefined, units);
     const nodes = activeWorldSet?.nodes ?? [];
     if (!map || !mpu || !mapName || mapWorldSet !== activeWorldSetName || !mapWorldSet || !nodes.some((n) => n.mapName === mapName)) {
-      setRelated(key, [], [], map ? mapExtent(map) : null);
+      setRelated(key, [], map ? mapExtent(map) : null);
       return;
     }
     let cancelled = false;
@@ -81,10 +81,9 @@ export function useCrossScaleLines(): void {
         const lookup = (n: string) => (n === mapName ? { map: current, mpu } : sources.get(n));
         const minPx = _MIN_EXTENT_CELLS * Math.min(current.tilewidth, current.tileheight);
         const related = relatedMaps(mapName, nodes, lookup, (_src, rect) => Math.max(rect.x1 - rect.x0, rect.y1 - rect.y0) >= minPx);
-        const openRect = mapExtent(current);
-        setRelated(key, related, ghostLines(related, openRect, worldTurn(current, related)), openRect);
+        setRelated(key, related, mapExtent(current));
       })
-      .catch((e) => console.error('Loading lines from other maps failed:', e));
+      .catch((e) => console.error('Loading the maps above and below failed:', e));
     return () => { cancelled = true; };
   }, [mapName, mapWorldSet, geometry, activeWorldSetName, activeWorldSet]); // eslint-disable-line react-hooks/exhaustive-deps
 }

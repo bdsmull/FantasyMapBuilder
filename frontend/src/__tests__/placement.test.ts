@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { childRect, placementAt, detectRectOverlaps } from '../utils/worldSetUtils';
 import { placeChild } from '../utils/worldSurface';
-import { relatedMaps, ghostLines, mapExtent } from '../utils/crossScaleLines';
+import { relatedMaps, mapExtent } from '../utils/crossScale';
+import { ghostLines } from '../utils/crossScaleLines';
 import { mapOriginMeters } from '../utils/heightGeneration';
 import { getWarnings } from '../utils/hierarchyPanelLogic';
 import { useWorldSetStore } from '../store/worldSetStore';
@@ -93,11 +94,11 @@ describe('everything placed follows the offset', () => {
 
   it("with the town on the marker, the region's road starts inside the town; without, it misses it", () => {
     const onMarker = ghostLines(relatedMaps('town', nodes(placed.offset), lookup), mapExtent(town.map))[0];
-    const start = onMarker.placed.polyline![0];
+    const start = onMarker.copies[0].paths[0][0];
     const ext = mapExtent(town.map);
     near(start, { x: (ext.x1 - ext.x0) / 2, y: (ext.y1 - ext.y0) / 2 }); // the town's centre
-    const centred = ghostLines(relatedMaps('town', nodes(null), lookup), mapExtent(town.map))[0];
-    expect(centred.placed.polyline![0].y).toBeLessThan(-1000); // ~12 km north, far off the town
+    const centred = ghostLines(relatedMaps('town', nodes(null), lookup), mapExtent(town.map));
+    expect(centred).toEqual([]); // ~12 km north, far off the town
   });
 
   it('generation origins follow too', () => {

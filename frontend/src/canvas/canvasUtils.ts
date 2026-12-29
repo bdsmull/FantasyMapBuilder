@@ -16,6 +16,32 @@ export interface ViewState {
   pan: { x: number; y: number };
 }
 
+interface _Area { x0: number; y0: number; x1: number; y1: number }
+
+/** Adds a line through map-pixel points to the current path. */
+export function tracePath(ctx: CanvasRenderingContext2D, points: { x: number; y: number }[], zoom: number): void {
+  points.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x * zoom, p.y * zoom) : ctx.lineTo(p.x * zoom, p.y * zoom)));
+}
+
+/** Keeps what's drawn next inside an area (map pixels). */
+export function clipIn(ctx: CanvasRenderingContext2D, r: _Area, zoom: number): void {
+  ctx.beginPath();
+  ctx.rect(r.x0 * zoom, r.y0 * zoom, (r.x1 - r.x0) * zoom, (r.y1 - r.y0) * zoom);
+  ctx.clip();
+}
+
+/** Keeps what's drawn next out of some areas (map pixels). */
+export function clipOut(ctx: CanvasRenderingContext2D, areas: _Area[], zoom: number): void {
+  // Holes via the even-odd rule; one at a time, as they may overlap
+  for (const r of areas) {
+    const big = 1e7;
+    ctx.beginPath();
+    ctx.rect(-big, -big, 2 * big, 2 * big);
+    ctx.rect(r.x0 * zoom, r.y0 * zoom, (r.x1 - r.x0) * zoom, (r.y1 - r.y0) * zoom);
+    ctx.clip('evenodd');
+  }
+}
+
 /** Centre of cell (col, row) in map pixels (object coordinate space), for square or hex maps. */
 export function cellCenter(map: TmjMap, col: number, row: number): { x: number; y: number } {
   if (map.orientation === 'hexagonal') return hexCenter(hexLayout(map), col, row);

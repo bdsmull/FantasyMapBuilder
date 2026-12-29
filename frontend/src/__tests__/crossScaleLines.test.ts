@@ -1,14 +1,16 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
-  childToParent, apply, relatedMaps, ghostLines, refinedByIndex, hiddenAreas, clipPolyline, adoptPieces,
-  mapExtent, lineKey, refinesOf, REFINES_PROPERTY,
-} from '../utils/crossScaleLines';
-import type { MapSource, RelatedMap } from '../utils/crossScaleLines';
-import { linePoints, readLines, shownLines } from '../utils/lines';
+  childToParent, apply, relatedMaps, refinedByIndex, hiddenAreas, mapExtent, objectKey, refinesOf, REFINES_PROPERTY,
+} from '../utils/crossScale';
+import { LINES, adoptPieces, clipPolyline, ghostLines } from '../utils/crossScaleLines';
+import type { MapSource, RelatedMap } from '../utils/crossScale';
+import { readLines, shownLines } from '../utils/lines';
 import { useMapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
 import { useCrossScaleStore } from '../store/crossScaleStore';
+import { linesAcrossNow } from '../store/acrossMaps';
 import { ghostAt } from '../tools/lineTool';
+import { ghostObjectsAt } from '../utils/inspect';
 import type { TmjMap, TmjObject } from '../types/tmj';
 import type { WorldSetNode } from '../types/worldSet';
 
@@ -79,14 +81,14 @@ describe('ghost lines', () => {
     const ghosts = ghostLines(fromRegion, mapExtent(region.map));
     const w = ghosts.find((g) => g.key === 'world#1')!;
     // World line y = 50 is region y = (50 - 40) * 10 = 100
-    near(linePoints(w.placed)[0], { x: -400, y: 100 });
+    near(w.copies[0].paths[0][0], { x: -400, y: 100 });
     expect(w.clipTo).toEqual({ x0: 0, y0: 0, x1: 200, y1: 200 });
     const townWithLine = square('town', 10, [line(7, [{ x: 0, y: 0 }, { x: 200, y: 200 }])]);
     const rel = relatedMaps('region', nodes, (n) => (n === 'town' ? townWithLine : sources[n]));
     const t = ghostLines(rel, mapExtent(region.map)).find((g) => g.key === 'town#7')!;
-    near(linePoints(t.placed)[0], { x: 40, y: 40 });
-    near(linePoints(t.placed)[1], { x: 60, y: 60 });
-    expect(t.clipTo).toBeNull();
+    near(t.copies[0].paths[0][0], { x: 40, y: 40 });
+    near(t.copies[0].paths[0][1], { x: 60, y: 60 });
+    near(t.clipTo, { x0: 40, y0: 40, x1: 60, y1: 60 }); // its own map's area
   });
 });
 
@@ -100,22 +102,22 @@ describe('refinement', () => {
     expect(refinesOf(townRefining.map.layers[1].type === 'objectgroup' ? townRefining.map.layers[1].objects[0] : ({} as TmjObject)))
       .toEqual({ map: 'region', id: 2 });
     const rel = relatedMaps('region', nodes, look);
-    const index = refinedByIndex('region', region.map, rel);
+    const index = refinedByIndex('region', region.map, rel, LINES.refiners);
     expect(index.get('region#2')).toEqual(['town']);
   });
 
   it("on the parent, its own line is hidden inside the refining child's area", () => {
     const rel = relatedMaps('region', nodes, look);
-    const index = refinedByIndex('region', region.map, rel);
-    const hidden = hiddenAreas(lineKey('region', 2), index, 'region', mapExtent(region.map), rel);
+    const index = refinedByIndex('region', region.map, rel, LINES.refiners);
+    const hidden = hiddenAreas(objectKey('region', 2), index, 'region', mapExtent(region.map), rel);
     expect(hidden).toHaveLength(1);
     near(hidden[0], { x0: 40, y0: 40, x1: 60, y1: 60 });
-    expect(hiddenAreas(lineKey('region', 99), index, 'region', mapExtent(region.map), rel)).toEqual([]);
+    expect(hiddenAreas(objectKey('region', 99), index, 'region', mapExtent(region.map), rel)).toEqual([]);
   });
 
   it("on the child, the ancestor's line it refines is hidden entirely", () => {
     const rel: RelatedMap[] = relatedMaps('town', nodes, look);
-    const index = refinedByIndex('town', townRefining.map, rel);
+    const index = refinedByIndex('town', townRefining.map, rel, LINES.refiners);
     expect(index.get('region#2')).toContain('town');
     expect(hiddenAreas('region#2', index, 'town', mapExtent(town.map), rel)).toEqual([mapExtent(town.map)]);
   });
@@ -142,8 +144,7 @@ describe('copy to this map', () => {
     near(pieces[0].points[0], { x: 0, y: 100 });
     near(pieces[0].points[1], { x: 200, y: 100 });
     // Region line 2 (y = 100) is town y = 600: it doesn't cross the town
-    const g2 = ghostLines(rel, mapExtent(town.map)).find((x) => x.key === 'region#2')!;
-    expect(adoptPieces(g2, mapExtent(town.map))).toEqual([]);
+    expect(ghostLines(rel, mapExtent(town.map)).map((x) => x.key)).not.toContain('region#2');
     s().loadMap(town.map, 'town', 'ws');
     s().addLine(pieces[0].points, g.object.type, { name: g.object.name, widths: pieces[0].widths, properties: [{ name: REFINES_PROPERTY, type: 'string', value: g.key }] });
     const copy = readLines(s().mapData!)[0].object;
@@ -163,7 +164,7 @@ describe('selecting a line from another map', () => {
     v.setShowAbove(true);
     v.setShowLinesAbove(true);
     const rel = relatedMaps('region', nodes, lookup);
-    useCrossScaleStore.getState().setRelated('ws/region', rel, ghostLines(rel, mapExtent(region.map)), mapExtent(region.map));
+    useCrossScaleStore.getState().setRelated('ws/region', rel, mapExtent(region.map));
   });
 
   it('finds a visible ghost under the pointer, not one that is switched off or elsewhere', () => {
@@ -179,6 +180,17 @@ describe('selecting a line from another map', () => {
     useViewStore.getState().setShowAbove(true);
     useViewStore.getState().setShowLines(false);
     expect(ghostAt(s(), { x: 100, y: 101 }, 4)).toBe('world#1');
+  });
+
+  it('Inspect lists it with its map; what shows is worked out once until something changes', () => {
+    const at = (y: number) => ghostObjectsAt(region.map, 100, y, 4, [], linesAcrossNow().ghosts).map((o) => [o.from, o.id, o.kind]);
+    expect(at(101)).toEqual([['world', 1, 'line']]);
+    expect(at(150)).toEqual([]);
+    const before = linesAcrossNow();
+    s().setZoom(2);
+    expect(linesAcrossNow()).toBe(before);
+    s().addLine([{ x: 0, y: 100 }, { x: 200, y: 100 }], 'major-road', { properties: [{ name: REFINES_PROPERTY, type: 'string', value: 'world#1' }] });
+    expect(at(101)).toEqual([]); // this map's own version is there instead
   });
 
   it("a ghost the open map has refined can't be picked, unless the open map's own lines are hidden", () => {

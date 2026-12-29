@@ -14,20 +14,16 @@
 
 import type { Tool, MapPoint } from './baseTool';
 import type { MapStore } from '../store/mapStore';
-import { shownOverlays, useViewStore } from '../store/viewStore';
+import { useViewStore } from '../store/viewStore';
 import { useWorldSetStore } from '../store/worldSetStore';
 import {
-  readLines, shownLines, lineAt, linePoints, pointAt, midpointAt, readWidths, insertPoint, removePoint, nearestOnLine,
+  readLines, shownLines, lineAt, linePoints, pointAt, midpointAt, readWidths, insertPoint, removePoint,
 } from '../utils/lines';
 import type { LineRef } from '../utils/lines';
 import { resolveLineClasses, classForType } from '../data/lineClasses';
 import type { LineClass, LineKind } from '../data/lineClasses';
-import { useCrossScaleStore } from '../store/crossScaleStore';
-import { surfaceKey } from '../store/worldSurfaceStore';
-import { refinedByIndex, hiddenAreas, mapExtent, ghostShown, shownRefinements } from '../utils/crossScaleLines';
-import type { Rect } from '../utils/crossScaleLines';
-
-const _inRect = (p: MapPoint, r: Rect) => p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1;
+import { linesAcrossNow } from '../store/acrossMaps';
+import { ghostLineNear } from '../utils/crossScaleLines';
 
 /** The line classes for the open map: its world set's, when that's the active one. */
 export function mapLineClasses(store: Pick<MapStore, 'mapWorldSet'>): LineClass[] {
@@ -48,20 +44,10 @@ export function linesOfKind(store: MapStore, kind: LineKind | undefined, shownOn
 
 /** The visible line from another map under (x, y), or null: "<map>#<id>". Only lines of `kind`, when given. */
 export function ghostAt(store: MapStore, p: MapPoint, radius: number, kind?: LineKind): string | null {
-  const cs = useCrossScaleStore.getState();
-  const shown = shownOverlays(_view()).lines;
-  if (!store.mapData || (!shown.above && !shown.below) || cs.key !== surfaceKey(store.mapWorldSet, store.mapName)) return null;
-  // As drawn: only the shown maps' lines, hidden only where a shown map refines them (#82)
-  const index = shownRefinements(refinedByIndex(store.mapName, store.mapData, cs.related), store.mapName, cs.related, shown);
-  const openRect = mapExtent(store.mapData);
   const classes = mapLineClasses(store);
-  for (let i = cs.ghosts.length - 1; i >= 0; i--) {
-    const g = cs.ghosts[i];
-    if (!_isKind(g.object.type, kind, classes) || !ghostShown(g, shown)) continue;
-    if (index.get(g.key)?.includes(store.mapName)) continue; // refined here: hidden
-    if (g.clipTo && !_inRect(p, g.clipTo)) continue;
-    if (hiddenAreas(g.key, index, store.mapName, openRect, cs.related).some((r) => _inRect(p, r))) continue;
-    if (g.copies.some((c) => nearestOnLine(c.polyline ?? [], p.x, p.y).d <= radius)) return g.key;
+  const { ghosts } = linesAcrossNow();
+  for (let i = ghosts.length - 1; i >= 0; i--) {
+    if (_isKind(ghosts[i].ghost.object.type, kind, classes) && ghostLineNear(ghosts[i], p, radius)) return ghosts[i].ghost.key;
   }
   return null;
 }

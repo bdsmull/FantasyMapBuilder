@@ -13,7 +13,7 @@ import { RegionControls } from './RegionControls';
 import { ShapeControls } from './ShapeControls';
 import { useTerrainCheckStore } from '../store/terrainCheckStore';
 import { useCrossScaleStore } from '../store/crossScaleStore';
-import { invert } from '../utils/crossScaleLines';
+import { invert } from '../utils/crossScale';
 import { fillFromParent } from '../utils/terrainFill';
 import { groundAt } from '../utils/terrainMismatch';
 import { surfaceKey } from '../store/worldSurfaceStore';

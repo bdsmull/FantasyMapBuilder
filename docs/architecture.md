@@ -70,18 +70,20 @@ FantasyMapBuilder/
 │   │   ├── mapStore.ts          # The open map, heights, tools, undo/redo
 │   │   ├── worldSetStore.ts     # The active world set
 │   │   ├── worldSurfaceStore.ts # Child maps' heights for the open map
-│   │   ├── crossScaleStore.ts   # Related maps and ghost lines for the open map
+│   │   ├── crossScaleStore.ts   # Maps above and below the open map, placed on it
+│   │   ├── acrossMaps.ts        # What those maps' lines, regions and shapes show on it
 │   │   ├── terrainCheckStore.ts # Open map's terrain vs. its child maps and parent
 │   │   ├── viewStore.ts         # Tool panel, tool modes, inspector, selections, Show toggles
 │   │   └── cursorStore.ts       # Pointer position (for the status bar)
 │   ├── canvas/                  # tileRenderer, hexRenderer, hexGeometry, elevationOverlay,
-│   │                            # waterOverlay, lineRenderer, locationRenderer, copyRenderer, footprintOverlay, mirrorView, canvasUtils
+│   │                            # waterOverlay, lineRenderer, ghostRenderer (other maps' lines, regions, shapes), locationRenderer, copyRenderer, footprintOverlay, mirrorView, canvasUtils
 │   ├── tools/                   # inspect, terrain (paint / fill / erase), height, water,
 │   │                            # line (roads, rivers), point, region, shape; shapeEditor (closed shapes)
 │   ├── utils/                   # heightGrid, heightBrush, terrainHeights, heightGeneration,
 │   │                            # spotHeights, contours, surfaceFit, water, flow, carve, elevationFit,
 │   │                            # worldSurface, worldHeights, worldSetUtils, worldWrap, ceilings, regions, shapes, locations, locationChoice, toolLayers, heightmap, floorPlans, floorPlanLibrary, planCopies, blankMap,
-│   │                            # lines, crossScaleLines, terrainMismatch, terrainFill, inspect, importPlan, navigation, …
+│   │                            # lines, crossScale (placing related maps and what's on them; crossScaleLines, crossScaleAreas,
+│   │                            # crossScaleRegions and crossScaleShapes build on it), terrainMismatch, terrainFill, inspect, importPlan, navigation, …
 │   ├── components/              # MapCanvas, LayerPanel + ShowPanel (left), ToolPanel (right:
 │   │                            # Terrain, HeightPanel, WaterPanel, LineControls, PointControls, RegionControls, ShapeControls, PropertiesEditor), dialogs, hooks
 │   └── __tests__/               # Vitest

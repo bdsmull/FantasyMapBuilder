@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { edgeCrossings, fitRefinedLine, checkRefinements, describeRefinement } from '../utils/lineFit';
-import { relatedMaps } from '../utils/crossScaleLines';
-import type { MapSource } from '../utils/crossScaleLines';
+import { relatedMaps } from '../utils/crossScale';
+import type { MapSource } from '../utils/crossScale';
 import { getWarnings } from '../utils/hierarchyPanelLogic';
 import type { TmjMap, TmjObject } from '../types/tmj';
 import type { WorldSetNode } from '../types/worldSet';

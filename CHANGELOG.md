@@ -14,9 +14,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and icons readable, and the saved plan isn't flipped. **Show mirrored** in the Shapes panel
   switches any open floor plan between the two, so you can check a building both ways as you draw
   it. The status bar says when a plan is shown mirrored.
+- **Regions from the maps above and below** (issue #82): **Show** has a **Regions** row under
+  **Maps above** and **Maps below**, so a kingdom's border drawn on the continent shows on the maps
+  inside it, and a child map's regions show inside its footprint: faint, dashed outlines with their
+  names, in the same color on every map. The Regions panel lists every one that overlaps this map, in
+  place of **This map lies in**, which only had those at its centre.
+- **Buildings and other shapes across maps** (issue #82): a **Shapes** row under **Maps above** and
+  **Maps below** draws the shapes of the maps around this one, faded. With the Shapes tool, click one
+  from a map above and **Copy to this map** to draw the part that's here in more detail: the copy is
+  linked to the original and replaces it inside this map's area, as roads and rivers do. Floor plan
+  copies stay whole copies of their plan. The Shapes panel lists every one that overlaps this map.
+  In the Shapes tool, this map's own shapes stay whole and the more detailed versions of them show
+  over them; other tools show one version in each place. A copy and its original meet one cell past
+  the child map's edge, where the copy was cut off, and look like one shape.
+- **Inspect sees the maps above and below**: it lists their shapes, roads, rivers and child maps'
+  regions at the spot you click, with the map each is drawn on.
 
 ### Changed
 - **A bigger status bar**: larger text and buttons, easier to read on a desktop.
+- **Copy to this map** on a road or river that crosses the map more than once is one undo step.
+- Roads and rivers from other maps: **Show** counts only the lines that reach this map, and a child
+  map's line shows only inside its own map's area.
 
 ---
 

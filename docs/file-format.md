@@ -55,6 +55,7 @@ small and readable.
 | Object (polyline) | type | — | Line class ID, e.g. `major-road`, `river` ([Roads & Rivers](roads-rivers.md)); `contour` is a contour line instead |
 | Object (polyline) | `widths` | string | Width in meters per point, comma-separated; blank = class width (e.g. `",,25,40"`) |
 | Object (polyline) | `refines` | string | `<map>#<object id>` of the line this one refines |
+| Object (polygon: a shape) | `refines` | string | `<map>#<object id>` of the shape this one refines: it's hidden inside this map's area, and this one shows (see [Shapes](shapes.md#across-map-scales)) |
 | Map | `locationGroups` | string | JSON: how many of each group's prop locations are used, `{ "<group>": { "min": 1, "max": 3 } }`, or `{ "<group>": { "together": 0.5 } }` for all or none with that chance; a group not listed uses exactly one ([Prop locations](#prop-locations)) |
 | Object (point or rectangle) | type | — | A prop location's kind ID, e.g. `chest` ([Prop locations](props.md)) |
 | Object (point or rectangle) | `chance` | float | How likely the location is used, 0–1; absent = 1 (always) |

@@ -33,6 +33,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - **A bigger status bar**: larger text and buttons, easier to read on a desktop.
 - **Copy to this map** on a road or river that crosses the map more than once is one undo step.
+- **Maps open with less loading**: the maps around the open one are each read once, not up to six
+  times, and changing road classes or other world set settings no longer reads them again.
+  Opening a map always reads the ones around it again, so footprints also follow a child map's new
+  size.
 - Roads and rivers from other maps: **Show** counts only the lines that reach this map, and a child
   map's line shows only inside its own map's area.
 

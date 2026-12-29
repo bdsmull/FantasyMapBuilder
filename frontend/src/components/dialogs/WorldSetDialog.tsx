@@ -24,6 +24,7 @@ import type { RectNode } from '../../utils/worldSetUtils';
 import { wrapsX } from '../../utils/worldWrap';
 import { applyFill, fillFromParent, isBlank } from '../../utils/terrainFill';
 import type { TerrainFill } from '../../utils/terrainFill';
+import { readMaps } from '../../store/mapReads';
 import { childToParent } from '../../utils/crossScale';
 import type { WorldSet, WorldSetNode } from '../../types/worldSet';
 import { WORLD_SET_VERSION } from '../../types/worldSet';
@@ -114,21 +115,7 @@ export const WorldSetDialog: React.FC<Props> = ({
       .map((n) => n.mapName)
       .filter((name) => !(name in mapDataCache));
     if (namesToFetch.length === 0) return;
-    Promise.all(
-      namesToFetch.map((name) =>
-        getMap(activeWorldSetName ?? '', name)
-          .then((data) => [name, data] as const)
-          .catch(() => [name, null] as const),
-      ),
-    ).then((results) => {
-      setMapDataCache((prev) => {
-        const next = { ...prev };
-        for (const [name, data] of results) {
-          if (data) next[name] = data;
-        }
-        return next;
-      });
-    });
+    readMaps(activeWorldSetName ?? '', namesToFetch).then((maps) => setMapDataCache((prev) => ({ ...prev, ...Object.fromEntries(maps) })));
   }, [view, activeWorldSet]);
 
   useEffect(() => {

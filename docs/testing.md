@@ -19,7 +19,7 @@ pytest
 pytest --cov=map_editor --cov=server --cov-report=term-missing
 ```
 
-**Frontend** (828 Vitest tests):
+**Frontend** (833 Vitest tests):
 
 ```bash
 cd frontend
@@ -84,7 +84,7 @@ branch cancels the run still in progress.
 |------|------------|
 | Map store and editing | `mapStore`, `layers`, `fillTool`, `terrainTool`, `tileRenderer` |
 | Tiled format | `tmjFile`, `tilesetRefs`, `hexGeometry` |
-| World sets | `worldSetStore`, `worldSetUtils`, `hierarchyPanelLogic`, `worldHierarchyPanel`, `worldSetDialog`, `navigation`, `canvasContextMenu`, `placement`, `terrainMismatch`, `terrainFill` |
+| World sets | `worldSetStore`, `worldSetUtils`, `hierarchyPanelLogic`, `worldHierarchyPanel`, `worldSetDialog`, `navigation`, `mapReads`, `canvasContextMenu`, `placement`, `terrainMismatch`, `terrainFill` |
 | Import / export | `mapset`, `importPlan` |
 | Elevation | `heightGrid`, `elevation`, `heightBrush`, `worldSurface`, `worldHeights`, `elevationFit`, `terrainHeights`, `heightGeneration`, `spotHeights`, `contours`, `water`, `streamTrace` |
 | Roads and rivers | `lines`, `crossScaleLines`, `lineFit` |

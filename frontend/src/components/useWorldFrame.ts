@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { useMapStore } from '../store/mapStore';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { surfaceKey } from '../store/worldSurfaceStore';
-import { getMap } from '../api/client';
+import { readMap } from '../store/mapReads';
 import { resolveMetersPerUnit } from '../data/mapScales';
 import { mapFrame } from '../utils/worldCoords';
 import type { MapFrame, WorldMapSource } from '../utils/worldCoords';
@@ -31,12 +31,14 @@ export function useWorldAncestors(): void {
   const mapName = useMapStore((s) => s.mapName);
   const mapWorldSet = useMapStore((s) => s.mapWorldSet);
   const activeWorldSetName = useWorldSetStore((s) => s.activeWorldSetName);
-  const activeWorldSet = useWorldSetStore((s) => s.activeWorldSet);
+  const layout = useWorldSetStore((s) => s.activeWorldSet?.nodes);
+  const units = useWorldSetStore((s) => s.activeWorldSet?.units);
+  const mapLoads = useMapStore((s) => s.mapLoads); // opening a map reads the others again
   const setAncestors = useAncestorStore((s) => s.set);
 
   useEffect(() => {
     const key = surfaceKey(mapWorldSet, mapName);
-    const nodes = activeWorldSet?.nodes ?? [];
+    const nodes = layout ?? [];
     if (!key || !mapWorldSet || mapWorldSet !== activeWorldSetName) { setAncestors(key, new Map()); return; }
     let cancelled = false;
     (async () => {
@@ -47,8 +49,8 @@ export function useWorldAncestors(): void {
         const parentName: string = node.parentMapName;
         seen.add(parentName);
         try {
-          const map = await getMap(mapWorldSet, parentName);
-          const mpu = resolveMetersPerUnit(map, activeWorldSet?.units);
+          const map = await readMap(mapWorldSet, parentName);
+          const mpu = resolveMetersPerUnit(map, units);
           if (!mpu) break;
           found.set(parentName, { map, mpu });
         } catch {
@@ -59,7 +61,7 @@ export function useWorldAncestors(): void {
       if (!cancelled) setAncestors(key, found);
     })().catch((e) => console.error('Loading parent maps failed:', e));
     return () => { cancelled = true; };
-  }, [mapName, mapWorldSet, activeWorldSetName, activeWorldSet]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mapName, mapWorldSet, activeWorldSetName, layout, units, mapLoads]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** Where the open map sits in its world, or null (not in the active world set, unplaced, no scale, still loading). */

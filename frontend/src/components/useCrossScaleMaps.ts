@@ -3,7 +3,7 @@ import { useMapStore } from '../store/mapStore';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { useCrossScaleStore } from '../store/crossScaleStore';
 import { surfaceKey } from '../store/worldSurfaceStore';
-import { getMap } from '../api/client';
+import { readMap } from '../store/mapReads';
 import { resolveMetersPerUnit } from '../data/mapScales';
 import type { WorldSetNode } from '../types/worldSet';
 import { mapExtent, relatedMaps } from '../utils/crossScale';
@@ -18,7 +18,7 @@ async function _gather(worldSet: string, open: string, nodes: WorldSetNode[], un
   const fetchOne = async (name: string) => {
     if (out.has(name)) return out.get(name);
     try {
-      const map = await getMap(worldSet, name);
+      const map = await readMap(worldSet, name);
       const mpu = resolveMetersPerUnit(map, units);
       if (!mpu) return undefined;
       const src = { map, mpu };
@@ -60,15 +60,16 @@ export function useCrossScaleMaps(): void {
     s.mapData.tilewidth, s.mapData.tileheight, s.mapData.hexsidelength, s.mapData.staggeraxis, s.mapData.staggerindex,
     s.mapData.scale, s.mapData.units, s.mapData.metersPerUnit].join('|'));
   const activeWorldSetName = useWorldSetStore((s) => s.activeWorldSetName);
-  const activeWorldSet = useWorldSetStore((s) => s.activeWorldSet);
+  const layout = useWorldSetStore((s) => s.activeWorldSet?.nodes);
+  const units = useWorldSetStore((s) => s.activeWorldSet?.units);
+  const mapLoads = useMapStore((s) => s.mapLoads); // opening a map reads the others again
   const setRelated = useCrossScaleStore((s) => s.setRelated);
 
   useEffect(() => {
     const key = surfaceKey(mapWorldSet, mapName);
     const map = useMapStore.getState().mapData;
-    const units = activeWorldSet?.units;
     const mpu = resolveMetersPerUnit(map ?? undefined, units);
-    const nodes = activeWorldSet?.nodes ?? [];
+    const nodes = layout ?? [];
     if (!map || !mpu || !mapName || mapWorldSet !== activeWorldSetName || !mapWorldSet || !nodes.some((n) => n.mapName === mapName)) {
       setRelated(key, [], map ? mapExtent(map) : null);
       return;
@@ -85,5 +86,5 @@ export function useCrossScaleMaps(): void {
       })
       .catch((e) => console.error('Loading the maps above and below failed:', e));
     return () => { cancelled = true; };
-  }, [mapName, mapWorldSet, geometry, activeWorldSetName, activeWorldSet]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mapName, mapWorldSet, geometry, activeWorldSetName, layout, units, mapLoads]); // eslint-disable-line react-hooks/exhaustive-deps
 }

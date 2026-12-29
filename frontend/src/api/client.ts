@@ -21,6 +21,16 @@ async function handleResponse<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+let _mapWrites = 0;
+
+/** How many times maps or their heights have been changed on the server from here: what was read before may be out of date. */
+export const mapWrites = (): number => _mapWrites;
+
+/** `fetch` for a request that changes maps or heights (or may have, when it fails). */
+async function _fetchChanging(url: string, init: RequestInit): Promise<Response> {
+  try { return await fetch(url, init); } finally { _mapWrites += 1; }
+}
+
 // ---------------------------------------------------------------------------
 // Maps — every map lives in a world set's folder
 // ---------------------------------------------------------------------------
@@ -66,7 +76,7 @@ export interface TilesetRef {
  * the world set's shared tileset files; the result says where each one went.
  */
 export async function saveMap(worldSet: string, name: string, data: TmjMap): Promise<TilesetRef[]> {
-  const res = await fetch(mapUrl(worldSet, name), {
+  const res = await _fetchChanging(mapUrl(worldSet, name), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(mapToFile(data)),
@@ -112,7 +122,7 @@ export async function builtinTilesetIn(worldSet: string, builtin: TmjTileset): P
 
 /** Delete a map from a world set. */
 export async function deleteMap(worldSet: string, name: string): Promise<void> {
-  await handleResponse<unknown>(await fetch(mapUrl(worldSet, name), { method: 'DELETE' }));
+  await handleResponse<unknown>(await _fetchChanging(mapUrl(worldSet, name), { method: 'DELETE' }));
 }
 
 /**
@@ -122,7 +132,7 @@ export async function deleteMap(worldSet: string, name: string): Promise<void> {
 export async function uploadMap(worldSet: string, file: File): Promise<string> {
   const form = new FormData();
   form.append('file', file);
-  const res = await fetch(`${mapsUrl(worldSet)}/upload`, { method: 'POST', body: form });
+  const res = await _fetchChanging(`${mapsUrl(worldSet)}/upload`, { method: 'POST', body: form });
   const result = await handleResponse<{ uploaded: string }>(res);
   return result.uploaded;
 }
@@ -184,7 +194,7 @@ export async function saveWorldSet(name: string, data: WorldSet): Promise<void> 
 
 /** Delete a world set: the server moves its folder, maps included, to <data>/.trash/. */
 export async function deleteWorldSet(name: string): Promise<void> {
-  const res = await fetch(`${BASE}/world_sets/${encodeURIComponent(name)}`, {
+  const res = await _fetchChanging(`${BASE}/world_sets/${encodeURIComponent(name)}`, {
     method: 'DELETE',
   });
   await handleResponse<unknown>(res);
@@ -216,7 +226,7 @@ export async function importMapset(file: File, name?: string): Promise<ImportMap
   const form = new FormData();
   form.append('file', file);
   if (name) form.append('name', name);
-  const res = await fetch(`${BASE}/mapsets`, { method: 'POST', body: form });
+  const res = await _fetchChanging(`${BASE}/mapsets`, { method: 'POST', body: form });
   if (res.status === 409) {
     const body = await res.json().catch(() => ({ detail: 'A world set with that name already exists' }));
     return { ok: false, conflict: String(body.detail) };
@@ -286,7 +296,7 @@ export async function importMap(
   newName: string,
   tilesetChoices: Record<string, TilesetChoice>,
 ): Promise<{ imported: string }> {
-  const res = await fetch(importUrl(target), {
+  const res = await _fetchChanging(importUrl(target), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ source, map, newName, tilesetChoices }),
@@ -325,7 +335,7 @@ export async function putHeights(worldSet: string, name: string, patch: HeightPa
   const view = new DataView(buffer);
   for (let i = 0; i < n; i++) view.setInt32(i * 4, patch.cm[i], true);
   new Uint8Array(buffer, n * 4).set(patch.mask);
-  const res = await fetch(heightsUrl(worldSet, name), {
+  const res = await _fetchChanging(heightsUrl(worldSet, name), {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/octet-stream',
@@ -339,7 +349,7 @@ export async function putHeights(worldSet: string, name: string, patch: HeightPa
 
 /** Remove a map's height patch (no error if it had none). */
 export async function deleteHeights(worldSet: string, name: string): Promise<void> {
-  const res = await fetch(heightsUrl(worldSet, name), { method: 'DELETE' });
+  const res = await _fetchChanging(heightsUrl(worldSet, name), { method: 'DELETE' });
   if (res.status !== 404) await handleResponse<unknown>(res);
 }
 
@@ -416,12 +426,12 @@ export async function saveFloorPlan(worldSet: string, plan: FloorPlan): Promise<
 
 /** Delete a floor plan with its levels. */
 export async function deleteFloorPlan(worldSet: string, name: string): Promise<void> {
-  await handleResponse(await fetch(`${floorPlansUrl(worldSet)}/${encodeURIComponent(name)}`, { method: 'DELETE' }));
+  await handleResponse(await _fetchChanging(`${floorPlansUrl(worldSet)}/${encodeURIComponent(name)}`, { method: 'DELETE' }));
 }
 
 /** Rename a floor plan; its levels move with it, and its copies on the world set's maps follow. */
 export async function renameFloorPlan(worldSet: string, name: string, newName: string): Promise<FloorPlan> {
-  const res = await fetch(`${floorPlansUrl(worldSet)}/${encodeURIComponent(name)}/rename`, {
+  const res = await _fetchChanging(`${floorPlansUrl(worldSet)}/${encodeURIComponent(name)}/rename`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: newName }),
@@ -436,7 +446,7 @@ export async function listFloorPlanUses(worldSet: string): Promise<PlanUses> {
 
 /** Copy a floor plan, with its levels and heights, under a new name. */
 export async function copyFloorPlan(worldSet: string, name: string, newName: string): Promise<FloorPlan> {
-  const res = await fetch(`${floorPlansUrl(worldSet)}/${encodeURIComponent(name)}/copy`, {
+  const res = await _fetchChanging(`${floorPlansUrl(worldSet)}/${encodeURIComponent(name)}/copy`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: newName }),
@@ -449,7 +459,7 @@ export type LevelMoves = Record<string, number>;
 
 /** Delete a level; the levels beyond it move a step towards level 0. Returns those that moved. */
 export async function deleteFloorPlanLevel(worldSet: string, levelName: string): Promise<LevelMoves> {
-  return (await handleResponse<{ moved: LevelMoves }>(await fetch(mapUrl(worldSet, levelName), { method: 'DELETE' }))).moved;
+  return (await handleResponse<{ moved: LevelMoves }>(await _fetchChanging(mapUrl(worldSet, levelName), { method: 'DELETE' }))).moved;
 }
 
 /**
@@ -460,7 +470,7 @@ export async function deleteFloorPlanLevel(worldSet: string, levelName: string):
 export async function addFloorPlanLevel(
   worldSet: string, plan: string, nextTo: number, side: 'above' | 'below',
 ): Promise<{ z: number; moved: LevelMoves }> {
-  const res = await fetch(`${floorPlansUrl(worldSet)}/${encodeURIComponent(plan)}/levels`, {
+  const res = await _fetchChanging(`${floorPlansUrl(worldSet)}/${encodeURIComponent(plan)}/levels`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ nextTo, side }),

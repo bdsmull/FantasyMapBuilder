@@ -3,7 +3,7 @@ import { useMapStore } from '../store/mapStore';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { useCeilingStore } from '../store/ceilingStore';
 import { surfaceKey } from '../store/worldSurfaceStore';
-import { getMap, getHeights } from '../api/client';
+import { readMap, readHeights } from '../store/mapReads';
 import { resolveMetersPerUnit } from '../data/mapScales';
 import { hasHeightsProperty } from '../utils/heightGrid';
 import { placeChild } from '../utils/worldSurface';
@@ -29,18 +29,20 @@ export function useCeilings(): void {
   const mapWorldSet = useMapStore((s) => s.mapWorldSet);
   const mapData = useMapStore((s) => s.mapData);
   const activeWorldSetName = useWorldSetStore((s) => s.activeWorldSetName);
-  const activeWorldSet = useWorldSetStore((s) => s.activeWorldSet);
+  const layout = useWorldSetStore((s) => s.activeWorldSet?.nodes);
+  const defaultUnits = useWorldSetStore((s) => s.activeWorldSet?.units);
+  const slabM = useWorldSetStore((s) => s.activeWorldSet?.floorSlabM);
+  const mapLoads = useMapStore((s) => s.mapLoads); // opening a map reads the others again
   const setContext = useCeilingStore((s) => s.setContext);
 
   const inActive = !!mapName && mapWorldSet === activeWorldSetName;
-  const defaultUnits = activeWorldSet?.units;
   const mpu = inActive ? resolveMetersPerUnit(mapData ?? undefined, defaultUnits) : undefined;
   const geometry = mapData ? [mapData.orientation, mapData.width, mapData.height, mpu].join('|') : '';
 
   useEffect(() => {
     const key = surfaceKey(mapWorldSet, mapName);
     const map = useMapStore.getState().mapData;
-    const nodes = activeWorldSet?.nodes ?? [];
+    const nodes = layout ?? [];
     const node = nodes.find((n) => n.mapName === mapName);
     if (!inActive || !map || !mpu || !mapWorldSet || !node?.parentMapName || !node.parentAnchor) {
       setContext(key, { ...NO_CEILING_CONTEXT, z: node?.z ?? 0 });
@@ -52,18 +54,17 @@ export function useCeilings(): void {
       setContext(key, { ...NO_CEILING_CONTEXT, z });
       return;
     }
-    const slabM = activeWorldSet?.floorSlabM;
     let cancelled = false;
     (async () => {
-      const parentMap = await getMap(mapWorldSet, parentMapName);
+      const parentMap = await readMap(mapWorldSet, parentMapName);
       const parentMPU = resolveMetersPerUnit(parentMap, defaultUnits);
       if (!parentMPU) return { ...NO_CEILING_CONTEXT, z };
       const above = (await Promise.all(levels.map(async (n): Promise<LevelAbove | null> => {
         try {
-          const lvl = await getMap(mapWorldSet, n.mapName);
+          const lvl = await readMap(mapWorldSet, n.mapName);
           const lvlMPU = resolveMetersPerUnit(lvl, defaultUnits);
           if (!lvlMPU || !hasHeightsProperty(lvl)) return null;
-          const patch = await getHeights(mapWorldSet, n.mapName);
+          const patch = await readHeights(mapWorldSet, n.mapName);
           if (!patch) return null;
           return {
             name: n.mapName, z: n.z, map: lvl, patch, slabCm: slabCm(lvl, slabM),
@@ -73,7 +74,7 @@ export function useCeilings(): void {
           return null; // a missing or unreadable level just doesn't count
         }
       }))).filter((l): l is LevelAbove => l !== null).sort((a, b) => a.z - b.z);
-      const groundPatch = z < 0 && hasHeightsProperty(parentMap) ? await getHeights(mapWorldSet, parentMapName) : null;
+      const groundPatch = z < 0 && hasHeightsProperty(parentMap) ? await readHeights(mapWorldSet, parentMapName) : null;
       return {
         z,
         place: placeChild(map.width, map.height, mpu, parentMPU, parentAnchor, parentOffset),
@@ -84,5 +85,5 @@ export function useCeilings(): void {
       .then((ctx) => { if (!cancelled) setContext(key, ctx); })
       .catch((e) => { if (!cancelled) { console.error('Loading levels above failed:', e); setContext(key, { ...NO_CEILING_CONTEXT, z }); } });
     return () => { cancelled = true; };
-  }, [inActive, mapName, mapWorldSet, geometry, activeWorldSet, defaultUnits]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [inActive, mapName, mapWorldSet, geometry, layout, defaultUnits, slabM, mapLoads]); // eslint-disable-line react-hooks/exhaustive-deps
 }

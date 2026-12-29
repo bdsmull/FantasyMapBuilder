@@ -17,14 +17,14 @@
 ## [/codeblock]
 ##
 ## The algorithm is specified in docs/coordinates.md of the Fantasy Map Builder
-## repository. Mirrors frontend/src/utils/worldCoords.ts; the shared test suite in
+## repository. Mirrors frontend/src/utils/worldCoords.ts (and planCoords.ts for floor plans); the shared test suite in
 ## clients/conformance checks that the implementations agree.
 class_name WorldSetCoords
 extends RefCounted
 
 ## The addon's version: the same as the Python package's (clients/python), as both
 ## implement the same features and pass the same shared tests.
-const VERSION := "0.4.0"
+const VERSION := "0.5.0"
 const WORLD_ORIGIN_TYPE := "world-origin"
 const REGION_TYPE := "region"
 const WORLD_SET_SUFFIX := ".worldset.json"
@@ -32,6 +32,10 @@ const WORLD_HEIGHTS_DIR := "world_heights"
 const CHANCE_PROPERTY := "chance"
 const GROUP_PROPERTY := "group"
 const LOCATION_GROUPS_PROPERTY := "locationGroups"
+const FLOORPLANS_DIR := "floorplans"
+const FLOORPLAN_SUFFIX := ".floorplan.json"
+const FLOORPLAN_PROPERTY := "floorplan"
+const MIRROR_PROPERTY := "mirror"
 ## Object types the editor gives other meanings: never prop locations.
 const _NOT_LOCATION_TYPES := ["spot height", "water", WORLD_ORIGIN_TYPE, "contour", "ceiling"]
 ## A group with no rule of its own uses exactly one of its locations.
@@ -213,6 +217,8 @@ var _by_name := {}
 var _maps := {}
 var _geometry := {}
 var _heights := {}
+var _plans := {}
+var _copies := {}
 
 
 ## Open a world set from its folder or its .worldset.json file (res://, user:// or an
@@ -284,10 +290,13 @@ static func child_top_left(child_w: int, child_h: int, child_mpu: float, parent_
 	return PackedFloat64Array([cu - w / 2.0, cv - h / 2.0])
 
 
-## A map's TMJ JSON, or null if there's no such file.
+## The TMJ JSON of a map, or of a floor plan's level ("House A@0"); null if there's no such file.
 func map_data(map_name: String) -> Variant:
 	if not _maps.has(map_name):
+		var level := _split_level(map_name)
 		var path := folder.path_join("maps").path_join(map_name + ".tmj")
+		if not level.is_empty():
+			path = folder.path_join(FLOORPLANS_DIR).path_join(level[0]).path_join("levels").path_join("%d.tmj" % level[1])
 		var parsed = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
 		_maps[map_name] = parsed if typeof(parsed) == TYPE_DICTIONARY else null
 	return _maps[map_name]
@@ -899,6 +908,227 @@ static func _roll_with(rnd: Mulberry32, locs: Array, rules: Dictionary) -> Array
 	for loc in ordered:
 		if used.has(loc.id):
 			out.append(loc)
+	return out
+
+
+# ---------------------------------------------------------------------------
+# Floor plans: buildings drawn once and placed on maps as copies
+# ---------------------------------------------------------------------------
+
+## The name of a floor plan's level, as the methods that take a map's name know it: "House A@0".
+static func level_name(plan: String, z: int) -> String:
+	return "%s@%d" % [plan, z]
+
+
+## [plan, z] for a level's name; empty for a map's (which never has an "@").
+static func _split_level(map_name: String) -> Array:
+	var at := map_name.rfind("@")
+	if at < 1 or not map_name.substr(at + 1).is_valid_int():
+		return []
+	return [map_name.substr(0, at), map_name.substr(at + 1).to_int()]
+
+
+## The names of the floor plans in the world set's library, sorted.
+func floor_plans() -> PackedStringArray:
+	var out := PackedStringArray()
+	var base := folder.path_join(FLOORPLANS_DIR)
+	if DirAccess.dir_exists_absolute(base):
+		for plan in DirAccess.get_directories_at(base):
+			if FileAccess.file_exists(base.path_join(plan).path_join(plan + FLOORPLAN_SUFFIX)):
+				out.append(plan)
+	out.sort()
+	return out
+
+
+## A floor plan of the library, or null: {name, type (a shape type, "" for none), levels: {z:
+## label}, 0 the ground floor, outline}. The outline is level 0's filled cells in plan meters
+## (east, north of the centre of level 0): pieces {outer, holes}, largest first, whose rings are
+## arrays of PackedFloat64Array [x, y]; empty when level 0 is.
+func floor_plan(plan_name: String) -> Variant:
+	if not _plans.has(plan_name):
+		var path := folder.path_join(FLOORPLANS_DIR).path_join(plan_name).path_join(plan_name + FLOORPLAN_SUFFIX)
+		var parsed = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+		_plans[plan_name] = _read_plan(plan_name, parsed) if typeof(parsed) == TYPE_DICTIONARY else null
+	return _plans[plan_name]
+
+
+static func _read_plan(plan_name: String, manifest: Dictionary) -> Dictionary:
+	var levels := {}
+	for l in manifest.get("levels", []):
+		levels[int(l["z"])] = str(l.get("label", ""))
+	var outline := []
+	for piece in manifest.get("outline", []):
+		outline.append({"outer": _ring(piece["outer"]), "holes": piece.get("holes", []).map(_ring)})
+	return {"name": plan_name, "type": str(manifest.get("type", "")), "levels": levels, "outline": outline}
+
+
+static func _ring(points: Array) -> Array:
+	return points.map(func(p): return PackedFloat64Array([float(p[0]), float(p[1])]))
+
+
+## The copies of floor plans on a map, in layer order then object order; every object layer
+## counts, shown or hidden in the editor. Each is a read-only dictionary:
+##   id, map, layer; name (the building's own; "" when it goes by its plan's); plan; x, y (the
+##   plan's origin, the centre of level 0, in map pixels); world (the same as {x, y} meters, or
+##   null if the map isn't placed); mirror (flipped left to right, before turning); rotation
+##   (degrees clockwise, 0-360); seed (the copy's own, "<map>#<id>", the same however many other
+##   copies there are); properties (its other custom properties, by name).
+func copies(map_name: String) -> Array:
+	if not _copies.has(map_name):
+		_copies[map_name] = _read_copies(map_name)
+	return _copies[map_name].duplicate()
+
+
+func _read_copies(map_name: String) -> Array:
+	var out := []
+	var d = map_data(map_name)
+	if d == null:
+		return out
+	var ppm := pixels_per_meter(map_name)
+	for layer in d.get("layers", []):
+		if typeof(layer) != TYPE_DICTIONARY or layer.get("type") != "objectgroup":
+			continue
+		for obj in layer.get("objects", []):
+			if typeof(obj) != TYPE_DICTIONARY:
+				continue
+			var plan = _first_prop(obj, FLOORPLAN_PROPERTY)
+			var poly = obj.get("polygon")
+			if typeof(plan) == TYPE_STRING and plan.strip_edges() != "" and typeof(poly) == TYPE_ARRAY and poly.size() >= 3:
+				out.append(_copy(map_name, str(layer.get("name", "")), obj, plan, ppm if ppm > 0 else 1.0))
+	return out
+
+
+func _copy(map_name: String, layer: String, obj: Dictionary, plan: String, ppm: float) -> Dictionary:
+	var x := float(obj.get("x", 0.0))
+	var y := float(obj.get("y", 0.0))
+	var id := int(obj.get("id", 0))
+	var flip = _first_prop(obj, MIRROR_PROPERTY)
+	var mirror: bool = typeof(flip) == TYPE_BOOL and flip
+	var props := {}
+	for p in obj.get("properties", []):
+		if typeof(p) == TYPE_DICTIONARY and typeof(p.get("name")) == TYPE_STRING and not (p["name"] in [FLOORPLAN_PROPERTY, MIRROR_PROPERTY]):
+			props[p["name"]] = p.get("value")
+	# Its own corners in plan meters, for when the plan is missing
+	var corners := []
+	for p in obj["polygon"]:
+		corners.append(PackedFloat64Array([(-1.0 if mirror else 1.0) * float(p["x"]) / ppm, -float(p["y"]) / ppm]))
+	var out := {
+		"id": id, "map": map_name, "layer": layer, "name": str(obj.get("name", "")), "plan": plan, "x": x, "y": y,
+		"world": pixel_to_world(map_name, x, y), "mirror": mirror, "rotation": fposmod(float(obj.get("rotation", 0.0)), 360.0),
+		"seed": "%s#%d" % [map_name, id], "properties": props, "_corners": corners,
+	}
+	out.make_read_only()
+	return out
+
+
+## Where a spot of the plan (meters east and north of its origin) is in the world for one of its
+## copies, as {x, y} meters. null if the copy's map isn't placed. A copy is never stretched.
+func plan_to_world(copy: Dictionary, east: float, north: float) -> Variant:
+	if copy.world == null:
+		return null
+	var a := deg_to_rad(copy.rotation)
+	var e := -east if copy.mirror else east
+	return {"x": copy.world.x + e * cos(a) + north * sin(a), "y": copy.world.y + north * cos(a) - e * sin(a)}
+
+
+## Where world point (x, y) is on the plan of one of its copies, as {x (east), y (north)} plan
+## meters (it may lie outside); null if the copy's map isn't placed.
+func world_to_plan(copy: Dictionary, x: float, y: float) -> Variant:
+	var f := frame(copy.map)
+	return null if f == null else _on_plan(copy, x, y, f.circumference)
+
+
+static func _on_plan(copy: Dictionary, x: float, y: float, circumference: float) -> Dictionary:
+	var a := deg_to_rad(copy.rotation)
+	var dx := _wrap_delta(copy.world.x, x, circumference)
+	var dy: float = y - copy.world.y
+	var e := dx * cos(a) - dy * sin(a)
+	return {"x": -e if copy.mirror else e, "y": dx * sin(a) + dy * cos(a)}
+
+
+## A direction on the plan (degrees clockwise from north), as it is in the world for a copy.
+static func facing_in_world(copy: Dictionary, facing: float) -> float:
+	return fposmod((-facing if copy.mirror else facing) + copy.rotation, 360.0)
+
+
+## The copies on a map whose outline holds world point (x, y), as {copy, plan_point: {x, y}},
+## where the point is on the plan: the smallest outline first, equal ones in drawing order. A
+## courtyard isn't in the building. A copy whose plan is missing goes by the corners saved on
+## the map.
+func copies_at(map_name: String, x: float, y: float) -> Array:
+	var found := []
+	var f := frame(map_name)
+	if f == null:
+		return found
+	var all := copies(map_name)
+	for i in all.size():
+		var copy: Dictionary = all[i]
+		var p := _on_plan(copy, x, y, f.circumference)
+		var plan = floor_plan(copy.plan)
+		var pieces: Array = plan.outline if plan != null and not plan.outline.is_empty() else [{"outer": copy._corners, "holes": []}]
+		var inside := false
+		var area := 0.0
+		var holes := 0.0
+		for piece in pieces:
+			area += _area(piece.outer)
+			if _inside(piece.outer, p.x, p.y):
+				inside = not inside
+			for hole in piece.holes:
+				holes += _area(hole)
+				if _inside(hole, p.x, p.y):
+					inside = not inside
+		if inside:
+			found.append({"copy": copy, "plan_point": p, "area": area - holes, "index": i})
+	found.sort_custom(_smaller_region)
+	return found.map(func(h): return {"copy": h.copy, "plan_point": h.plan_point})
+
+
+## A pixel of a level's map ("House A@1") -> plan meters {x (east), y (north)}, or null without
+## such a level. Every level is centred on the plan's origin.
+func pixel_to_plan(level: String, x: float, y: float) -> Variant:
+	var geo := geometry(level)
+	var size := cell_size(level)
+	if geo == null or size <= 0:
+		return null
+	var uv := geo.pixel_to_cell_space(x, y)
+	return {"x": (uv[0] - geo.width / 2.0) * size, "y": (geo.height / 2.0 - uv[1]) * size}
+
+
+## The centre of a cell of a level -> plan meters {x, y}, or null.
+func cell_to_plan(level: String, col: int, row: int) -> Variant:
+	var geo := geometry(level)
+	if geo == null:
+		return null
+	var c := geo.cell_centre(col, row)
+	return pixel_to_plan(level, c[0], c[1])
+
+
+## Plan meters -> a pixel {x, y} of a level's map (which may lie off it), or null.
+func plan_to_pixel(level: String, east: float, north: float) -> Variant:
+	var geo := geometry(level)
+	var size := cell_size(level)
+	if geo == null or size <= 0:
+		return null
+	var p := geo.cell_space_to_pixel(east / size + geo.width / 2.0, geo.height / 2.0 - north / size)
+	return {"x": p[0], "y": p[1]}
+
+
+## Plan meters -> the cell of a level there (Vector2i), or null off the level.
+func plan_to_cell(level: String, east: float, north: float) -> Variant:
+	var p = plan_to_pixel(level, east, north)
+	return null if p == null else geometry(level).pixel_to_cell(p.x, p.y)
+
+
+## Prop locations of the copy's plan (locations or choose_locations of its levels) as they are
+## for this copy: with world and facing in the world. x, y stay the level's pixels.
+func place_locations(copy: Dictionary, locs: Array) -> Array:
+	var out := []
+	for loc in locs:
+		var placed: Dictionary = loc.duplicate()
+		var p = pixel_to_plan(loc.map, loc.x, loc.y)
+		placed.world = null if p == null else plan_to_world(copy, p.x, p.y)
+		placed.facing = facing_in_world(copy, loc.facing)
+		out.append(placed)
 	return out
 
 

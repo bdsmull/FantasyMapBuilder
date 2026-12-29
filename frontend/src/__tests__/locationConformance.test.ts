@@ -16,7 +16,7 @@ declare global {
 
 // The shared test world set (clients/conformance), read through Vite
 const _FILES = import.meta.glob(
-  ['../../../clients/conformance/**/*.json', '../../../clients/conformance/**/*.tmj'],
+  ['../../../clients/conformance/**/*.json', '../../../clients/conformance/*/maps/*.tmj'],
   { eager: true, query: '?raw', import: 'default' },
 );
 const _file = (suffix: string) => {

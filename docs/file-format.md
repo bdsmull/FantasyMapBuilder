@@ -329,7 +329,8 @@ A copy of a floor plan is a polygon object on an object layer:
 | `polygon`, `type` | The largest piece of the plan's outline, mirrored and at the map's scale, and the plan's type. They're for Tiled: the editor takes them from the plan whenever it opens the map, and stores them on the next save |
 
 A spot `(east, north)` on the plan, in meters, is on the map at: negate `east` if `mirror`, multiply by
-the map's pixels per meter (`y` down), turn by `rotation`, add `x`, `y`.
+the map's pixels per meter (`y` down), turn by `rotation`, add `x`, `y`. For world positions, see
+[World Coordinates](world-coordinates.md#9-floor-plans).
 
 ---
 

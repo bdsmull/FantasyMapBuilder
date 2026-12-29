@@ -9,7 +9,7 @@ alone. Three implementations follow it and are checked against each other:
 |---|---|---|
 | **Godot 4 addon** (GDScript) | `clients/godot/addons/worldset_coords/` | Any Godot 4 project, every export platform |
 | **Python package** | `clients/python/worldset_coords/` | Scripts, servers (no dependencies) |
-| **Editor** (TypeScript, the reference) | `frontend/src/utils/worldCoords.ts`, `regions.ts`, `locations.ts`, `locationChoice.ts` | The status bar and Inspect card |
+| **Editor** (TypeScript, the reference) | `frontend/src/utils/worldCoords.ts`, `regions.ts`, `locations.ts`, `locationChoice.ts`, `planCoords.ts` | The status bar and Inspect card |
 
 Another language only needs to follow the steps below and pass the shared test suite
 ([Conformance](#conformance)).
@@ -249,6 +249,56 @@ and their facing is clockwise from north, as maps aren't turned. Which ones a ga
 it; the libraries offer the [default chooser](file-format.md#the-default-chooser), which gives
 the same answer in every implementation for the same seed.
 
+## 9. Floor plans
+
+A [floor plan](floorplans.md) can stand in many places at once, so a spot inside one has no world
+position of its own. Where it is depends on *which copy* you mean: a place inside a building is a
+copy plus a spot on its plan.
+
+**Plan coordinates** are meters from the centre of level 0, `east` and `north`, as in the plan's
+[outline](file-format.md#floor-plans). Every level is centred on the same spot, so for a level of
+`width × height` cells of size `m`, with `(u, v)` in its [cell space](#2-cell-space):
+
+```
+east = (u − width / 2) × m        north = (height / 2 − v) × m
+```
+
+**A copy** is a polygon object with a `floorplan` property ([File
+Format](file-format.md#copies-on-maps)). The world position `(X, Y)` of its `x`, `y` is where
+the plan's origin is, and `t` is its `rotation`, clockwise. For a spot on the plan:
+
+```
+e = −east if mirror else east
+worldX = X + e × cos t + north × sin t
+worldY = Y + north × cos t − e × sin t
+```
+
+And back, with `dx = worldX − X` (the short way round in a [world that wraps](#worlds-that-wrap))
+and `dy = worldY − Y`:
+
+```
+e = dx × cos t − dy × sin t       east = −e if mirror else e
+north = dx × sin t + dy × cos t
+```
+
+A direction `f` on the plan (degrees clockwise from north) is `f + t` in the world, or `−f + t` when
+mirrored.
+
+A copy is never stretched. On a square map this is exactly where the editor draws it. A hex
+map's pixels don't cover the same distance across and down, so there the outline the editor draws
+is approximate, about 8% too long one way and too short the other with the usual hex tiles: go by the
+world position.
+
+**Copies at a world point, on map M:** convert the point to plan coordinates for each of M's copies,
+and keep those whose plan's outline holds it, by the even-odd rule over all its rings (so a courtyard
+isn't in the building, and an outbuilding is). Sort them by the outline's area without its holes,
+smallest first; equal areas keep drawing order. If the plan is missing or has no outline, use the
+object's own corners: `east = x / ppm` (negated if `mirror`), `north = −y / ppm`, with `ppm` the map's
+pixels per meter (the mean of its cell-space pitch in x and y, divided by the cell size).
+
+**A copy's seed** is the text `<map>#<object id>`, e.g. `nauram-town#12`. It stays the same when other
+copies are added, moved or removed, so a house seeded with it keeps its furnishing.
+
 ---
 
 ## Using the libraries
@@ -270,6 +320,8 @@ the same answer in every implementation for the same seed.
         print(r.name, " (drawn on ", r.map, ")")
     for l in ws.choose_locations("nauram-inn", 42):     # the prop locations used, seed 42
         print(l.kind, " at ", l.world, " facing ", l.facing)
+    for hit in ws.copies_at("nauram-town", w.x, w.y):   # the building this spot is in
+        print(hit.copy.plan, " ", hit.copy.seed, " at ", hit.plan_point)
     ```
 
 === "Python"
@@ -290,6 +342,8 @@ the same answer in every implementation for the same seed.
     ws.in_region("nauram-town", x, y, "the bowl")          # any case
     for l in ws.choose_locations("nauram-inn", 42):         # the prop locations used, seed 42
         print(l.kind, l.world, l.facing, l.footprint)
+    for hit in ws.copies_at("nauram-town", x, y):           # the building this spot is in
+        print(hit.copy.plan, hit.copy.seed, "at", hit.plan_point)
     ```
 
 Both offer: `cell_size`, `roots`, `frame`, `pixel_to_world`, `cell_to_world`, `world_to_pixel`,
@@ -322,6 +376,45 @@ each time it rolls them in the same order. `location_kinds()` gives the world se
 built-in ones: the libraries don't carry a copy of those, as a location's `kind` (its ID) is
 what a game needs.
 
+For [floor plans](#9-floor-plans):
+
+| Method | Gives |
+|---|---|
+| `floor_plans` | The library's plans, by name (Python: a property) |
+| `floor_plan(name)` | A plan: `type`, `levels` (z → label) and `outline` in plan meters |
+| `level_name(plan, z)` | A level's name, `House A@0`. Everything that takes a map's name takes a level's too: `cell_size`, `locations`, `choose_locations`, `map_data`… but a level has no world position |
+| `copies(map)` | A map's copies: `id`, `layer`, `name` (the building's own, or empty), `plan`, `x`, `y`, `world`, `mirror`, `rotation`, `seed` and `properties` |
+| `copies_at(map, x, y)` | The copies a world point is in, each with its `copy` and the `plan_point` there |
+| `plan_to_world(copy, east, north)`, `world_to_plan(copy, x, y)` | Between a plan and the world, for one copy |
+| `cell_to_plan`, `pixel_to_plan`, `plan_to_cell`, `plan_to_pixel` | Between a level's cells or pixels and plan meters |
+| `place_locations(copy, locations)` | A level's prop locations with `world` and `facing` as they are for that copy |
+
+So to furnish every house in a town, each in its own way:
+
+=== "Godot 4"
+
+    ```gdscript
+    for copy in ws.copies("nauram-town"):
+        var level := WorldSetCoords.level_name(copy.plan, 0)
+        for l in ws.place_locations(copy, ws.choose_locations(level, copy.seed)):
+            print(l.kind, " at ", l.world, " facing ", l.facing)
+    ```
+
+=== "Python"
+
+    ```python
+    from worldset_coords import level_name
+
+    for copy in ws.copies("nauram-town"):
+        for l in ws.place_locations(copy, ws.choose_locations(level_name(copy.plan, 0), copy.seed)):
+            print(l.kind, l.world, l.facing)
+    ```
+
+A seed is text, so for a different town in each saved game, put the game's own seed in front:
+`"%s/%s" % [save_seed, copy.seed]`. `copies` reads one map. A building can also be drawn again on a
+more detailed map, as a copy whose `refines` property names the first one's seed
+([Shapes](shapes.md#drawing-a-building-in-more-detail)): they're the same building, so use one.
+
 ---
 
 ## Conformance
@@ -344,6 +437,11 @@ together) maps: each location as read,
 the group rules, the hashes and first draws of the generator, and the default chooser's answers
 for several seeds.
 
+Floor plans have theirs in `expected_floorplans.json`, from the library in `Conformance/floorplans/`
+(a courtyard, an outbuilding, levels with different cell sizes, a plan with nothing on it) and its
+copies on the `city` (turned, mirrored, overlapping, a missing plan), `province` (a hex map), `ring`
+(across the seam) and `vault` (not placed) maps.
+
 World heights have their own answers, `expected_heights.json`, and rasters in
 `Conformance/world_heights/`, made by the reference (`frontend/src/utils/worldHeights.ts`) from
 heights given by a formula to some of the maps. The server's builder is checked against those
@@ -353,7 +451,7 @@ After changing the reference, regenerate the answers:
 
 ```bash
 cd frontend
-UPDATE_CONFORMANCE=1 npx vitest run src/__tests__/worldCoords.test.ts src/__tests__/worldHeights.test.ts src/__tests__/locationConformance.test.ts   # PowerShell: $env:UPDATE_CONFORMANCE=1
+UPDATE_CONFORMANCE=1 npx vitest run src/__tests__/worldCoords.test.ts src/__tests__/worldHeights.test.ts src/__tests__/locationConformance.test.ts src/__tests__/floorPlanConformance.test.ts   # PowerShell: $env:UPDATE_CONFORMANCE=1
 ```
 
 Run the Godot tests locally with:

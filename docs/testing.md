@@ -11,7 +11,7 @@ cd frontend && npm ci
 
 ## Running the tests
 
-**Python** (435 tests: models, TMJ I/O, API, and the `clients/python` library):
+**Python** (449 tests: models, TMJ I/O, API, and the `clients/python` library):
 
 ```bash
 pytest
@@ -19,7 +19,7 @@ pytest
 pytest --cov=map_editor --cov=server --cov-report=term-missing
 ```
 
-**Frontend** (833 Vitest tests):
+**Frontend** (838 Vitest tests):
 
 ```bash
 cd frontend
@@ -28,7 +28,7 @@ npm run test:watch    # watch mode
 npx tsc --noEmit -p . # type check (also part of npm run build)
 ```
 
-**Godot addon** (world coordinates, regions and prop locations, 1131 checks; needs Godot 4):
+**Godot addon** (world coordinates, regions, prop locations and floor plans, 1632 checks; needs Godot 4):
 
 ```bash
 godot --headless --path clients/godot --import
@@ -89,6 +89,7 @@ branch cancels the run still in progress.
 | Elevation | `heightGrid`, `elevation`, `heightBrush`, `worldSurface`, `worldHeights`, `elevationFit`, `terrainHeights`, `heightGeneration`, `spotHeights`, `contours`, `water`, `streamTrace` |
 | Roads and rivers | `lines`, `crossScaleLines`, `lineFit` |
 | Regions and shapes across maps | `crossScaleRegions`, `crossScaleShapes`, `showGroups` |
+| Floor plans | `floorPlans`, `floorPlanLibrary`, `planCopies`, `floorPlanConformance` |
 | Inspect | `inspect` |
 
 ---

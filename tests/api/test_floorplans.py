@@ -5,6 +5,7 @@ named <plan>@<z> in the map and heights routes.
 import array
 import json
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -381,3 +382,11 @@ async def test_deleting_below_the_ground_moves_the_lower_ones_up(client):
     r = await client.delete(f"{WS}/maps/House A@-1")
     assert r.json()["moved"] == {"-2": -1}
     assert [lv["z"] for lv in (await client.get(f"{WS}/floorplans/House A")).json()["levels"]] == [-1, 0, 1]
+
+
+def test_the_shared_test_worlds_outline_is_the_one_the_server_traces():
+    """clients/conformance has a plan for the client libraries: its manifest matches its level 0."""
+    plan = Path(__file__).parents[2] / "clients" / "conformance" / "Conformance" / "floorplans" / "Great Hall"
+    level = json.loads((plan / "levels" / "0.tmj").read_text(encoding="utf-8"))
+    manifest = json.loads((plan / "Great Hall.floorplan.json").read_text(encoding="utf-8"))
+    assert trace_outline(level, 2) == manifest["outline"]

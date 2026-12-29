@@ -53,6 +53,27 @@ maps in between don't change them. Its first roll of a map is `choose_locations(
 roll *n* matches roll *n* in the editor's sample roll. `location_kinds()` gives the world set's own
 kinds, or `None` when it uses the editor's built-in ones.
 
+### Floor plans
+
+```python
+from worldset_coords import level_name
+
+for copy in ws.copies("nauram-town"):             # every building placed on the map
+    print(copy.plan, copy.name, copy.world, copy.rotation, copy.mirror, copy.seed)
+    level = level_name(copy.plan, 0)              # "House A@0": works wherever a map's name does
+    for l in ws.place_locations(copy, ws.choose_locations(level, copy.seed)):
+        print(l.kind, "at", l.world)              #   its props, furnished by its own seed
+for hit in ws.copies_at("nauram-town", x, y):     # the building a spot is in
+    print(hit.copy.seed, "cell", ws.plan_to_cell(level_name(hit.copy.plan, 0), *hit.plan_point))
+```
+
+`floor_plans` lists the library, and `floor_plan(name)` gives a plan's `type`, `levels` and `outline`.
+A plan's coordinates are meters from the centre of its level 0, x east and y north.
+`plan_to_world` and `world_to_plan` convert them for one copy; `cell_to_plan`, `pixel_to_plan`,
+`plan_to_cell` and `plan_to_pixel` convert a level's cells and pixels.
+
+### Heights, regions and the rest
+
 `world_height` reads the world's height raster (`world_heights/<root>.r32`), which the editor's
 server builds and keeps up to date. It's `None` when the root map has no heights, or off the
 raster.

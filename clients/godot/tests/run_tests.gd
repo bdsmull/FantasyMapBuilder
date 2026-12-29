@@ -33,6 +33,11 @@ func _init() -> void:
 		_check(false, "can't read expected_locations.json")
 	else:
 		_run_locations(ws, expected_locations)
+	var expected_plans = JSON.parse_string(FileAccess.get_file_as_string(conformance.path_join("expected_floorplans.json")))
+	if typeof(expected_plans) != TYPE_DICTIONARY:
+		_check(false, "can't read expected_floorplans.json")
+	else:
+		_run_floor_plans(ws, expected_plans)
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -258,6 +263,94 @@ func _run_locations(ws: WorldSetCoords, expected: Dictionary) -> void:
 	_check(WorldSetCoords.choose_among(patrons, {"Patrons": {"min": 5, "max": 9}}, "x", "cellar").size() == 3, "choose_among: capped at what there is")
 	_check(WorldSetCoords.choose_among(patrons, {"Patrons": {"together": 1.0}}, "x", "cellar").size() == 3
 		and WorldSetCoords.choose_among(patrons, {"Patrons": {"together": 0.0}}, "x", "cellar").is_empty(), "choose_among: all together, or none")
+
+
+## A position {x, y} (or null) against [x, y] (or null).
+func _spot(got: Variant, want: Variant, what: String) -> void:
+	_pair(null if got == null else [got.x, got.y], want, what)
+
+
+## Floor plans and their copies (clients/conformance/expected_floorplans.json).
+func _run_floor_plans(ws: WorldSetCoords, expected: Dictionary) -> void:
+	var names := []
+	for want in expected["plans"]:
+		names.append(want["name"])
+		var plan = ws.floor_plan(want["name"])
+		var levels := []
+		for z in plan.levels:
+			levels.append([float(z), plan.levels[z]])
+		_check(plan.type == want["type"] and _same(levels, want["levels"]), "floor plan %s: got %s" % [want["name"], str(plan)])
+		_check(_same(plan.outline, want["outline"]), "outline of %s: got %s" % [want["name"], str(plan.outline)])
+	names.sort()
+	_check(Array(ws.floor_plans()) == names, "floor_plans: got %s" % str(ws.floor_plans()))
+	_check(ws.floor_plan("No Such Plan") == null, "a missing floor plan")
+	_check(ws.copies("world").is_empty() and ws.copies("no-such-map").is_empty(), "maps without copies")
+
+	for want in expected["levels"]:
+		var level: String = want["name"]
+		for c in want["cells"]:
+			_spot(ws.cell_to_plan(level, int(c["cell"][0]), int(c["cell"][1])), c["plan"], "cell_to_plan %s %s" % [level, c["cell"]])
+		for s in want["spots"]:
+			_spot(ws.plan_to_pixel(level, s["plan"][0], s["plan"][1]), s["pixel"], "plan_to_pixel %s %s" % [level, s["plan"]])
+			_spot(ws.pixel_to_plan(level, s["pixel"][0], s["pixel"][1]), s["plan"], "pixel_to_plan %s %s" % [level, s["pixel"]])
+			var cell = ws.plan_to_cell(level, s["plan"][0], s["plan"][1])
+			_pair(null if cell == null else [cell.x, cell.y], s["cell"], "plan_to_cell %s %s" % [level, s["plan"]])
+	_check(WorldSetCoords.level_name("Great Hall", -1) == "Great Hall@-1", "level_name")
+	_check(ws.frame("Great Hall@0") == null and ws.cell_to_plan("Great Hall@7", 0, 0) == null, "a level has no place; a missing one no cells")
+
+	var by_seed := {}
+	for map_name in expected["copies"]:
+		var got := ws.copies(map_name)
+		var want: Array = expected["copies"][map_name]
+		_check(got.size() == want.size(), "%s: %d copies, want %d" % [map_name, got.size(), want.size()])
+		for i in mini(got.size(), want.size()):
+			var g: Dictionary = got[i]
+			var w: Dictionary = want[i]
+			var what := "copy %s" % w["seed"]
+			by_seed[g.seed] = g
+			_check(g.id == int(w["id"]) and g.map == map_name and g.layer == w["layer"] and g.name == w["name"] and g.plan == w["plan"]
+				and g.mirror == w["mirror"] and g.seed == w["seed"] and _same(g.properties, w["properties"]), "%s: got %s" % [what, str(g)])
+			_check(absf(g.rotation - float(w["rotation"])) <= TOL, "%s rotation %s" % [what, str(g.rotation)])
+			_pair([g.x, g.y], w["pixel"], what + " pixel")
+			_spot(g.world, w["world"], what + " world")
+			for s in w["spots"]:
+				_spot(ws.plan_to_world(g, s["plan"][0], s["plan"][1]), s["world"], "%s plan_to_world %s" % [what, s["plan"]])
+				if s["world"] != null:
+					_spot(ws.world_to_plan(g, s["world"][0], s["world"][1]), s["plan"], "%s world_to_plan %s" % [what, s["world"]])
+					_check_node(g, s["plan"], s["world"], what)
+	_check(ws.world_to_plan(ws.copies("vault")[0], 1, 1) == null, "a copy on an unplaced map")
+
+	for c in expected["copiesAt"]:
+		var got := ws.copies_at(c["map"], c["world"][0], c["world"][1])
+		var want: Array = c["copies"] if c["copies"] != null else []
+		var got_ids := got.map(func(h): return h.copy.id)
+		_check(got_ids == want.map(func(h): return int(h["id"])), "copies_at %s %s: got %s, want %s" % [c["map"], c["world"], str(got_ids), str(want)])
+		for i in mini(got.size(), want.size()):
+			_spot(got[i].plan_point, want[i]["plan"], "copies_at %s %s spot" % [c["map"], c["world"]])
+
+	for c in expected["locations"]:
+		var copy: Dictionary = by_seed["%s#%d" % [c["map"], int(c["copy"])]]
+		var what := "%s in %s" % [c["level"], copy.seed]
+		var placed := ws.place_locations(copy, ws.locations(c["level"]))
+		_check(placed.size() == c["locations"].size(), "%s: %d locations" % [what, placed.size()])
+		for i in mini(placed.size(), c["locations"].size()):
+			var w: Dictionary = c["locations"][i]
+			_check(placed[i].id == int(w["id"]) and absf(wrapf(placed[i].facing - float(w["facing"]), -180.0, 180.0)) <= TOL,
+				"%s location %d: got %s" % [what, int(w["id"]), str(placed[i])])
+			_spot(placed[i].world, w["world"], "%s location %d world" % [what, int(w["id"])])
+		_check(_ids(ws.choose_locations(c["level"], copy.seed)) == c["used"].map(func(id): return int(id)), "%s: the ones its seed uses" % what)
+
+
+## A copy as a Node3D (x east, -z north), as the addon's README places one: a spot of the plan
+## comes out where plan_to_world says. Local to the copy, as Node3D has 32-bit floats.
+func _check_node(copy: Dictionary, plan: Array, world: Array, what: String) -> void:
+	var node := Node3D.new()
+	node.rotation.y = -deg_to_rad(copy.rotation)
+	node.scale.x = -1.0 if copy.mirror else 1.0
+	var p := node.transform * Vector3(plan[0], 0.0, -plan[1])
+	_check(absf(p.x - (world[0] - copy.world.x)) < 1e-4 and absf(-p.z - (world[1] - copy.world.y)) < 1e-4,
+		"%s as a node: plan %s came out at %s" % [what, str(plan), str(p)])
+	node.free()
 
 
 func _ids(locs: Array) -> Array:

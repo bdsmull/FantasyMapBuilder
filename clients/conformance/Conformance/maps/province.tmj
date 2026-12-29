@@ -9,8 +9,8 @@
   "tilewidth": 70,
   "tileheight": 80,
   "infinite": false,
-  "nextlayerid": 5,
-  "nextobjectid": 13,
+  "nextlayerid": 6,
+  "nextobjectid": 21,
   "tilesets": [],
   "layers": [
     {
@@ -301,6 +301,72 @@
               "name": "chance",
               "type": "float",
               "value": 0.75
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "objectgroup",
+      "id": 5,
+      "name": "Buildings",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "draworder": "topdown",
+      "objects": [
+        {
+          "id": 20,
+          "name": "",
+          "type": "inn",
+          "x": 333.3,
+          "y": 222.2,
+          "width": 0,
+          "height": 0,
+          "rotation": 75,
+          "visible": true,
+          "polygon": [
+            {
+              "x": 0.104,
+              "y": 0.052
+            },
+            {
+              "x": 0.052,
+              "y": 0.052
+            },
+            {
+              "x": 0.052,
+              "y": 0.026
+            },
+            {
+              "x": -0.026,
+              "y": 0.026
+            },
+            {
+              "x": -0.026,
+              "y": -0.078
+            },
+            {
+              "x": 0.104,
+              "y": -0.078
+            }
+          ],
+          "properties": [
+            {
+              "name": "floorplan",
+              "type": "string",
+              "value": "Great Hall"
+            },
+            {
+              "name": "mirror",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "refines",
+              "type": "string",
+              "value": "city#20"
             }
           ]
         }

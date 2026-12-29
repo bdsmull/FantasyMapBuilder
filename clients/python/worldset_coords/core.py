@@ -7,7 +7,7 @@ whose root map wraps east-west repeats in x: positions are continuous, and looku
 a world point accept any x. The algorithm is specified in docs/coordinates.md of the Fantasy Map Builder repository.
 
 @mirrors frontend/src/utils/worldCoords.ts (and worldSurface.ts / worldSetUtils.ts /
-hexGeometry.ts for the geometry it uses). The shared test suite in
+hexGeometry.ts for the geometry it uses, and planCoords.ts for floor plans). The shared test suite in
 clients/conformance checks that this and the other implementations agree.
 """
 
@@ -16,8 +16,9 @@ from __future__ import annotations
 import array
 import json
 import math
+import re
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -28,6 +29,11 @@ WORLD_HEIGHTS_DIR = "world_heights"
 CHANCE_PROPERTY = "chance"
 GROUP_PROPERTY = "group"
 LOCATION_GROUPS_PROPERTY = "locationGroups"
+FLOORPLANS_DIR = "floorplans"
+FLOORPLAN_SUFFIX = ".floorplan.json"
+FLOORPLAN_PROPERTY = "floorplan"
+MIRROR_PROPERTY = "mirror"
+_LEVEL_RE = re.compile(r"^(.+)@(-?\d{1,3})$")
 #: Object types the editor gives other meanings: never prop locations.
 _NOT_LOCATION_TYPES = frozenset(("spot height", "water", WORLD_ORIGIN_TYPE, "contour", "ceiling"))
 
@@ -526,6 +532,71 @@ def _roll_with(rnd: Mulberry32, locations: List[Location], rules: Dict[str, Grou
     return [l for l in ordered if l.id in used]
 
 
+# ---------------------------------------------------------------------------
+# Floor plans: buildings drawn once and placed on maps as copies
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class OutlinePiece:
+    """One piece of a floor plan's outline, in plan meters: its outer ring and any courtyards."""
+    outer: List[Point]
+    holes: List[List[Point]] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class FloorPlan:
+    """
+    A floor plan of the world set's library. ``levels``: z -> label ('' for none), 0 the ground
+    floor. ``outline``: level 0's filled cells in plan meters (east, north of the centre of level
+    0), largest piece first; empty when level 0 is. ``type``: a shape type ('' for none).
+    """
+    name: str
+    type: str
+    levels: Dict[int, str]
+    outline: List[OutlinePiece]
+
+
+@dataclass(frozen=True)
+class PlanCopy:
+    """
+    A copy of a floor plan on a map. ``name`` is the building's own ('' when it goes by its
+    plan's). ``x``, ``y``: the plan's origin (the centre of level 0) in map pixels; ``world`` the
+    same in world meters (None if the map isn't placed). ``mirror``: flipped left to right, before
+    turning. ``rotation``: degrees clockwise, 0-360. ``seed``: the copy's own (``<map>#<id>``), the
+    same however many other copies there are. ``properties``: its other custom properties.
+    """
+    id: int
+    map: str
+    layer: str
+    name: str
+    plan: str
+    x: float
+    y: float
+    world: Optional[Point]
+    mirror: bool
+    rotation: float
+    seed: str
+    properties: Dict[str, Any]
+    #: Its object's own corners in plan meters, for when the plan is missing
+    _corners: List[Point] = field(default_factory=list, repr=False, compare=False)
+
+    def facing_in_world(self, facing: float) -> float:
+        """A direction on the plan (degrees clockwise from north), as it is in the world."""
+        return ((-facing if self.mirror else facing) + self.rotation) % 360
+
+
+@dataclass(frozen=True)
+class CopyAtPoint:
+    """A copy holding a world point, and where the point is on its plan (plan meters)."""
+    copy: PlanCopy
+    plan_point: Point
+
+
+def level_name(plan: str, z: int) -> str:
+    """The name of a floor plan's level, as the methods that take a map's name know it: ``House A@0``."""
+    return f"{plan}@{z}"
+
+
 def _prop(data: dict, name: str):
     for p in data.get("properties") or []:
         if isinstance(p, dict) and p.get("name") == name:
@@ -550,6 +621,8 @@ class WorldSet:
         self._maps: Dict[str, Optional[dict]] = {}
         self._geometry: Dict[str, MapGeometry] = {}
         self._heights: Dict[str, Optional[WorldHeights]] = {}
+        self._plans: Dict[str, Optional[FloorPlan]] = {}
+        self._copies: Dict[str, List[PlanCopy]] = {}
 
     @classmethod
     def load(cls, path: Union[str, Path]) -> "WorldSet":
@@ -564,9 +637,11 @@ class WorldSet:
 
     # Maps
     def map_data(self, name: str) -> Optional[dict]:
-        """A map's TMJ JSON, or None if there's no such file."""
+        """The TMJ JSON of a map, or of a floor plan's level (``House A@0``); None if there's no such file."""
         if name not in self._maps:
-            path = self.folder / "maps" / f"{name}.tmj"
+            level = _LEVEL_RE.match(name)
+            path = (self.folder / FLOORPLANS_DIR / level[1] / "levels" / f"{int(level[2])}.tmj" if level
+                    else self.folder / "maps" / f"{name}.tmj")
             self._maps[name] = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
         return self._maps[name]
 
@@ -856,6 +931,145 @@ class WorldSet:
     def location_roller(self, seed: Union[str, int]) -> LocationRoller:
         """A roller for this world set's maps: each ``choose_locations(map)`` gives the map's next roll."""
         return LocationRoller(seed, self)
+
+    # Floor plans
+    @property
+    def floor_plans(self) -> List[str]:
+        """The names of the floor plans in the world set's library, sorted."""
+        folder = self.folder / FLOORPLANS_DIR
+        return sorted(p.name for p in folder.iterdir() if (p / f"{p.name}{FLOORPLAN_SUFFIX}").is_file()) if folder.is_dir() else []
+
+    def floor_plan(self, name: str) -> Optional[FloorPlan]:
+        """A floor plan of the library, or None if there's no such plan."""
+        if name not in self._plans:
+            path = self.folder / FLOORPLANS_DIR / name / f"{name}{FLOORPLAN_SUFFIX}"
+            self._plans[name] = self._read_plan(name, json.loads(path.read_text(encoding="utf-8"))) if path.is_file() else None
+        return self._plans[name]
+
+    @staticmethod
+    def _read_plan(name: str, data: dict) -> FloorPlan:
+        def ring(points: list) -> List[Point]:
+            return [(float(x), float(y)) for x, y in points]
+        return FloorPlan(
+            name=name, type=str(data.get("type") or ""),
+            levels={int(l["z"]): str(l.get("label") or "") for l in data.get("levels") or []},
+            outline=[OutlinePiece(ring(p["outer"]), [ring(h) for h in p.get("holes") or []]) for p in data.get("outline") or []],
+        )
+
+    def copies(self, name: str) -> List[PlanCopy]:
+        """
+        The copies of floor plans on a map, in layer order then object order. Every object layer
+        counts, shown or hidden in the editor.
+        """
+        if name not in self._copies:
+            self._copies[name] = self._read_copies(name)
+        return list(self._copies[name])
+
+    def _read_copies(self, name: str) -> List[PlanCopy]:
+        ppm = self.pixels_per_meter(name)
+        out: List[PlanCopy] = []
+        for layer in (self.map_data(name) or {}).get("layers") or []:
+            if not isinstance(layer, dict) or layer.get("type") != "objectgroup":
+                continue
+            for obj in layer.get("objects") or []:
+                plan = _first_prop(obj, FLOORPLAN_PROPERTY) if isinstance(obj, dict) else None
+                if isinstance(plan, str) and plan.strip() and len(obj.get("polygon") or []) >= 3:
+                    out.append(self._copy(name, str(layer.get("name") or ""), obj, plan, ppm))
+        return out
+
+    def _copy(self, name: str, layer: str, obj: dict, plan: str, ppm: Optional[float]) -> PlanCopy:
+        x, y, oid = float(obj.get("x") or 0), float(obj.get("y") or 0), int(obj.get("id") or 0)
+        mirror = _first_prop(obj, MIRROR_PROPERTY) is True
+        across = (-1 if mirror else 1) / (ppm or 1)
+        return PlanCopy(
+            id=oid, map=name, layer=layer, name=str(obj.get("name") or ""), plan=plan, x=x, y=y,
+            world=self.pixel_to_world(name, x, y), mirror=mirror, rotation=float(obj.get("rotation") or 0) % 360, seed=f"{name}#{oid}",
+            properties={p["name"]: p.get("value") for p in obj.get("properties") or []
+                        if isinstance(p, dict) and isinstance(p.get("name"), str) and p["name"] not in (FLOORPLAN_PROPERTY, MIRROR_PROPERTY)},
+            _corners=[(float(p["x"]) * across, -float(p["y"]) / (ppm or 1)) for p in obj["polygon"]],
+        )
+
+    def plan_to_world(self, copy: PlanCopy, east: float, north: float) -> Optional[Point]:
+        """
+        Where a spot of the plan (meters east and north of its origin) is in the world for one of
+        its copies. None if the copy's map isn't placed. A copy is never stretched.
+        """
+        if copy.world is None:
+            return None
+        a = math.radians(copy.rotation)
+        c, s, e = math.cos(a), math.sin(a), -east if copy.mirror else east
+        return (copy.world[0] + e * c + north * s, copy.world[1] + north * c - e * s)
+
+    def world_to_plan(self, copy: PlanCopy, x: float, y: float) -> Optional[Point]:
+        """Where world point (x, y) is on the plan of one of its copies, in plan meters (it may lie outside)."""
+        f = self.frame(copy.map)
+        return None if f is None else self._on_plan(copy, x, y, f.circumference)
+
+    @staticmethod
+    def _on_plan(copy: PlanCopy, x: float, y: float, circumference: Optional[float]) -> Optional[Point]:
+        if copy.world is None:
+            return None
+        a = math.radians(copy.rotation)
+        c, s = math.cos(a), math.sin(a)
+        dx, dy = wrap_delta(copy.world[0], x, circumference), y - copy.world[1]
+        e = dx * c - dy * s
+        return (-e if copy.mirror else e, dx * s + dy * c)
+
+    def copies_at(self, name: str, x: float, y: float) -> List[CopyAtPoint]:
+        """
+        The copies on map ``name`` whose outline holds world point (x, y), and where the point is on
+        the plan: the smallest outline first, equal ones in drawing order. A courtyard isn't in the
+        building. A copy whose plan is missing goes by the corners saved on the map.
+        """
+        f = self.frame(name)
+        found = []
+        for copy in self.copies(name) if f else []:
+            point = self._on_plan(copy, x, y, f.circumference)
+            if point is None:
+                continue
+            plan = self.floor_plan(copy.plan)
+            pieces = plan.outline if plan and plan.outline else [OutlinePiece(copy._corners)]
+            outer, holes = [p.outer for p in pieces], [h for p in pieces for h in p.holes]
+            if sum(_inside(ring, *point) for ring in outer + holes) % 2:
+                found.append((sum(map(_area, outer)) - sum(map(_area, holes)), CopyAtPoint(copy, point)))
+        found.sort(key=lambda f: f[0])
+        return [at for _, at in found]
+
+    def pixel_to_plan(self, level: str, x: float, y: float) -> Optional[Point]:
+        """A pixel of a level's map (``House A@1``) -> plan meters. Every level is centred on the plan's origin."""
+        geo, size = self.geometry(level), self.cell_size(level)
+        if geo is None or size is None:
+            return None
+        u, v = geo.pixel_to_cell_space(x, y)
+        return ((u - geo.width / 2) * size, (geo.height / 2 - v) * size)
+
+    def cell_to_plan(self, level: str, col: int, row: int) -> Optional[Point]:
+        """The centre of a cell of a level -> plan meters."""
+        geo = self.geometry(level)
+        return None if geo is None else self.pixel_to_plan(level, *geo.cell_centre(col, row))
+
+    def plan_to_pixel(self, level: str, east: float, north: float) -> Optional[Point]:
+        """Plan meters -> a pixel of a level's map (which may lie off it)."""
+        geo, size = self.geometry(level), self.cell_size(level)
+        if geo is None or size is None:
+            return None
+        return geo.cell_space_to_pixel(east / size + geo.width / 2, geo.height / 2 - north / size)
+
+    def plan_to_cell(self, level: str, east: float, north: float) -> Optional[Tuple[int, int]]:
+        """Plan meters -> the cell of a level there, or None off the level."""
+        geo, p = self.geometry(level), self.plan_to_pixel(level, east, north)
+        return None if geo is None or p is None else geo.pixel_to_cell(*p)
+
+    def place_locations(self, copy: PlanCopy, locations: List[Location]) -> List[Location]:
+        """
+        Prop locations of the copy's plan (``locations`` or ``choose_locations`` of its levels) as they
+        are for this copy: with ``world`` and ``facing`` in the world. ``x``, ``y`` stay the level's.
+        """
+        out = []
+        for l in locations:
+            p = self.pixel_to_plan(l.map, l.x, l.y)
+            out.append(replace(l, world=self.plan_to_world(copy, *p) if p else None, facing=copy.facing_in_world(l.facing)))
+        return out
 
     # Heights
     def world_heights(self, root: str) -> Optional[WorldHeights]:

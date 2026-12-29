@@ -232,6 +232,49 @@ describe('addNode', () => {
 
 // ---------------------------------------------------------------------------
 
+describe('moveNode', () => {
+  const at = { col: 1, row: 1 };
+  const nodes = () => useWorldSetStore.getState().activeWorldSet!.nodes;
+  beforeEach(() => {
+    useWorldSetStore.setState({
+      activeWorldSetName: 'test-ws',
+      activeWorldSet: makeWorldSet([
+        makeNode({ mapName: 'world' }),
+        makeNode({ mapName: 'continent', parentMapName: 'world', parentAnchor: at }),
+        makeNode({ mapName: 'local', parentMapName: 'continent', parentAnchor: at }),
+        { ...makeNode({ mapName: 'city', parentMapName: 'local', parentAnchor: at }), parentOffset: { x: 0.5, y: 0.25 } },
+        makeNode({ mapName: 'town', parentMapName: 'city', parentAnchor: at }),
+        makeNode({ mapName: 'kingdom', parentMapName: 'continent', parentAnchor: { col: 5, row: 5 } }),
+      ]),
+    });
+  });
+
+  it('changes the parent and keeps every map below it, as placed', () => {
+    const before = nodes();
+    const result = useWorldSetStore.getState().moveNode(makeNode({ mapName: 'local', parentMapName: 'kingdom', parentAnchor: { col: 3, row: 4 } }));
+    expect(result).toEqual({ ok: true, warnings: [] });
+    expect(nodes().map((n) => n.mapName)).toEqual(before.map((n) => n.mapName));
+    expect(nodes().find((n) => n.mapName === 'local')).toMatchObject({ parentMapName: 'kingdom', parentAnchor: { col: 3, row: 4 } });
+    expect(nodes().filter((n) => n.mapName !== 'local')).toEqual(before.filter((n) => n.mapName !== 'local'));
+  });
+
+  it('refuses a parent below the map itself, or a half-set one, and changes nothing', () => {
+    const before = nodes();
+    const { moveNode } = useWorldSetStore.getState();
+    expect(moveNode(makeNode({ mapName: 'local', parentMapName: 'town', parentAnchor: at })).ok).toBe(false);
+    expect(moveNode(makeNode({ mapName: 'local', parentMapName: 'local', parentAnchor: at })).ok).toBe(false);
+    expect(moveNode(makeNode({ mapName: 'local', parentMapName: 'kingdom' })).ok).toBe(false);
+    expect(moveNode(makeNode({ mapName: 'nowhere' })).ok).toBe(false);
+    expect(nodes()).toBe(before);
+  });
+
+  it("warns of another map on the same cell, but not of the map itself", () => {
+    const { moveNode } = useWorldSetStore.getState();
+    expect(moveNode(makeNode({ mapName: 'local', parentMapName: 'continent', parentAnchor: at }))).toEqual({ ok: true, warnings: [] });
+    expect(moveNode(makeNode({ mapName: 'local', parentMapName: 'continent', parentAnchor: { col: 5, row: 5 } }))).toMatchObject({ warnings: [expect.stringContaining('kingdom')] });
+  });
+});
+
 describe('removeNode', () => {
   beforeEach(() => {
     // Tree: root → mid → leaf, plus sibling 'other'

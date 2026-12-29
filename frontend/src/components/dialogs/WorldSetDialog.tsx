@@ -95,6 +95,7 @@ export const WorldSetDialog: React.FC<Props> = ({
     activeWorldSetName,
     activeWorldSet,
     addNode,
+    moveNode,
     updateNode,
     removeNode,
     setUnits,
@@ -429,9 +430,7 @@ export const WorldSetDialog: React.FC<Props> = ({
 
       // Step 3 — submit: addNode for new nodes, updateNode for edit mode
       if (initialMapName) {
-        // Edit mode — only parentAnchor, z, zLabel can change (mapName + parentMapName are identity for updateNode).
-        // To "change parent" we currently must remove + re-add. For now, scope updateNode strictly to the
-        // fields it supports; if parentMapName differs from existing, we delegate by remove+add.
+        // Edit mode — updateNode keeps the parent; another parent goes through moveNode, which checks it
         const existing = activeWorldSet?.nodes.find((n) => n.mapName === initialMapName);
         if (!existing) {
           setError(`Node '${initialMapName}' no longer exists`);
@@ -439,9 +438,7 @@ export const WorldSetDialog: React.FC<Props> = ({
         }
         const parentChanged = existing.parentMapName !== parentMapName;
         if (parentChanged) {
-          // Remove old, add new (preserves cycle/duplicate enforcement in addNode).
-          removeNode(initialMapName);
-          const result = addNode({
+          const result = moveNode({
             mapName: initialMapName,
             parentMapName,
             parentAnchor: parentMapName ? { col: anchorCol, row: anchorRow } : null,

@@ -59,8 +59,8 @@ Every tool works on a level as on any map, including heights. Each level is cent
 
 Right-click a plan for (on a touch screen, press and hold it or tap its **⋯**):
 
-- **Edit…**: its name, its type, its [storey height](#heights-and-headroom) and a label for each
-  level ("Ground", "Upstairs", "Cellar").
+- **Edit…**: its name, its type, its [storey height](#heights-and-headroom), and for each level a
+  label ("Ground", "Upstairs", "Cellar") and, if it differs, a height.
   Renaming moves its folder, and its copies on maps follow; a level that's open stays open.
 - **Place on this map**: picks the Shapes tool, ready to place copies of it.
 - **Export…**: saves the plan as a file (see [below](#moving-floor-plans-between-world-sets)).
@@ -71,20 +71,28 @@ Right-click a plan for (on a touch screen, press and hold it or tap its **⋯**)
 
 ### Heights and headroom
 
-Level 0's floor is on the ground, wherever a copy stands. The other levels are stacked by the plan's
-**storey height**, from one floor to the next: 3 m, unless you set another in **Edit…**. So level 1's
-floor is 3 m up, level 2's 6 m, and a cellar's 3 m down.
+Level 0's floor is on the ground, wherever a copy stands. The other levels are stacked from it. In
+**Edit…**, set how high they are, from one floor to the next:
+
+- **Storey height:** for every level without a height of its own. Blank: 3 m.
+- **A level's own height**, beside its label: a low cellar, or a tall lobby. The levels beyond it move
+  to match. With a 4.5 m lobby, level 1's floor is 4.5 m up; with a 2.2 m cellar, the cellar's is
+  2.2 m down.
+
+A height includes the thickness of the floor above (0.3 m, unless the world set or that level sets
+another), so a 3 m storey has 2.7 m of headroom. A level keeps its height when you add or delete
+others.
 
 A level doesn't need elevation. If you add some with the **Height** tool, 0 is **that level's own
-floor**: use it for steps, a stage or a sunken bath. It keeps its shape when the storey height
-changes or when you add a level in between.
+floor**: use it for steps, a stage or a sunken bath. It keeps its shape when the levels'
+heights change or when you add a level in between.
 
 The **headroom** over a spot is up to the lowest of:
 
 - **The floor above:** of the next level up with something drawn there, less its floor thickness.
   Leave cells empty on level 1 for a hall open to the floor of level 2.
-- **The roof**, where no higher level has anything drawn: one storey up, less a floor thickness. That's
-  the top floor, and any wing with fewer floors.
+- **The roof**, where no higher level has anything drawn: the level's height up, less a floor thickness.
+  That's the top floor, and any wing with fewer floors.
 - **The ground**, less a floor thickness, over the parts of a cellar that reach past the ground floor.
 
 A level's own headroom and [ceiling shapes](elevation.md#ceiling-mode) replace the roof, up to the
@@ -93,7 +101,8 @@ floor above: a high vault, or a low passage. Drawing them needs elevation on the
 On a map, the headroom **inside a copy** is its ground floor's, turned and mirrored with it. The
 status bar and **Inspect** say so ("in 'House A', floor of 'Level 1'"), and Inspect gives the height
 of the ground it stands on: the map's elevation at the middle of the building. **Show → Headroom**
-shades buildings on maps. On a level it shades only what's lower or higher than an ordinary storey.
+shades buildings on maps. On a level it shades only what's lower or higher than that
+level's height gives.
 All of this also works on maps without elevation. There, a ceiling's height is given above the ground.
 
 ### Moving floor plans between world sets
@@ -182,8 +191,8 @@ Upper levels may overhang level 0 (inside its size: see the note above); the out
 
 The Godot and Python [client libraries](world-coordinates.md#using-the-libraries) read the library
 and its copies: list a map's buildings, find which one a spot is in and where on its plan, and place
-a plan's doors, chests and other [prop locations](props.md) for each copy. They also give the storey
-height, and the spot whose ground a copy stands on. A plan can become one
+a plan's doors, chests and other [prop locations](props.md) for each copy. They also give the levels'
+heights, and the spot whose ground a copy stands on. A plan can become one
 scene, with an instance for each copy.
 
 Every copy has its own **seed**, made of its map's name and its object ID, so each house can be

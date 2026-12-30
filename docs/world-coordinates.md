@@ -298,8 +298,9 @@ pixels per meter (the mean of its cell-space pitch in x and y, divided by the ce
 
 **Heights.** Level 0's floor stands on the ground at the copy's *ground point*: the middle (of the
 bounding box) of its outline's first piece, or of the object's own corners if the plan is missing,
-converted to the world. Level `z`'s floor is `z × storey` above that, with the storey height from the
-plan's `storeyM` (3 m if absent). A level's own [heights](file-format.md#floor-plans), if any, are added
+converted to the world. A level's *height*, from its floor to the next one's, is its `heightM`, else the
+plan's `storeyM`, else 3 m. Level `z`'s floor is then the heights of levels 0 to `z − 1` above the
+ground, or for a cellar those of levels `z` to −1 below it. A level's own [heights](file-format.md#floor-plans), if any, are added
 to its floor.
 
 **A copy's seed** is the text `<map>#<object id>`, e.g. `nauram-town#12`. It stays the same when other
@@ -387,7 +388,7 @@ For [floor plans](#9-floor-plans):
 | Method | Gives |
 |---|---|
 | `floor_plans` | The library's plans, by name (Python: a property) |
-| `floor_plan(name)` | A plan: `type`, `levels` (z → label), `storey` (meters) and `outline` in plan meters |
+| `floor_plan(name)` | A plan: `type`, `levels` (z → label), `heights` (z → meters to the next floor), `floors` (z → the floor's meters above the ground), `storey` and `outline` in plan meters |
 | `level_name(plan, z)` | A level's name, `House A@0`. Everything that takes a map's name takes a level's too: `cell_size`, `locations`, `choose_locations`, `map_data`… but a level has no world position |
 | `copies(map)` | A map's copies: `id`, `layer`, `name` (the building's own, or empty), `plan`, `x`, `y`, `world`, `mirror`, `rotation`, `seed` and `properties` |
 | `copies_at(map, x, y)` | The copies a world point is in, each with its `copy` and the `plan_point` there |

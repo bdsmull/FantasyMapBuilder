@@ -17,7 +17,7 @@ server rewrites them to the maps/ form the editor uses (``../tilesets/…``,
 Manifest::
 
     {"name": "House A", "type": "house", "version": 1,
-     "levels": [{"z": 0, "label": "Ground"}, {"z": 1}],
+     "levels": [{"z": 0, "label": "Ground", "heightM": 4.5}, {"z": 1}],
      "outline": [{"outer": [[x, y], …], "holes": [[[x, y], …]]}]}
 
 The server keeps ``levels`` (a level is added when its map is first saved, removed when it's
@@ -29,6 +29,7 @@ and y north, traced whenever level 0 is saved (server/floorplan_outline.py).
 from __future__ import annotations
 
 import json
+import math
 import re
 import shutil
 from pathlib import Path
@@ -153,6 +154,9 @@ def _clean_levels(levels: Any) -> list[dict]:
             entry: dict = {"z": lv["z"]}
             if isinstance(lv.get("label"), str) and lv["label"].strip():
                 entry["label"] = lv["label"].strip()
+            height = lv.get("heightM")
+            if isinstance(height, (int, float)) and not isinstance(height, bool) and 0 < height < math.inf:
+                entry["heightM"] = height
             out[lv["z"]] = entry
     return [out[z] for z in sorted(out)]
 

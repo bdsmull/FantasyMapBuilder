@@ -11,7 +11,7 @@
  *   map's **headroom** setting (a `headroom` map property, meters above the floor).
  * With none of these there is no ceiling (open sky).
  *
- * A floor plan's levels (#86) work the same way, stacked by the plan's storey height, and a
+ * A floor plan's levels (#86) work the same way, stacked by their heights, and a
  * building on a map has its level 0's ceilings inside it: see planCeilings.ts.
  *
  * Slab thickness: the upper map's `slab` property (meters), else the world set's
@@ -185,7 +185,7 @@ export interface CeilingContext {
   level?: {
     /** The height of its floor, cm above the plan's ground; the map's own heights add to it. */
     baseCm: number;
-    /** Headroom under the roof, where no other level is above and nothing else sets one: a storey less a floor. */
+    /** Headroom under the roof, where no other level is above and nothing else sets one: the level's height less a floor. */
     roofCm: number;
     /** What's between a cellar's ceiling and the ground over it: a floor's thickness, as under the roof. */
     slabCm: number;
@@ -357,7 +357,7 @@ export function cellCentre(map: TmjMap, col: number, row: number): Pt {
   return { x: (col + 0.5) * map.tilewidth, y: (row + 0.5) * map.tileheight };
 }
 
-/** The headroom the overlay compares with: the map's own, or an ordinary storey's on a floor plan level; null: open sky. */
+/** The headroom the overlay compares with: the map's own, or on a floor plan level what its height gives; null: open sky. */
 export function usualHeadroomCm(map: TmjMap, ctx: CeilingContext): number | null {
   return mapHeadroomCm(map) ?? ctx.level?.roofCm ?? null;
 }

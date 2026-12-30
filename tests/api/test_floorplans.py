@@ -162,6 +162,21 @@ async def test_the_manifest_keeps_type_and_labels_and_drops_levels_without_maps(
     assert (await client.get(f"{WS}/floorplans")).json() == [got]
 
 
+async def test_levels_keep_their_own_heights_when_levels_move(client, sample_tmj):
+    await _plan(client)
+    for z in (-1, 0, 1):
+        await client.post(f"{WS}/maps/House A@{z}", json=sample_tmj)
+    levels = [{"z": -1, "heightM": 2.2}, {"z": 0, "heightM": 4.5}, {"z": 1, "heightM": 0}]  # 0 isn't a height
+    saved = await _plan(client, levels=levels, storeyM=3.2)
+    assert saved["levels"] == [{"z": -1, "heightM": 2.2}, {"z": 0, "heightM": 4.5}, {"z": 1}]
+    assert saved["storeyM"] == 3.2
+    # Saving a level's map, or deleting another level, keeps them
+    await client.post(f"{WS}/maps/House A@0", json=sample_tmj)
+    r = await client.delete(f"{WS}/maps/House A@1")
+    assert r.status_code in (200, 204)
+    assert (await client.get(f"{WS}/floorplans/House A")).json()["levels"] == [{"z": -1, "heightM": 2.2}, {"z": 0, "heightM": 4.5}]
+
+
 async def test_rename_and_delete(client, sample_tmj, ws_dir):
     await _plan(client)
     await _plan(client, "Shop")
@@ -303,13 +318,13 @@ async def test_a_level_between_others_moves_the_far_ones_with_their_heights_and_
     folder = ws_dir / "floorplans" / "House A"
     (folder / "heights").mkdir()
     (folder / "heights" / "1.tif").write_bytes(b"one")
-    await client.put(f"{WS}/floorplans/House A", json={"levels": [{"z": 0, "label": "Ground"}, {"z": 1, "label": "Hall"}, {"z": 2, "label": "Attic"}]})
+    await client.put(f"{WS}/floorplans/House A", json={"levels": [{"z": 0, "label": "Ground"}, {"z": 1, "label": "Hall", "heightM": 4}, {"z": 2, "label": "Attic"}]})
 
     r = await client.post(f"{WS}/floorplans/House A/levels", json={"nextTo": 0, "side": "above"})
     assert r.status_code == 200, r.text
     got = r.json()
     assert (got["z"], got["moved"]) == (1, {"1": 2, "2": 3})
-    assert got["plan"]["levels"] == [{"z": 0, "label": "Ground"}, {"z": 1}, {"z": 2, "label": "Hall"}, {"z": 3, "label": "Attic"}]
+    assert got["plan"]["levels"] == [{"z": 0, "label": "Ground"}, {"z": 1}, {"z": 2, "label": "Hall", "heightM": 4}, {"z": 3, "label": "Attic"}]
     # The old first floor is level 2 now, heights and all
     hall = (await client.get(f"{WS}/maps/House A@2")).json()
     assert hall["layers"][0]["data"] == [1, 0]

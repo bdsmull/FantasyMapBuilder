@@ -30,7 +30,7 @@ const _SCALES = MAP_SCALES.filter((s) => s.defaultShape === 'tile');
 
 /**
  * New Floor Plan / Edit Floor Plan (#86). New: a name, a type (tints its copies), and level 0's
- * scale and size; it opens level 0 to draw. Edit: the name, type, storey height and level labels.
+ * scale and size; it opens level 0 to draw. Edit: the name, type, storey height, and each level's label and own height.
  */
 export const FloorPlanDialog: React.FC<Props> = ({ plan: editing, onClose }) => {
   const { activeWorldSetName, activeWorldSet, floorPlans } = useWorldSetStore();
@@ -43,6 +43,9 @@ export const FloorPlanDialog: React.FC<Props> = ({ plan: editing, onClose }) => 
     Object.fromEntries((existing?.levels ?? []).map((l) => [l.z, l.label ?? ''])),
   );
   const [storey, setStorey] = useState(existing?.storeyM ? _meters(storeyCm(existing), units) : '');
+  const [heights, setHeights] = useState<Record<number, string>>(
+    Object.fromEntries((existing?.levels ?? []).map((l) => [l.z, l.heightM ? _meters(l.heightM * 100, units) : ''])),
+  );
   const [scale, setScale] = useState('room');
   const [width, setWidth] = useState(12);
   const [height, setHeight] = useState(10);
@@ -52,7 +55,14 @@ export const FloorPlanDialog: React.FC<Props> = ({ plan: editing, onClose }) => 
   const [busy, setBusy] = useState(false);
   const types = [...new Set([...SHAPE_TYPES, ...floorPlans.map((p) => p.type ?? '').filter(Boolean)])].sort();
 
-  const storeyInput = storey.trim() ? parseHeightToCm(storey, units) : null;
+  /** A height as typed, cm: undefined when blank, null when it isn't one. */
+  const typed = (text: string | undefined): number | null | undefined => {
+    if (!text?.trim()) return undefined;
+    const cm = parseHeightToCm(text, units);
+    return cm !== null && cm > 0 ? cm : null;
+  };
+  const inMeters = (text: string | undefined) => { const cm = typed(text); return cm ? cm / 100 : undefined; };
+  const unit = units === 'imperial' ? 'ft' : 'm';
 
   const create = async () => {
     setBusy(true);
@@ -79,7 +89,7 @@ export const FloorPlanDialog: React.FC<Props> = ({ plan: editing, onClose }) => 
     if (!editing) return;
     setBusy(true);
     try {
-      await editFloorPlan(editing, { name, type, labels, storeyM: storeyInput === null ? undefined : storeyInput / 100 });
+      await editFloorPlan(editing, { name, type, labels, storeyM: inMeters(storey), heights: Object.fromEntries(Object.entries(heights).map(([z, t]) => [z, inMeters(t)])) });
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -90,7 +100,7 @@ export const FloorPlanDialog: React.FC<Props> = ({ plan: editing, onClose }) => 
   const submit = () => {
     if (!name.trim()) { setError('A name is required'); return; }
     if (/[@/\\]/.test(name)) { setError('A name can\'t hold @, / or \\'); return; }
-    if (editing && storey.trim() && !(storeyInput !== null && storeyInput > 0)) { setError('The storey height must be more than 0'); return; }
+    if (editing && [storey, ...Object.values(heights)].some((t) => typed(t) === null)) { setError('A height must be a number more than 0'); return; }
     if (editing) { void save(); return; }
     if (!(width >= 1 && height >= 1)) { setError('The size must be at least 1 × 1'); return; }
     // The new plan's level 0 opens in place of the open map
@@ -149,20 +159,24 @@ export const FloorPlanDialog: React.FC<Props> = ({ plan: editing, onClose }) => 
         )}
         {editing && (
           <div className="dialog-row">
-            <label title="From one level's floor to the next. It sets how high the levels are, and so the headroom inside.">Storey height</label>
+            <label title="From one level's floor to the next, for levels without a height of their own. It includes the floor's thickness, so the headroom is a little less">Storey height</label>
             <input type="text" value={storey} aria-label="Storey height" style={{ width: 64 }} placeholder={_meters(DEFAULT_STOREY_CM, units)}
               title={`From one level's floor to the next. Blank: ${formatHeight(DEFAULT_STOREY_CM, units)}.`} onChange={(e) => setStorey(e.target.value)} />
-            {units === 'imperial' ? 'ft' : 'm'}
+            {unit}
           </div>
         )}
         {editing && existing && existing.levels.length > 0 && (
           <div style={{ marginBottom: 10 }}>
-            <div style={{ color: '#aaa', fontSize: 12, marginBottom: 4 }}>Level labels</div>
+            <div style={{ color: '#aaa', fontSize: 12, marginBottom: 4 }}>Levels: a label, and a height if it isn't the storey height</div>
             {[...existing.levels].reverse().map((l) => (
               <div className="dialog-row" key={l.z}>
                 <label>{levelTitle({ z: l.z })}</label>
                 <input type="text" value={labels[l.z] ?? ''} placeholder={l.z === 0 ? 'Ground' : l.z > 0 ? 'Upstairs' : 'Cellar'}
                   aria-label={`Label for level ${l.z}`} onChange={(e) => setLabels({ ...labels, [l.z]: e.target.value })} />
+                <input type="text" value={heights[l.z] ?? ''} aria-label={`Height of level ${l.z}`} style={{ width: 64 }}
+                  placeholder={_meters(typed(storey) || DEFAULT_STOREY_CM, units)} title="From this level's floor to the next one's. Blank: the storey height. The levels beyond it move to match"
+                  onChange={(e) => setHeights({ ...heights, [l.z]: e.target.value })} />
+                {unit}
               </div>
             ))}
           </div>

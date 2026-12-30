@@ -55,7 +55,7 @@ export const CeilingControls: React.FC<{ units: UnitSystem }> = ({ units }) => {
           : 'Click the map to start a ceiling shape; click a shape\'s outline to edit it.'}
       </div>
       <div style={{ color: '#aaa', marginBottom: 4 }} title={ctx.level
-        ? `The next level up with something over a spot is its ceiling; elsewhere the roof, ${top} up. The storey height is in the floor plan's Edit… dialog.`
+        ? `The next level up with something over a spot is its ceiling; elsewhere the roof, ${top} up. The level's height is in the floor plan's Edit… dialog.`
         : 'Levels share a parent map; the next level up covering a spot is its ceiling'}>
         Level Z {ctx.z > 0 ? '+' : ''}{ctx.z} · {above}
       </div>

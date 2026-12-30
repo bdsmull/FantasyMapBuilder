@@ -551,14 +551,17 @@ class FloorPlan:
     A floor plan of the world set's library. ``levels``: z -> label ('' for none), 0 the ground
     floor. ``outline``: level 0's filled cells in plan meters (east, north of the centre of level
     0), largest piece first; empty when level 0 is. ``type``: a shape type ('' for none).
-    ``storey``: meters from one level's floor to the next, so level z's is ``z * storey`` above the
-    ground the building stands on (``WorldSet.ground_point``).
+    ``heights``: z -> meters from that level's floor to the next one's (``storey``, the plan's usual,
+    unless the level has its own). ``floors``: z -> meters from the ground the building stands on
+    (``WorldSet.ground_point``) up to that level's floor: 0 for level 0, negative below ground.
     """
     name: str
     type: str
     levels: Dict[int, str]
     outline: List[OutlinePiece]
     storey: float = DEFAULT_STOREY
+    heights: Dict[int, float] = field(default_factory=dict)
+    floors: Dict[int, float] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -955,9 +958,16 @@ class WorldSet:
     def _read_plan(name: str, data: dict) -> FloorPlan:
         def ring(points: list) -> List[Point]:
             return [(float(x), float(y)) for x, y in points]
-        storey = data.get("storeyM")
+        def height(m: Any, otherwise: float) -> float:
+            return float(m) if _is_number(m) and m > 0 else otherwise
+        storey = height(data.get("storeyM"), DEFAULT_STOREY)
+        heights = {int(l["z"]): height(l.get("heightM"), storey) for l in data.get("levels") or []}
+
+        def floor(z: int) -> float:
+            between = sum(heights.get(i, storey) for i in (range(z) if z >= 0 else range(z, 0)))
+            return round(between if z >= 0 else -between, 6)
         return FloorPlan(
-            storey=float(storey) if _is_number(storey) and storey > 0 else DEFAULT_STOREY,
+            storey=storey, heights=heights, floors={z: floor(z) for z in heights},
             name=name, type=str(data.get("type") or ""),
             levels={int(l["z"]): str(l.get("label") or "") for l in data.get("levels") or []},
             outline=[OutlinePiece(ring(p["outer"]), [ring(h) for h in p.get("holes") or []]) for p in data.get("outline") or []],

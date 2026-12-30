@@ -72,7 +72,7 @@ export function worldToPlan(copy: PlacedCopy, x: number, y: number, circumferenc
 
 /**
  * Where the ground a copy stands on is read: the middle of its outline's largest piece (of its own
- * corners when the plan is missing), in world meters. Level z's floor is z storeys above it.
+ * corners when the plan is missing), in world meters. The levels are stacked from there (planCeilings.ts).
  */
 export function copyGroundPoint(copy: PlacedCopy, plan: FloorPlan | undefined): PlanPoint | null {
   const ring = plan && hasOutline(plan) ? plan.outline![0].outer : copy.corners;

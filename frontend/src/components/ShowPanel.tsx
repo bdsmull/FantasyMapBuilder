@@ -155,7 +155,7 @@ export const ShowPanel: React.FC = () => {
       icon="↕" name="Headroom"
       note={headroomOwn !== null ? `differs from ${formatHeight(headroomOwn, units)}` : 'under a ceiling'}
       title={headroomOwn !== null
-        ? `Shade where the headroom isn't ${mapHeadroomCm(mapData) === null ? 'a storey\'s' : 'this map\'s own'} ${formatHeight(headroomOwn, units)}: orange lower (a floor above, a low passage), blue higher (a tall hall)`
+        ? `Shade where the headroom isn't ${mapHeadroomCm(mapData) === null ? 'this level\'s usual' : 'this map\'s own'} ${formatHeight(headroomOwn, units)}: orange lower (a floor above, a low passage), blue higher (a tall hall)`
         : 'Shade where there is a ceiling (a floor above, the ground, a ceiling shape, inside a building). Set a headroom for this map in the Height tool\'s Ceiling mode.'}
       checked={elevationView.headroom} onChange={(v) => setElevationView({ headroom: v })}
     />

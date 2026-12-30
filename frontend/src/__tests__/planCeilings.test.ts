@@ -4,7 +4,7 @@ import type { TmjMap, TmjObject } from '../types/tmj';
 import { NO_CEILING_CONTEXT, buildingAt, ceilingAtPixel, describeCeiling, floorAt, headroomGrid, openSkyShown, readCeilings, usualHeadroomCm } from '../utils/ceilings';
 import type { CeilingContext } from '../utils/ceilings';
 import { createPatch } from '../utils/heightGrid';
-import { DEFAULT_STOREY_CM, buildingsOn, levelCeilings, storeyCm } from '../utils/planCeilings';
+import { DEFAULT_STOREY_CM, buildingsOn, levelCeilings, levelFloorCm, levelHeightCm, storeyCm } from '../utils/planCeilings';
 import type { PlanLevel } from '../utils/planCeilings';
 import { planCopy } from '../utils/planCopies';
 
@@ -36,6 +36,9 @@ const first = level(1, ['.##.', '.##.', '....'], { label: 'Upstairs' });
 const attic = level(2, ['##..', '##..', '....']);
 const house = [cellar, ground, first, attic];
 
+/** Levels a storey (3 m) high. */
+const usual = { levels: [] };
+
 describe('storeyCm', () => {
   it('is the plan’s, or 3 m', () => {
     expect(storeyCm({ storeyM: 2.5 })).toBe(250);
@@ -44,7 +47,7 @@ describe('storeyCm', () => {
 });
 
 describe('ceilings of a floor plan’s levels', () => {
-  const ctx = (own: PlanLevel, storey = 300, slab?: number) => levelCeilings(own, house, storey, slab);
+  const ctx = (own: PlanLevel, storey = 300, slab?: number) => levelCeilings(own, house, { storeyM: storey / 100, levels: [] }, slab);
 
   it('is the next floor up with something there, else the roof', () => {
     const c = ctx(ground);
@@ -61,7 +64,7 @@ describe('ceilings of a floor plan’s levels', () => {
     expect(say(wide, ctx(wide), 0, 2)).toEqual([270, -30, 'the ground']);
     // Under an overhang there's still ground over it
     const porch = [level(0, ['.###', '####', '..#.']), first, attic];
-    expect(say(wide, levelCeilings(wide, porch, 300), 0, 0)).toEqual([270, -30, 'the ground']);
+    expect(say(wide, levelCeilings(wide, porch, usual), 0, 0)).toEqual([270, -30, 'the ground']);
     expect(at(cellar, ctx(cellar), 0, 0)).toBeNull(); // no cellar there
     // As much as under the house, so none of it is shaded
     const c = ctx(wide);
@@ -73,16 +76,30 @@ describe('ceilings of a floor plan’s levels', () => {
     expect(say(ground, ctx(ground, 400), 1, 0)).toEqual([370, 370, "floor of 'Level 1 (Upstairs)'"]);
     expect(say(ground, ctx(ground, 300, 0.5), 3, 0)).toEqual([250, 250, 'roof']);
     const thick = [ground, level(1, ['####', '####', '####'], { properties: [{ name: 'slab', type: 'float', value: 1 }] })];
-    expect(say(ground, levelCeilings(ground, thick, 300), 1, 0)?.[0]).toBe(200);
+    expect(say(ground, levelCeilings(ground, thick, usual), 1, 0)?.[0]).toBe(200);
+  });
+
+  it('stacks levels with heights of their own: a low cellar, a tall lobby', () => {
+    const plan = { storeyM: 3, levels: [{ z: -1, heightM: 2.2 }, { z: 0, heightM: 4.5 }, { z: 1 }, { z: 2, heightM: 0 }] };
+    expect([-2, -1, 0, 1, 2, 3].map((z) => levelFloorCm(plan, z))).toEqual([-520, -220, 0, 450, 750, 1050]); // 0 isn't a height
+    expect([-1, 0, 1, 2].map((z) => levelHeightCm(plan, z))).toEqual([220, 450, 300, 300]);
+    const on = (own: PlanLevel) => levelCeilings(own, house, plan);
+    expect(say(cellar, on(cellar), 0, 1)).toEqual([190, -30, "floor of 'Level 0'"]);
+    expect(say(ground, on(ground), 1, 0)).toEqual([420, 420, "floor of 'Level 1 (Upstairs)'"]);
+    expect(say(ground, on(ground), 0, 0)).toEqual([720, 720, "floor of 'Level 2'"]); // the hall
+    expect(say(ground, on(ground), 3, 0)).toEqual([420, 420, 'roof']);               // the wing
+    expect(say(attic, on(attic), 0, 0)).toEqual([270, 1020, 'roof']);
+    // Each level is shaded against its own height, so a low cellar isn't shaded all over
+    expect(usualHeadroomCm(cellar.map, on(cellar))).toBe(190);
   });
 
   it('takes heights from each level’s own floor', () => {
     const raised = { ...first, patch: createPatch(first.map, 50) };
     const stage = { ...ground, patch: createPatch(ground.map, 20) };
-    const c = levelCeilings(stage, [raised], 300);
+    const c = levelCeilings(stage, [raised], usual);
     expect(say(stage, c, 1, 0)).toEqual([300, 320, "floor of 'Level 1 (Upstairs)'"]);
     expect(say(stage, c, 3, 0)).toEqual([270, 290, 'roof']);
-    expect(floorAt(raised.map, raised.patch, levelCeilings(raised, [], 300), 15, 5)).toBe(350);
+    expect(floorAt(raised.map, raised.patch, levelCeilings(raised, [], usual), 15, 5)).toBe(350);
   });
 
   it('lets ceiling shapes and the level’s headroom replace the roof, under the floor above', () => {

@@ -34,6 +34,7 @@ def test_the_library(ws):
     for want in EXPECTED["plans"]:
         plan = ws.floor_plan(want["name"])
         assert plan.storey == want["storey"]
+        assert [[z, plan.heights[z], plan.floors[z]] for z in plan.levels] == want["heights"]
         assert (plan.name, plan.type, [[z, label] for z, label in plan.levels.items()]) == (want["name"], want["type"], want["levels"])
         assert [{"outer": [list(p) for p in piece.outer], "holes": [[list(p) for p in h] for h in piece.holes]}
                 for piece in plan.outline] == want["outline"]

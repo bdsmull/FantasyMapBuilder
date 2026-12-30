@@ -943,8 +943,10 @@ func floor_plans() -> PackedStringArray:
 
 
 ## A floor plan of the library, or null: {name, type (a shape type, "" for none), levels: {z:
-## label}, 0 the ground floor, storey, outline}. storey is the meters from one level's floor to the
-## next, so level z's is z * storey above the ground (see ground_point). The outline is level 0's filled cells in plan meters
+## label}, 0 the ground floor, storey, heights, floors, outline}. heights is {z: meters from that
+## level's floor to the next one's} (storey, the plan's usual, unless the level has its own), and
+## floors is {z: meters from the ground (see ground_point) up to that level's floor}: 0 for level 0,
+## negative below ground. The outline is level 0's filled cells in plan meters
 ## (east, north of the centre of level 0): pieces {outer, holes}, largest first, whose rings are
 ## arrays of PackedFloat64Array [x, y]; empty when level 0 is.
 func floor_plan(plan_name: String) -> Variant:
@@ -962,10 +964,22 @@ static func _read_plan(plan_name: String, manifest: Dictionary) -> Dictionary:
 	var outline := []
 	for piece in manifest.get("outline", []):
 		outline.append({"outer": _ring(piece["outer"]), "holes": piece.get("holes", []).map(_ring)})
-	var storey = manifest.get("storeyM")
-	if not (typeof(storey) == TYPE_FLOAT or typeof(storey) == TYPE_INT) or storey <= 0:
-		storey = DEFAULT_STOREY
-	return {"name": plan_name, "type": str(manifest.get("type", "")), "levels": levels, "storey": float(storey), "outline": outline}
+	var storey := _height(manifest.get("storeyM"), DEFAULT_STOREY)
+	var heights := {}
+	for l in manifest.get("levels", []):
+		heights[int(l["z"])] = _height(l.get("heightM"), storey)
+	var floors := {}
+	for z in heights:
+		var up := 0.0
+		for i in range(mini(z, 0), maxi(z, 0)):
+			up += heights.get(i, storey)
+		floors[z] = up if z >= 0 else -up
+	return {"name": plan_name, "type": str(manifest.get("type", "")), "levels": levels, "storey": storey, "heights": heights, "floors": floors, "outline": outline}
+
+
+## A height in meters, or `otherwise` when it isn't one.
+static func _height(m: Variant, otherwise: float) -> float:
+	return float(m) if (typeof(m) == TYPE_FLOAT or typeof(m) == TYPE_INT) and m > 0 else otherwise
 
 
 static func _ring(points: Array) -> Array:

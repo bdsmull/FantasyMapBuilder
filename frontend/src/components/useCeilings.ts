@@ -12,7 +12,7 @@ import type { CeilingContext, LevelAbove } from '../utils/ceilings';
 import type { FloorPlanLevel } from '../types/floorPlan';
 import { levelMapName, parseLevelMapName } from '../utils/floorPlans';
 import { pixelsPerMeter } from '../utils/lines';
-import { buildingsOn, levelCeilings, storeyCm } from '../utils/planCeilings';
+import { buildingsOn, levelCeilings } from '../utils/planCeilings';
 import type { PlanLevel } from '../utils/planCeilings';
 import { countCopies } from '../utils/planCopies';
 
@@ -32,7 +32,7 @@ export function useCeilingContext(): CeilingContext {
     const level = parseLevelMapName(mapName);
     if (level) {
       const found = plans.get(level.plan);
-      return found ? levelCeilings({ z: level.z, map: mapData, mpu }, found.levels, storeyCm(found.plan), slabM) : placed;
+      return found ? levelCeilings({ z: level.z, map: mapData, mpu }, found.levels, found.plan, slabM) : placed;
     }
     const buildings = buildingsOn(mapData, pixelsPerMeter(mapData, mpu)!, plans, slabM);
     return buildings.length ? { ...placed, buildings } : placed;

@@ -1,14 +1,14 @@
 /**
  * Heights and headroom of floor plans (#86, phase 5).
  *
- * A plan's levels are stacked by its **storey height**: level z's floor is z storeys above the
- * ground the building stands on (level 0's floor is on it). A level's own heights, if it has any,
- * are relative to that floor, so a step up to a stage is +0.5 m on any level, and adding a level
+ * Level 0's floor is on the ground the building stands on, and the others are stacked from it: each
+ * level's **height** is from its floor to the next one's, the plan's **storey height** unless it has
+ * its own (a low cellar, a tall lobby). A level's elevation, if it has any, is relative to its floor, so a step up to a stage is +0.5 m on any level, and adding a level
  * in between moves those above without changing them.
  *
  * The ceiling over a spot is the floor of the next level up that has something there, less that
- * level's floor thickness; where none does (the top floor, a wing with fewer floors), the roof, a
- * storey up less a floor; over a cellar, the ground less a floor. Ceiling shapes and a level's own
+ * level's floor thickness; where none does (the top floor, a wing with fewer floors), the roof, the
+ * level's height up less a floor; over a cellar, the ground less a floor. Ceiling shapes and a level's own
  * headroom work as on any map.
  *
  * On the map a building stands on, the headroom inside it is its level 0's.
@@ -28,10 +28,28 @@ import { reachShifts } from './worldWrap';
 /** A storey when the plan doesn't set one. */
 export const DEFAULT_STOREY_CM = 300;
 
-/** From one level's floor to the next, cm. */
+/** A height in meters as cm; null when it isn't one. */
+const _cm = (m: unknown): number | null => (typeof m === 'number' && Number.isFinite(m) && m > 0 ? Math.round(m * 100) : null);
+
+/** From one level's floor to the next, cm, for the plan's levels without a height of their own. */
 export function storeyCm(plan: Pick<FloorPlan, 'storeyM'> | undefined): number {
-  const m = plan?.storeyM;
-  return typeof m === 'number' && Number.isFinite(m) && m > 0 ? Math.round(m * 100) : DEFAULT_STOREY_CM;
+  return _cm(plan?.storeyM) ?? DEFAULT_STOREY_CM;
+}
+
+/** What stacks a plan's levels. */
+export type LevelHeights = Pick<FloorPlan, 'storeyM' | 'levels'>;
+
+/** From level z's floor to the next one's, cm: its own height, or the plan's storey height. */
+export function levelHeightCm(plan: LevelHeights, z: number): number {
+  return _cm(plan.levels.find((l) => l.z === z)?.heightM) ?? storeyCm(plan);
+}
+
+/** Level z's floor, cm above the ground the building stands on: the heights of the levels between it and the ground. */
+export function levelFloorCm(plan: LevelHeights, z: number): number {
+  let cm = 0;
+  for (let i = 0; i < z; i++) cm += levelHeightCm(plan, i);
+  for (let i = -1; i >= z; i--) cm -= levelHeightCm(plan, i);
+  return cm;
 }
 
 /** A level's map, read to work out ceilings. */
@@ -50,17 +68,17 @@ function _place({ map, mpu }: Pick<PlanLevel, 'map' | 'mpu'>): ChildPlacement {
   return { left: -width / 2, top: -height / 2, width, height, scale: 1 / mpu, band: 0 };
 }
 
-/** What the ceilings of level `z` depend on: its place in the stack and the levels above. */
-export function levelCeilings(own: Pick<PlanLevel, 'z' | 'map' | 'mpu'>, levels: PlanLevel[], storey: number, worldSetSlabM?: number): CeilingContext {
+/** What the ceilings of a level of `plan` depend on: its place in the stack and the levels above. */
+export function levelCeilings(own: Pick<PlanLevel, 'z' | 'map' | 'mpu'>, levels: PlanLevel[], plan: LevelHeights, worldSetSlabM?: number): CeilingContext {
   const slab = slabCm({ ...own.map, properties: [] }, worldSetSlabM); // the plan's usual, not this level's own floor
   return {
     ...NO_CEILING_CONTEXT,
     z: own.z,
     place: _place(own),
     above: levels.filter((l) => l.z > own.z).sort((a, b) => a.z - b.z).map((l) => ({
-      name: levelTitle(l), z: l.z, map: l.map, patch: l.patch, baseCm: l.z * storey, slabCm: slabCm(l.map, worldSetSlabM), place: _place(l),
+      name: levelTitle(l), z: l.z, map: l.map, patch: l.patch, baseCm: levelFloorCm(plan, l.z), slabCm: slabCm(l.map, worldSetSlabM), place: _place(l),
     })),
-    level: { baseCm: own.z * storey, roofCm: Math.max(1, storey - slab), slabCm: slab },
+    level: { baseCm: levelFloorCm(plan, own.z), roofCm: Math.max(1, levelHeightCm(plan, own.z) - slab), slabCm: slab },
   };
 }
 
@@ -70,7 +88,7 @@ export function buildingsOn(map: TmjMap, ppm: number, plans: Map<string, { plan:
   const ground = new Map([...plans].flatMap(([name, { plan, levels }]) => {
     const level = levels.find((l) => l.z === 0);
     if (!level) return [];
-    const ctx = levelCeilings(level, levels, storeyCm(plan), worldSetSlabM);
+    const ctx = levelCeilings(level, levels, plan, worldSetSlabM);
     return [[name, { level, ctx, areas: readCeilings(level.map) }] as const];
   }));
   return map.layers.flatMap((layer) => (isObjectLayer(layer) ? layer.objects : []).flatMap((o): Building[] => {

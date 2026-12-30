@@ -75,12 +75,12 @@ for hit in ws.copies_at("nauram-town", w.x, w.y):          # the building a spot
 ```
 
 `floor_plans()` lists the library, and `floor_plan(name)` gives a plan's `type`, `levels`,
-`storey` and `outline`. A plan's coordinates are meters from the centre of its level 0, `x` east and `y` north.
+`floors`, `heights` and `outline`. A plan's coordinates are meters from the centre of its level 0, `x` east and `y` north.
 `plan_to_world` and `world_to_plan` convert them for one copy; `cell_to_plan`, `pixel_to_plan`,
 `plan_to_cell` and `plan_to_pixel` convert a level's cells and pixels.
 
 To make a scene for a plan and an instance for each copy, build the scene around the plan's origin
-(`x` = east, `z` = −north), with level `z`'s floor at `y = z * storey`, then:
+(`x` = east, `z` = −north), with level `z`'s floor at `y = plan.floors[z]`, then:
 
 ```gdscript
 var house: Node3D = scenes[copy.plan].instantiate()

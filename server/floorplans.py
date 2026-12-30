@@ -275,6 +275,18 @@ def copy_plan(world_set_dir: Path, plan: str, new_name: str) -> dict:
 # Copies on maps: polygon objects with a ``floorplan`` property (the plan's name)
 # ---------------------------------------------------------------------------
 
+def copy_properties(map_data: Any) -> list[dict]:
+    """The ``floorplan`` property (in the data) of each copy on a map."""
+    return [
+        p
+        for layer in (map_data.get("layers") or [] if isinstance(map_data, dict) else [])
+        if isinstance(layer, dict) and layer.get("type") == "objectgroup"
+        for o in layer.get("objects") or [] if isinstance(o, dict) and len(o.get("polygon") or []) >= 3
+        for p in o.get("properties") or []
+        if isinstance(p, dict) and p.get("name") == _COPY_PROPERTY and isinstance(p.get("value"), str) and p["value"].strip()
+    ]
+
+
 def _maps_with_copies(world_set_dir: Path) -> Iterator[tuple[Path, dict, list[dict]]]:
     """Each map with copies on it: its file, its data and the copies' ``floorplan`` properties (in the data)."""
     for path in sorted((world_set_dir / "maps").glob("*.tmj")):
@@ -285,14 +297,7 @@ def _maps_with_copies(world_set_dir: Path) -> Iterator[tuple[Path, dict, list[di
             data = json.loads(text)
         except (OSError, ValueError):
             continue
-        found = [
-            p
-            for layer in (data.get("layers") or [] if isinstance(data, dict) else [])
-            if isinstance(layer, dict) and layer.get("type") == "objectgroup"
-            for o in layer.get("objects") or [] if isinstance(o, dict) and len(o.get("polygon") or []) >= 3
-            for p in o.get("properties") or []
-            if isinstance(p, dict) and p.get("name") == _COPY_PROPERTY and isinstance(p.get("value"), str) and p["value"].strip()
-        ]
+        found = copy_properties(data)
         if found:
             yield path, data, found
 

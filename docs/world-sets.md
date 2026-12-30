@@ -280,11 +280,14 @@ Python libraries.
 ## Moving world sets between computers
 
 - **Export:** File → World Sets… → **Export** saves the whole world set (maps, tilesets, height
-  files) as one `.mapset` file.
+  files, floor plans) as one `.mapset` file.
 - **Import:** **Import .mapset…** adds it under its own name, or a new name if that one is taken.
 - **Import map…** copies a single map with the tilesets it uses from another world set or a
   `.mapset`. Where a tileset of the same name already exists and differs, you choose: merge it,
-  keep both, or use this world set's. The map arrives unplaced.
+  keep both, or use this world set's. The map arrives unplaced. If it
+  has buildings on it, the dialog says which floor plans to import too.
+- **Floor plans** can be moved one at a time: see
+  [Floor Plans](floorplans.md#moving-floor-plans-between-world-sets).
 
 See [File Format](file-format.md#world-set-folders-and-mapset-packages) for the details.
 

@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { describeClash, defaultChoices, suggestedName } from '../utils/importPlan';
-import type { MapImportPlan } from '../api/client';
+import { describeClash, describeFloorPlans, defaultChoices, suggestedName } from '../utils/importPlan';
+import type { ImportPlan } from '../api/client';
 
-const plan = (overrides: Partial<MapImportPlan> = {}): MapImportPlan => ({
-  map: 'nauram-town', mapExists: false, unitsPinned: null,
+const plan = (overrides: Partial<ImportPlan> = {}): ImportPlan => ({
+  name: 'nauram-town', exists: false, unitsPinned: null,
   tilesets: [
     { name: 'Default Tile', status: 'identical' },
     { name: 'Nauram Town', status: 'conflict', canMerge: true },
@@ -24,7 +24,7 @@ describe('suggestedName', () => {
     expect(suggestedName(plan(), 'Brakka')).toBe('nauram-town');
   });
   it('adds the source when the name is taken', () => {
-    expect(suggestedName(plan({ mapExists: true }), 'Brakka')).toBe('nauram-town (Brakka)');
+    expect(suggestedName(plan({ exists: true }), 'Brakka')).toBe('nauram-town (Brakka)');
   });
 });
 
@@ -45,5 +45,15 @@ describe('describeClash', () => {
     const text = describeClash({ targetTiles: 5, importedTiles: 5, sameTiles: 0, differingTiles: differing, onlyImported: [] });
     expect(text).toContain('#2: "T2" here vs "I2" imported; +2 more');
     expect(text).not.toContain('#3');
+  });
+});
+
+describe('describeFloorPlans', () => {
+  it('says which floor plans a map of buildings still needs', () => {
+    expect(describeFloorPlans(plan())).toBe('');
+    expect(describeFloorPlans(plan({ floorPlans: [{ name: 'House', here: true }] })))
+      .toBe('Its buildings use this world set\'s floor plan "House".');
+    expect(describeFloorPlans(plan({ floorPlans: ['Inn', 'Shop', 'Mill'].map((name) => ({ name, here: false })) })))
+      .toBe('Import the floor plans "Inn", "Shop" and "Mill" too, under the same names: until then, those buildings only show their outlines.');
   });
 });

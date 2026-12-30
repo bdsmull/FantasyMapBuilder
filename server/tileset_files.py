@@ -137,7 +137,7 @@ def write_swatch(tileset: dict, path: Path) -> None:
 # Map file -> editor
 # ---------------------------------------------------------------------------
 
-def _resolve_source(source: str, world_set_dir: Path) -> Optional[Path]:
+def resolve_source(source: str, world_set_dir: Path) -> Optional[Path]:
     """Path of a tileset file referenced from a map in <world set>/maps/,
     or None if it points outside the world set's tilesets/ folder."""
     path = (world_set_dir / "maps" / source).resolve()
@@ -154,7 +154,7 @@ def inline_tilesets(map_data: dict, world_set_dir: Path, world_set: str) -> dict
         if not source:
             inlined.append(entry)  # embedded (e.g. an uploaded map); externalized on next save
             continue
-        path = _resolve_source(source, world_set_dir)
+        path = resolve_source(source, world_set_dir)
         if path is None or not path.is_file():
             inlined.append({
                 "firstgid": entry["firstgid"], "source": source,
@@ -245,12 +245,30 @@ def _store_image(image: str, world_set: str, tilesets_dir: Path, stem: str) -> O
     return None
 
 
+def _keep_stored_tiles(content: dict, path: Path) -> None:
+    """
+    Add the tiles a color-only tileset's file has and ``content`` lacks. The editor never removes
+    single tiles, so these were added since its map was opened: by an import that merged into it.
+    """
+    if not path.is_file():
+        return
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    if not any(p.get("name") == SWATCH_PROPERTY and p.get("value") for p in stored.get("properties", [])):
+        return
+    known = {t["id"] for t in content.get("tiles", [])}
+    added = [t for t in stored.get("tiles", []) if t["id"] not in known]
+    if added:
+        content["tiles"] = sorted([*content.get("tiles", []), *added], key=lambda t: t["id"])
+        content["tilecount"] = max(int(content.get("tilecount", 0)), int(stored.get("tilecount", 0)))
+
+
 def externalize_tilesets(
     map_data: dict, world_set_dir: Path, world_set: str,
 ) -> tuple[dict, list[dict[str, Any]]]:
     """Write each tileset to its .tsj and return (map for disk, tileset references).
 
-    - A tileset with a ``source`` overwrites that file (edits are shared by design).
+    - A tileset with a ``source`` overwrites that file (edits are shared by design), but
+      tiles added to the file since the map was opened stay (see ``_keep_stored_tiles``).
     - A new tileset reuses an existing .tsj with identical content; if the name is
       taken by a different tileset, it gets a unique name instead of overwriting it.
     The references ({firstgid, source, name}) let the editor record where each went.
@@ -267,8 +285,10 @@ def externalize_tilesets(
             refs.append({"firstgid": firstgid, "source": tileset["source"], "name": content.get("name", "")})
             continue
 
-        path = _resolve_source(tileset["source"], world_set_dir) if tileset.get("source") else None
-        if path is None:
+        path = resolve_source(tileset["source"], world_set_dir) if tileset.get("source") else None
+        if path is not None:
+            _keep_stored_tiles(content, path)
+        else:
             stem = safe_file_stem(str(content.get("name", "tileset")))
             existing = tilesets_dir / f"{stem}.tsj"
             if existing.is_file():

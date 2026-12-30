@@ -94,7 +94,7 @@ async def test_round_trip_restores_identical_files(client, populated, patch_data
 
     resp = await _import(client, exported)
     assert resp.status_code == 201
-    assert resp.json() == {"imported": "Brakka", "maps": ["world"]}
+    assert resp.json() == {"imported": "Brakka", "maps": ["world"], "floorPlans": []}
     restored = {p.relative_to(populated).as_posix(): p.read_bytes()
                 for p in populated.rglob("*") if p.is_file()}
     assert restored == originals

@@ -62,10 +62,37 @@ Right-click a plan for (on a touch screen, press and hold it or tap its **⋯**)
 - **Edit…**: its name, its type and a label for each level ("Ground", "Upstairs", "Cellar").
   Renaming moves its folder, and its copies on maps follow; a level that's open stays open.
 - **Place on this map**: picks the Shapes tool, ready to place copies of it.
+- **Export…**: saves the plan as a file (see [below](#moving-floor-plans-between-world-sets)).
 - **Delete floor plan**: the plan and all its levels, after asking (it says where the plan is
   used). Copies on maps keep their outlines, dashed, but there's nothing to open.
 
 **×37** beside a plan is how many copies it has on the world set's maps; hover over it to see which.
+
+### Moving floor plans between world sets
+
+Press **Import…** beside **+ New** to copy a plan into this world set, with all its levels, their
+heights, labels and prop locations:
+
+1. Under **From**, pick another world set, or choose a `.mapset` file: an exported plan or a
+   whole world set.
+2. Pick the floor plan and press **Check**. You can give it another name, and must if this
+   world set already has a plan of that name.
+3. For each tileset that's different here, choose **Merge**, **Keep both** or **Use this world
+   set's**, as for [importing a map](world-sets.md#moving-world-sets-between-computers). The choice
+   counts for every level.
+4. Press **Import**.
+
+The plan keeps its size, even if the two world sets use different units. It's a copy: changing
+it doesn't change the original.
+
+**Export…** in a plan's menu saves just that plan, with the tilesets it uses, as `<plan>.mapset`, for
+another computer or to share. Exporting a whole world set includes its floor plans.
+
+- **A map of buildings:** **Import map…** copies the map, but not the plans its buildings use. The
+  dialog lists them: import each one too, under the same name, and the buildings use it.
+- **Your own prop kinds** aren't imported with a plan. If it uses kinds this world set doesn't have,
+  copy them in **Edit → Prop Kinds…** from the plan's old world set. An exported plan's file has them
+  too: **File → World Sets… → Import .mapset…** makes it a world set you can copy them from.
 
 ---
 

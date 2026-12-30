@@ -52,12 +52,12 @@ async def make(client, sample_world_set):
 
 async def _plan(client, target, map_name, source="A"):
     return await client.post(f"/api/world_sets/{target}/import_map/plan",
-                             json={"source": {"worldSet": source}, "map": map_name})
+                             json={"source": {"worldSet": source}, "name": map_name})
 
 
 async def _import(client, target, map_name, source="A", **body):
     src = {"staging": source[8:]} if source.startswith("staging:") else {"worldSet": source}
-    return await client.post(f"/api/world_sets/{target}/import_map", json={"source": src, "map": map_name, **body})
+    return await client.post(f"/api/world_sets/{target}/import_map", json={"source": src, "name": map_name, **body})
 
 
 def _data(patch_data_dir, ws, name):
@@ -72,7 +72,7 @@ async def test_import_with_new_tileset(client, make, sample_tmj, patch_data_dir)
     await make("A", "m", _map(sample_tmj, [_tileset("Terrain", [GRASS, SEA])], [1, 2]))
     await make("B")
     plan = (await _plan(client, "B", "m")).json()
-    assert plan == {"map": "m", "mapExists": False, "tilesets": [{"name": "Terrain", "status": "new"}], "unitsPinned": None}
+    assert plan == {"name": "m", "exists": False, "tilesets": [{"name": "Terrain", "status": "new"}], "floorPlans": [], "unitsPinned": None}
 
     resp = await _import(client, "B", "m")
     assert resp.status_code == 201
@@ -98,7 +98,7 @@ async def test_map_name_clash(client, make, sample_tmj, patch_data_dir):
     m = _map(sample_tmj, [_tileset("Terrain", [GRASS])], [1])
     await make("A", "m", m)
     await make("B", "m", m)
-    assert (await _plan(client, "B", "m")).json()["mapExists"] is True
+    assert (await _plan(client, "B", "m")).json()["exists"] is True
     assert (await _import(client, "B", "m")).status_code == 409
     resp = await _import(client, "B", "m", newName="m from A")
     assert resp.status_code == 201
@@ -257,7 +257,7 @@ async def test_import_from_a_mapset(client, make, sample_tmj, patch_data_dir):
     assert (await client.get("/api/world_sets")).json() == ["B", "Source"]
 
     plan = await client.post("/api/world_sets/B/import_map/plan",
-                             json={"source": {"staging": staged["staging"]}, "map": "m"})
+                             json={"source": {"staging": staged["staging"]}, "name": "m"})
     assert plan.json()["tilesets"] == [{"name": "Terrain", "status": "new"}]
     resp = await _import(client, "B", "m", source=f"staging:{staged['staging']}")
     assert resp.status_code == 201
@@ -267,12 +267,53 @@ async def test_import_from_a_mapset(client, make, sample_tmj, patch_data_dir):
 async def test_unknown_staging_token_404(client, make):
     await make("B")
     resp = await client.post("/api/world_sets/B/import_map/plan",
-                             json={"source": {"staging": "0" * 32}, "map": "m"})
+                             json={"source": {"staging": "0" * 32}, "name": "m"})
     assert resp.status_code == 404
     resp = await client.post("/api/world_sets/B/import_map/plan",
-                             json={"source": {"staging": "../B"}, "map": "m"})
+                             json={"source": {"staging": "../B"}, "name": "m"})
     assert resp.status_code == 404
 
 
 async def test_gid_flag_mask_covers_hex_rotation():
     assert GID_FLAGS == 0x80000000 | 0x40000000 | 0x20000000 | 0x10000000
+
+
+async def test_saving_a_map_opened_before_a_merge_keeps_the_merged_tiles(client, clash, patch_data_dir):
+    opened = (await client.get("/api/world_sets/B/maps/b_map")).json()
+    await _import(client, "B", "m", tilesetChoices={"Terrain": "merge"})
+    tsj = patch_data_dir / "B" / "tilesets" / "Terrain.tsj"
+    merged = json.loads(tsj.read_text(encoding="utf-8"))
+    opened["tilesets"][0]["tiles"][0]["type"] = "Meadow"
+    await client.post("/api/world_sets/B/maps/b_map", json=opened)
+    after = json.loads(tsj.read_text(encoding="utf-8"))
+    assert [t["type"] for t in merged["tiles"]] == ["Grass", "Sea", "Sand", "Lava"]
+    assert [t["type"] for t in after["tiles"]] == ["Meadow", "Sea", "Sand", "Lava"]  # its own edits are saved
+    assert after["tilecount"] == merged["tilecount"]
+
+
+async def test_a_map_whose_tileset_grew_into_the_next_ones_gids(client, make, sample_tmj, patch_data_dir):
+    """After a merge, a map saved before it has a tileset with more tiles than it left room for."""
+    terrain, town = _tileset("Terrain", [GRASS, SEA]), _tileset("Town", [_tile(0, "Road", (90, 90, 90))], firstgid=3)
+    await make("A", "m", _map(sample_tmj, [terrain, town], [1, 2, 3]))
+    await make("A", "other", _map(sample_tmj, [_tileset("Terrain", [GRASS, SEA, SAND])], [3]))
+    tsj = patch_data_dir / "A" / "tilesets" / "Terrain.tsj"
+    grown = json.loads(tsj.read_text(encoding="utf-8"))
+    grown.update(tilecount=3, tiles=[*grown["tiles"], SAND])
+    tsj.write_text(json.dumps(grown), encoding="utf-8")
+    await make("B")
+    assert (await _import(client, "B", "m")).status_code == 201
+    m = (await client.get("/api/world_sets/B/maps/m")).json()
+    town_gid = next(t["firstgid"] for t in m["tilesets"] if t["name"] == "Town")
+    assert m["layers"][0]["data"] == [1, 2, town_gid] and town_gid == 4
+
+
+async def test_plan_lists_the_floor_plans_a_map_uses(client, make, sample_tmj):
+    def copy(oid, plan):
+        return {"id": oid, "name": "", "x": 0, "y": 0, "polygon": [{"x": 0, "y": 0}, {"x": 9, "y": 0}, {"x": 9, "y": 9}],
+                "properties": [{"name": "floorplan", "type": "string", "value": plan}]}
+    m = _map(sample_tmj, [], [0])
+    m["layers"] = [*m["layers"], {"id": 9, "name": "B", "type": "objectgroup", "objects": [copy(1, "Shop"), copy(2, "House"), copy(3, "Shop")]}]
+    await make("A", "m", m)
+    await make("B")
+    await client.put("/api/world_sets/B/floorplans/House", json={"levels": []})
+    assert (await _plan(client, "B", "m")).json()["floorPlans"] == [{"name": "House", "here": True}, {"name": "Shop", "here": False}]

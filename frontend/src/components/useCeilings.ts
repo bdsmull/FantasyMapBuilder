@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useMapStore } from '../store/mapStore';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { useCeilingStore } from '../store/ceilingStore';
@@ -9,13 +9,72 @@ import { hasHeightsProperty } from '../utils/heightGrid';
 import { placeChild } from '../utils/worldSurface';
 import { NO_CEILING_CONTEXT, slabCm } from '../utils/ceilings';
 import type { CeilingContext, LevelAbove } from '../utils/ceilings';
+import type { FloorPlanLevel } from '../types/floorPlan';
+import { levelMapName, parseLevelMapName } from '../utils/floorPlans';
+import { pixelsPerMeter } from '../utils/lines';
+import { buildingsOn, levelCeilings, storeyCm } from '../utils/planCeilings';
+import type { PlanLevel } from '../utils/planCeilings';
+import { countCopies } from '../utils/planCopies';
 
-/** The open map's ceiling context, from its world set (reading the store directly). */
+/** The open map's ceiling context, from its world set (reading the store directly), with its buildings; or a floor plan level's. */
 export function useCeilingContext(): CeilingContext {
   const mapName = useMapStore((s) => s.mapName);
   const mapWorldSet = useMapStore((s) => s.mapWorldSet);
+  const mapData = useMapStore((s) => s.mapData);
+  const units = useWorldSetStore((s) => s.activeWorldSet?.units);
+  const slabM = useWorldSetStore((s) => s.activeWorldSet?.floorSlabM);
   const store = useCeilingStore();
-  return store.key === surfaceKey(mapWorldSet, mapName) ? store.context : NO_CEILING_CONTEXT;
+  const placed = store.key === surfaceKey(mapWorldSet, mapName) ? store.context : NO_CEILING_CONTEXT;
+  const { plans } = store;
+  return useMemo(() => {
+    const mpu = mapData ? resolveMetersPerUnit(mapData, units) : undefined;
+    if (!mapData || !mpu || plans.size === 0) return placed;
+    const level = parseLevelMapName(mapName);
+    if (level) {
+      const found = plans.get(level.plan);
+      return found ? levelCeilings({ z: level.z, map: mapData, mpu }, found.levels, storeyCm(found.plan), slabM) : placed;
+    }
+    const buildings = buildingsOn(mapData, pixelsPerMeter(mapData, mpu)!, plans, slabM);
+    return buildings.length ? { ...placed, buildings } : placed;
+  }, [mapData, mapName, plans, placed, units, slabM]);
+}
+
+/** Read the levels of the floor plans whose copies are on the open map, or of the open level's plan (#86). */
+function usePlanLevels(): void {
+  const mapName = useMapStore((s) => s.mapName);
+  const mapWorldSet = useMapStore((s) => s.mapWorldSet);
+  const mapLoads = useMapStore((s) => s.mapLoads);
+  const activeWorldSetName = useWorldSetStore((s) => s.activeWorldSetName);
+  const floorPlans = useWorldSetStore((s) => s.floorPlans);
+  const units = useWorldSetStore((s) => s.activeWorldSet?.units);
+  const setPlans = useCeilingStore((s) => s.setPlans);
+  const mapData = useMapStore((s) => s.mapData);
+  const level = parseLevelMapName(mapName);
+  const used = useMemo(() => (mapData && !level ? Object.keys(countCopies(mapData)) : []), [mapData, !level]); // eslint-disable-line react-hooks/exhaustive-deps
+  const names = JSON.stringify(mapWorldSet !== activeWorldSetName ? [] : level ? [level.plan] : used.sort());
+
+  useEffect(() => {
+    const wanted = new Set(JSON.parse(names) as string[]);
+    const plans = floorPlans.filter((p) => wanted.has(p.name));
+    if (!mapWorldSet || plans.length === 0) {
+      if (useCeilingStore.getState().plans.size) setPlans(new Map());
+      return;
+    }
+    let cancelled = false;
+    const readLevel = async (plan: string, { z, label }: FloorPlanLevel): Promise<PlanLevel | null> => {
+      try {
+        const name = levelMapName(plan, z), map = await readMap(mapWorldSet, name), mpu = resolveMetersPerUnit(map, units);
+        return mpu ? { z, label, map, mpu, patch: hasHeightsProperty(map) ? await readHeights(mapWorldSet, name) : null } : null;
+      } catch {
+        return null; // as for the levels above a map
+      }
+    };
+    void Promise.all(plans.map(async (plan) => {
+      const levels = await Promise.all(plan.levels.map((l) => readLevel(plan.name, l)));
+      return [plan.name, { plan, levels: levels.filter((l): l is PlanLevel => l !== null) }] as const;
+    })).then((read) => { if (!cancelled) setPlans(new Map(read)); });
+    return () => { cancelled = true; };
+  }, [names, floorPlans, mapWorldSet, units, mapLoads, setPlans]);
 }
 
 /**
@@ -25,6 +84,7 @@ export function useCeilingContext(): CeilingContext {
  * (so saved edits to another level show the next time this one is opened).
  */
 export function useCeilings(): void {
+  usePlanLevels();
   const mapName = useMapStore((s) => s.mapName);
   const mapWorldSet = useMapStore((s) => s.mapWorldSet);
   const mapData = useMapStore((s) => s.mapData);

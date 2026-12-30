@@ -2,6 +2,7 @@
   "name": "Great Hall",
   "version": 1,
   "type": "inn",
+  "storeyM": 3.5,
   "levels": [
     {
       "z": -1,

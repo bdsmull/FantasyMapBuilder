@@ -41,7 +41,8 @@ export const CeilingControls: React.FC<{ units: UnitSystem }> = ({ units }) => {
 
   // What's above this level
   const levelNames = [...new Set(ctx.above.map((l) => l.name))];
-  const above = levelNames.length
+  const top = ctx.level && formatHeight(ctx.level.roofCm, units);
+  const above = ctx.level && !levelNames.length ? `The top level: ${top} under the roof` : levelNames.length
     ? `Below ${levelNames.map((n) => `'${n}'`).join(', ')} (Z ${ctx.above[0].z > 0 ? '+' : ''}${ctx.above[0].z}${ctx.above.some((l) => l.z !== ctx.above[0].z) ? ' and up' : ''})`
     : ctx.ground ? `Under the ground of '${ctx.ground.name}'`
     : ctx.place ? 'Nothing above this level: open sky' : 'Not placed in a world set: only this map\'s own ceilings count';
@@ -53,7 +54,9 @@ export const CeilingControls: React.FC<{ units: UnitSystem }> = ({ units }) => {
           ? 'Click to add corners. Click the first corner, double-click or press Enter to close the shape. Esc cancels.'
           : 'Click the map to start a ceiling shape; click a shape\'s outline to edit it.'}
       </div>
-      <div style={{ color: '#aaa', marginBottom: 4 }} title="Levels share a parent map; the next level up covering a spot is its ceiling">
+      <div style={{ color: '#aaa', marginBottom: 4 }} title={ctx.level
+        ? `The next level up with something over a spot is its ceiling; elsewhere the roof, ${top} up. The storey height is in the floor plan's Edit… dialog.`
+        : 'Levels share a parent map; the next level up covering a spot is its ceiling'}>
         Level Z {ctx.z > 0 ? '+' : ''}{ctx.z} · {above}
       </div>
       <label style={{ display: 'block', marginBottom: 4 }}>

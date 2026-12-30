@@ -24,7 +24,7 @@ extends RefCounted
 
 ## The addon's version: the same as the Python package's (clients/python), as both
 ## implement the same features and pass the same shared tests.
-const VERSION := "0.5.0"
+const VERSION := "0.6.0"
 const WORLD_ORIGIN_TYPE := "world-origin"
 const REGION_TYPE := "region"
 const WORLD_SET_SUFFIX := ".worldset.json"
@@ -36,6 +36,8 @@ const FLOORPLANS_DIR := "floorplans"
 const FLOORPLAN_SUFFIX := ".floorplan.json"
 const FLOORPLAN_PROPERTY := "floorplan"
 const MIRROR_PROPERTY := "mirror"
+## From one level's floor to the next, in meters, when a floor plan doesn't say.
+const DEFAULT_STOREY := 3.0
 ## Object types the editor gives other meanings: never prop locations.
 const _NOT_LOCATION_TYPES := ["spot height", "water", WORLD_ORIGIN_TYPE, "contour", "ceiling"]
 ## A group with no rule of its own uses exactly one of its locations.
@@ -941,7 +943,8 @@ func floor_plans() -> PackedStringArray:
 
 
 ## A floor plan of the library, or null: {name, type (a shape type, "" for none), levels: {z:
-## label}, 0 the ground floor, outline}. The outline is level 0's filled cells in plan meters
+## label}, 0 the ground floor, storey, outline}. storey is the meters from one level's floor to the
+## next, so level z's is z * storey above the ground (see ground_point). The outline is level 0's filled cells in plan meters
 ## (east, north of the centre of level 0): pieces {outer, holes}, largest first, whose rings are
 ## arrays of PackedFloat64Array [x, y]; empty when level 0 is.
 func floor_plan(plan_name: String) -> Variant:
@@ -959,7 +962,10 @@ static func _read_plan(plan_name: String, manifest: Dictionary) -> Dictionary:
 	var outline := []
 	for piece in manifest.get("outline", []):
 		outline.append({"outer": _ring(piece["outer"]), "holes": piece.get("holes", []).map(_ring)})
-	return {"name": plan_name, "type": str(manifest.get("type", "")), "levels": levels, "outline": outline}
+	var storey = manifest.get("storeyM")
+	if not (typeof(storey) == TYPE_FLOAT or typeof(storey) == TYPE_INT) or storey <= 0:
+		storey = DEFAULT_STOREY
+	return {"name": plan_name, "type": str(manifest.get("type", "")), "levels": levels, "storey": float(storey), "outline": outline}
 
 
 static func _ring(points: Array) -> Array:
@@ -1049,6 +1055,20 @@ static func _on_plan(copy: Dictionary, x: float, y: float, circumference: float)
 ## A direction on the plan (degrees clockwise from north), as it is in the world for a copy.
 static func facing_in_world(copy: Dictionary, facing: float) -> float:
 	return fposmod((-facing if copy.mirror else facing) + copy.rotation, 360.0)
+
+
+## The world point {x, y} whose ground height a copy stands on: the middle of its outline's largest
+## piece. null if its map isn't placed. A copy whose plan is missing goes by its own corners.
+func ground_point(copy: Dictionary) -> Variant:
+	var plan = floor_plan(copy.plan)
+	var ring: Array = plan.outline[0].outer if plan != null and not plan.outline.is_empty() else copy._corners
+	var low := [INF, INF]
+	var high := [-INF, -INF]
+	for p in ring:
+		for i in 2:
+			low[i] = minf(low[i], p[i])
+			high[i] = maxf(high[i], p[i])
+	return plan_to_world(copy, (low[0] + high[0]) / 2.0, (low[1] + high[1]) / 2.0)
 
 
 ## The copies on a map whose outline holds world point (x, y), as {copy, plan_point: {x, y}},

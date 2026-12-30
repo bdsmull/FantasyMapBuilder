@@ -1,0 +1,135 @@
+import { describe, it, expect } from 'vitest';
+import type { FloorPlan } from '../types/floorPlan';
+import type { TmjMap, TmjObject } from '../types/tmj';
+import { NO_CEILING_CONTEXT, buildingAt, ceilingAtPixel, describeCeiling, floorAt, headroomGrid, readCeilings, usualHeadroomCm } from '../utils/ceilings';
+import type { CeilingContext } from '../utils/ceilings';
+import { createPatch } from '../utils/heightGrid';
+import { DEFAULT_STOREY_CM, buildingsOn, levelCeilings, storeyCm } from '../utils/planCeilings';
+import type { PlanLevel } from '../utils/planCeilings';
+import { planCopy } from '../utils/planCopies';
+
+/** A level from rows of '#' (filled) and '.', 10 px cells. */
+function level(z: number, rows: string[], extra: Partial<PlanLevel> & { objects?: TmjObject[]; properties?: TmjMap['properties'] } = {}): PlanLevel {
+  const { objects = [], properties, ...rest } = extra;
+  const width = rows[0].length, height = rows.length;
+  const map = {
+    type: 'map', orientation: 'orthogonal', width, height, tilewidth: 10, tileheight: 10, tilesets: [], properties,
+    layers: [
+      { id: 1, name: 'Ground', type: 'tilelayer', visible: true, opacity: 1, x: 0, y: 0, width, height, data: rows.join('').split('').map((c) => (c === '#' ? 1 : 0)) },
+      { id: 2, name: 'Objects', type: 'objectgroup', visible: true, opacity: 1, x: 0, y: 0, objects },
+    ],
+  } as unknown as TmjMap;
+  return { z, map, mpu: 1, patch: null, ...rest };
+}
+
+const at = (own: PlanLevel, ctx: CeilingContext, col: number, row: number) =>
+  ceilingAtPixel(own.map, own.patch, ctx, readCeilings(own.map), (col + 0.5) * 10, (row + 0.5) * 10);
+const say = (own: PlanLevel, ctx: CeilingContext, col: number, row: number) => {
+  const c = at(own, ctx, col, row);
+  return c && [c.headroomCm, c.cm, describeCeiling(c)];
+};
+
+// A house: cellar, ground floor with a one-storey wing (right) and a hall open to the top floor (left)
+const cellar = level(-1, ['....', '####', '....']);
+const ground = level(0, ['####', '####', '..#.']);
+const first = level(1, ['.##.', '.##.', '....'], { label: 'Upstairs' });
+const attic = level(2, ['##..', '##..', '....']);
+const house = [cellar, ground, first, attic];
+
+describe('storeyCm', () => {
+  it('is the plan’s, or 3 m', () => {
+    expect(storeyCm({ storeyM: 2.5 })).toBe(250);
+    for (const bad of [undefined, 0, -1, NaN, 'x' as unknown as number]) expect(storeyCm({ storeyM: bad })).toBe(DEFAULT_STOREY_CM);
+  });
+});
+
+describe('ceilings of a floor plan’s levels', () => {
+  const ctx = (own: PlanLevel, storey = 300, slab?: number) => levelCeilings(own, house, storey, slab);
+
+  it('is the next floor up with something there, else the roof', () => {
+    const c = ctx(ground);
+    expect(say(ground, c, 1, 0)).toEqual([270, 270, "floor of 'Level 1 (Upstairs)'"]);
+    expect(say(ground, c, 0, 0)).toEqual([570, 570, "floor of 'Level 2'"]); // the hall
+    expect(say(ground, c, 3, 0)).toEqual([270, 270, 'roof']);                // the wing
+    expect(at(ground, c, 0, 2)).toBeNull();                                  // outside the house
+    expect(say(attic, ctx(attic), 0, 0)).toEqual([270, 870, 'roof']);
+  });
+
+  it('puts the ground over a cellar that reaches past the house', () => {
+    expect(say(cellar, ctx(cellar), 0, 1)).toEqual([270, -30, "floor of 'Level 0'"]);
+    const wide = level(-1, ['####', '####', '####']);
+    expect(say(wide, ctx(wide), 0, 2)).toEqual([300, 0, 'the ground']);
+    // Under an overhang there's still ground over it
+    const porch = [level(0, ['.###', '####', '..#.']), first, attic];
+    expect(say(wide, levelCeilings(wide, porch, 300), 0, 0)).toEqual([300, 0, 'the ground']);
+    expect(at(cellar, ctx(cellar), 0, 0)).toBeNull(); // no cellar there
+  });
+
+  it('follows the storey height and floor thicknesses', () => {
+    expect(say(ground, ctx(ground, 400), 1, 0)).toEqual([370, 370, "floor of 'Level 1 (Upstairs)'"]);
+    expect(say(ground, ctx(ground, 300, 0.5), 3, 0)).toEqual([250, 250, 'roof']);
+    const thick = [ground, level(1, ['####', '####', '####'], { properties: [{ name: 'slab', type: 'float', value: 1 }] })];
+    expect(say(ground, levelCeilings(ground, thick, 300), 1, 0)?.[0]).toBe(200);
+  });
+
+  it('takes heights from each level’s own floor', () => {
+    const raised = { ...first, patch: createPatch(first.map, 50) };
+    const stage = { ...ground, patch: createPatch(ground.map, 20) };
+    const c = levelCeilings(stage, [raised], 300);
+    expect(say(stage, c, 1, 0)).toEqual([300, 320, "floor of 'Level 1 (Upstairs)'"]);
+    expect(say(stage, c, 3, 0)).toEqual([270, 290, 'roof']);
+    expect(floorAt(raised.map, raised.patch, levelCeilings(raised, [], 300), 15, 5)).toBe(350);
+  });
+
+  it('lets ceiling shapes and the level’s headroom replace the roof, under the floor above', () => {
+    const shape = { id: 1, name: 'Vault', type: 'ceiling', x: 0, y: 0, polygon: [{ x: 20, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 20 }, { x: 20, y: 20 }], properties: [{ name: 'headroom', type: 'float', value: 5 }] } as unknown as TmjObject;
+    const own = level(0, ['####', '####', '####'], { objects: [shape], properties: [{ name: 'headroom', type: 'float', value: 2 }] });
+    const c = ctx(own);
+    expect(say(own, c, 3, 0)).toEqual([500, 500, "ceiling shape 'Vault'"]);
+    expect(say(own, c, 2, 0)?.[0]).toBe(270);
+    expect(say(own, c, 0, 2)).toEqual([200, 200, "this map's headroom"]);
+  });
+
+  it('shades a level without heights', () => {
+    const c = ctx(ground), grid = headroomGrid(ground.map, null, c, []);
+    expect(usualHeadroomCm(ground.map, c)).toBe(270); // so only the hall is shaded
+    expect([...grid.slice(0, 5)]).toEqual([570, 270, 270, 270, 570]);
+    expect(grid[8]).toBe(270); // outside the house
+  });
+});
+
+describe('buildings on a map', () => {
+  const plan: FloorPlan = { name: 'House', levels: [], outline: [{ outer: [[-2, -0.5], [2, -0.5], [2, 1.5], [-2, 1.5]], holes: [] }] };
+  const plans = new Map([['House', { plan, levels: house }]]);
+  const town = (rotation: number, mirror: boolean, name = '') => {
+    const copy = planCopy(plan, 5, { x: 100, y: 100 }, { plan: 'House', rotation, mirror })!;
+    return level(0, Array(20).fill('#'.repeat(20)), { mpu: 2, objects: [{ id: 7, name, visible: true, width: 0, height: 0, ...copy } as TmjObject] }).map;
+  };
+  /** The headroom at each cell of the house's top row, asked for on the map: 5 px a meter. */
+  const row = (map: TmjMap, spot: (east: number, north: number) => [number, number]) => {
+    const ctx = { ...NO_CEILING_CONTEXT, buildings: buildingsOn(map, 5, plans) };
+    return [-1.5, -0.5, 0.5, 1.5].map((e) => ceilingAtPixel(map, null, ctx, [], ...spot(e, 1))?.headroomCm ?? null);
+  };
+
+  it('have their ground floor’s headroom, turned and mirrored with them', () => {
+    // The outline's middle, (0, 0.5) on the plan, is at (100, 100)
+    expect(row(town(0, false), (e, n) => [100 + e * 5, 100 - (n - 0.5) * 5])).toEqual([570, 270, 270, 270]);
+    expect(row(town(0, true), (e, n) => [100 - e * 5, 100 - (n - 0.5) * 5])).toEqual([570, 270, 270, 270]);
+    expect(row(town(90, false), (e, n) => [100 + (n - 0.5) * 5, 100 + e * 5])).toEqual([570, 270, 270, 270]);
+    expect(row(town(0, false), (e) => [100 + e * 5, 60])).toEqual([null, null, null, null]);
+  });
+
+  it('stand on the ground at their middle', () => {
+    const map = town(0, false, 'The Old Hall'), ctx = { ...NO_CEILING_CONTEXT, buildings: buildingsOn(map, 5, plans) };
+    const ground = createPatch(map, 1000);
+    const c = ceilingAtPixel(map, ground, ctx, [], 97.5, 97.5)!;
+    expect([c.headroomCm, c.cm, describeCeiling(c)]).toEqual([270, 1270, "in 'The Old Hall', floor of 'Level 1 (Upstairs)'"]);
+    expect(describeCeiling(ceilingAtPixel(map, ground, ctx, [], 107.5, 97.5)!)).toBe("roof of 'The Old Hall'");
+    expect(buildingAt(ctx, 97.5, 97.5)!.building.centre).toEqual({ x: 100, y: 100 });
+    expect(buildingAt(ctx, 10, 10)).toBeNull();
+  });
+
+  it('are left out while their plan isn’t known', () => {
+    expect(buildingsOn(town(0, false), 5, new Map())).toEqual([]);
+  });
+});

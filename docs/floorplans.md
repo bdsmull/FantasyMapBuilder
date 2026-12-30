@@ -59,7 +59,8 @@ Every tool works on a level as on any map, including heights. Each level is cent
 
 Right-click a plan for (on a touch screen, press and hold it or tap its **⋯**):
 
-- **Edit…**: its name, its type and a label for each level ("Ground", "Upstairs", "Cellar").
+- **Edit…**: its name, its type, its [storey height](#heights-and-headroom) and a label for each
+  level ("Ground", "Upstairs", "Cellar").
   Renaming moves its folder, and its copies on maps follow; a level that's open stays open.
 - **Place on this map**: picks the Shapes tool, ready to place copies of it.
 - **Export…**: saves the plan as a file (see [below](#moving-floor-plans-between-world-sets)).
@@ -67,6 +68,33 @@ Right-click a plan for (on a touch screen, press and hold it or tap its **⋯**)
   used). Copies on maps keep their outlines, dashed, but there's nothing to open.
 
 **×37** beside a plan is how many copies it has on the world set's maps; hover over it to see which.
+
+### Heights and headroom
+
+Level 0's floor is on the ground, wherever a copy stands. The other levels are stacked by the plan's
+**storey height**, from one floor to the next: 3 m, unless you set another in **Edit…**. So level 1's
+floor is 3 m up, level 2's 6 m, and a cellar's 3 m down.
+
+A level doesn't need elevation. If you add some with the **Height** tool, 0 is **that level's own
+floor**: use it for steps, a stage or a sunken bath. It keeps its shape when the storey height
+changes or when you add a level in between.
+
+The **headroom** over a spot is up to the lowest of:
+
+- **The floor above:** of the next level up with something drawn there, less its floor thickness.
+  Leave cells empty on level 1 for a hall open to the floor of level 2.
+- **The roof**, where no higher level has anything drawn: one storey up, less a floor thickness. That's
+  the top floor, and any wing with fewer floors.
+- **The ground**, over the parts of a cellar that reach past the ground floor.
+
+A level's own headroom and [ceiling shapes](elevation.md#ceiling-mode) replace the roof, up to the
+floor above: a high vault, or a low passage. Drawing them needs elevation on the level.
+
+On a map, the headroom **inside a copy** is its ground floor's, turned and mirrored with it. The
+status bar and **Inspect** say so ("in 'House A', floor of 'Level 1'"), and Inspect gives the height
+of the ground it stands on: the map's elevation at the middle of the building. **Show → Headroom**
+shades buildings on maps. On a level it shades only what's lower or higher than an ordinary storey.
+All of this also works on maps without elevation. There, a ceiling's height is given above the ground.
 
 ### Moving floor plans between world sets
 
@@ -154,7 +182,8 @@ Upper levels may overhang level 0 (inside its size: see the note above); the out
 
 The Godot and Python [client libraries](world-coordinates.md#using-the-libraries) read the library
 and its copies: list a map's buildings, find which one a spot is in and where on its plan, and place
-a plan's doors, chests and other [prop locations](props.md) for each copy. A plan can become one
+a plan's doors, chests and other [prop locations](props.md) for each copy. They also give the storey
+height, and the spot whose ground a copy stands on. A plan can become one
 scene, with an instance for each copy.
 
 Every copy has its own **seed**, made of its map's name and its object ID, so each house can be

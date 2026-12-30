@@ -27,6 +27,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   In the Shapes tool, this map's own shapes stay whole and the more detailed versions of them show
   over them; other tools show one version in each place. A copy and its original meet one cell past
   the child map's edge, where the copy was cut off, and look like one shape.
+- **Heights and headroom in buildings** (issue #86, phase 5): a floor plan has a **storey height**
+  (3 m unless you set it in **Edit…**), which stacks its levels, so every room has a headroom: up to
+  the floor above, or the roof. The status bar and Inspect show it on a floor plan's levels, and on a
+  map inside its buildings, along with the ground a building stands on. **Show → Headroom** shades
+  both. None of it needs elevation; a level's elevation, if you add it, is measured from its own
+  floor. The client libraries (0.6.0) give a plan's `storey` and a copy's `ground_point`.
 - **Move floor plans between world sets** (issue #86, phase 4): **Import…** in the Floor plans section
   copies a plan, with its levels, heights, labels, props and tilesets, from another world set or a
   `.mapset` file. **Export…** in a plan's menu saves it as a small `.mapset` file of its own. When

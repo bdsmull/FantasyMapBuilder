@@ -57,7 +57,7 @@ import { useTerrainCheckStore } from '../store/terrainCheckStore';
 import type { TerrainMismatch } from '../utils/terrainMismatch';
 import { readSpots } from '../utils/spotHeights';
 import { readContours, contourPath } from '../utils/contours';
-import { readCeilings, ceilingPath, headroomGrid, mapHeadroomCm } from '../utils/ceilings';
+import { readCeilings, ceilingPath, headroomGrid, usualHeadroomCm } from '../utils/ceilings';
 import { readRegions, regionPath, regionHue, labelPoint } from '../utils/regions';
 import { outlinesOf, readShapes, shapeAt, withShapePoints } from '../utils/shapes';
 import type { RegionArea } from '../utils/regions';
@@ -236,8 +236,8 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
   const ceilingCtx = useCeilingContext();
   const headroom = useMemo(() => {
     const map = useMapStore.getState().mapData, h = useMapStore.getState().heights;
-    if (!store.elevationView.headroom || !map || !h) return null;
-    return { grid: headroomGrid(map, h, ceilingCtx, readCeilings(map)), own: mapHeadroomCm(map) };
+    if (!store.elevationView.headroom || !map || !(h || ceilingCtx.level || ceilingCtx.buildings)) return null;
+    return { grid: headroomGrid(map, h, ceilingCtx, readCeilings(map)), own: usualHeadroomCm(map, ceilingCtx) };
   }, [store.elevationView.headroom, store.heights, store.heightsRev, store.mapData?.layers, store.mapData?.properties, ceilingCtx]); // eslint-disable-line react-hooks/exhaustive-deps
   // A water body selection belongs to the open map and the Water tool's Lakes mode
   const waterMode = store.selectedTool === 'water' && viewWaterMode === 'lakes';

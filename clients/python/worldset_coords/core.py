@@ -33,6 +33,8 @@ FLOORPLANS_DIR = "floorplans"
 FLOORPLAN_SUFFIX = ".floorplan.json"
 FLOORPLAN_PROPERTY = "floorplan"
 MIRROR_PROPERTY = "mirror"
+#: From one level's floor to the next, in meters, when a floor plan doesn't say
+DEFAULT_STOREY = 3.0
 _LEVEL_RE = re.compile(r"^(.+)@(-?\d{1,3})$")
 #: Object types the editor gives other meanings: never prop locations.
 _NOT_LOCATION_TYPES = frozenset(("spot height", "water", WORLD_ORIGIN_TYPE, "contour", "ceiling"))
@@ -549,11 +551,14 @@ class FloorPlan:
     A floor plan of the world set's library. ``levels``: z -> label ('' for none), 0 the ground
     floor. ``outline``: level 0's filled cells in plan meters (east, north of the centre of level
     0), largest piece first; empty when level 0 is. ``type``: a shape type ('' for none).
+    ``storey``: meters from one level's floor to the next, so level z's is ``z * storey`` above the
+    ground the building stands on (``WorldSet.ground_point``).
     """
     name: str
     type: str
     levels: Dict[int, str]
     outline: List[OutlinePiece]
+    storey: float = DEFAULT_STOREY
 
 
 @dataclass(frozen=True)
@@ -950,7 +955,9 @@ class WorldSet:
     def _read_plan(name: str, data: dict) -> FloorPlan:
         def ring(points: list) -> List[Point]:
             return [(float(x), float(y)) for x, y in points]
+        storey = data.get("storeyM")
         return FloorPlan(
+            storey=float(storey) if _is_number(storey) and storey > 0 else DEFAULT_STOREY,
             name=name, type=str(data.get("type") or ""),
             levels={int(l["z"]): str(l.get("label") or "") for l in data.get("levels") or []},
             outline=[OutlinePiece(ring(p["outer"]), [ring(h) for h in p.get("holes") or []]) for p in data.get("outline") or []],
@@ -1014,6 +1021,16 @@ class WorldSet:
         dx, dy = wrap_delta(copy.world[0], x, circumference), y - copy.world[1]
         e = dx * c - dy * s
         return (-e if copy.mirror else e, dx * s + dy * c)
+
+    def ground_point(self, copy: PlanCopy) -> Optional[Point]:
+        """
+        The world point whose ground height a copy stands on: the middle of its outline's largest
+        piece. None if its map isn't placed. A copy whose plan is missing goes by its own corners.
+        """
+        plan = self.floor_plan(copy.plan)
+        ring = plan.outline[0].outer if plan and plan.outline else copy._corners
+        xs, ys = [p[0] for p in ring], [p[1] for p in ring]
+        return self.plan_to_world(copy, (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
 
     def copies_at(self, name: str, x: float, y: float) -> List[CopyAtPoint]:
         """

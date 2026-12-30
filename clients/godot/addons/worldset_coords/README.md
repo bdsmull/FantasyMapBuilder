@@ -74,17 +74,19 @@ for hit in ws.copies_at("nauram-town", w.x, w.y):          # the building a spot
 		ws.plan_to_cell(WorldSetCoords.level_name(hit.copy.plan, 0), hit.plan_point.x, hit.plan_point.y))
 ```
 
-`floor_plans()` lists the library, and `floor_plan(name)` gives a plan's `type`, `levels` and
-`outline`. A plan's coordinates are meters from the centre of its level 0, `x` east and `y` north.
+`floor_plans()` lists the library, and `floor_plan(name)` gives a plan's `type`, `levels`,
+`storey` and `outline`. A plan's coordinates are meters from the centre of its level 0, `x` east and `y` north.
 `plan_to_world` and `world_to_plan` convert them for one copy; `cell_to_plan`, `pixel_to_plan`,
 `plan_to_cell` and `plan_to_pixel` convert a level's cells and pixels.
 
 To make a scene for a plan and an instance for each copy, build the scene around the plan's origin
-(`x` = east, `z` = −north), then:
+(`x` = east, `z` = −north), with level `z`'s floor at `y = z * storey`, then:
 
 ```gdscript
 var house: Node3D = scenes[copy.plan].instantiate()
-house.position = Vector3(copy.world.x - near.x, 0.0, -(copy.world.y - near.y))   # near: a spot close by, to keep precision
+var stands = ws.ground_point(copy)                 # the ground under the middle of the building
+var ground := my_terrain_height(stands.x, stands.y)  # your game's own terrain
+house.position = Vector3(copy.world.x - near.x, ground, -(copy.world.y - near.y))   # near: a spot close by, to keep precision
 house.rotation.y = -deg_to_rad(copy.rotation)
 house.scale.x = -1.0 if copy.mirror else 1.0
 ```

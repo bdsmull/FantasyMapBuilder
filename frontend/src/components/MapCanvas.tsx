@@ -416,7 +416,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
               opacity: store.selectedTool === 'terrain' ? _WATER_ALPHA_PAINTING : 1,
             });
           }
-          if (headroom) renderHeadroomOverlay(c, map, headroom.grid, headroom.own, view.zoom, view.pan);
+          if (headroom) renderHeadroomOverlay(c, map, headroom.grid, headroom.own, view.zoom);
           if (!part) drawFeatures();
         },
       };

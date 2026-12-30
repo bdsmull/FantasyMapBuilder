@@ -11,13 +11,11 @@ import { headroomDifference } from '../utils/ceilings';
 export const HEADROOM_LOWER_COLOR = 'rgba(235, 120, 40, 0.38)';
 export const HEADROOM_HIGHER_COLOR = 'rgba(70, 150, 235, 0.38)';
 
-/** Shade the cells of `grid` (headroomGrid) whose headroom differs from `own` (cm, or null). */
+/** Shade the cells of `grid` (headroomGrid) whose headroom differs from `own` (cm, or null). Called inside the pan transform. */
 export function renderHeadroomOverlay(
-  ctx: CanvasRenderingContext2D, map: TmjMap, grid: Float64Array, own: number | null,
-  zoom: number, pan: { x: number; y: number },
+  ctx: CanvasRenderingContext2D, map: TmjMap, grid: Float64Array, own: number | null, zoom: number,
 ): void {
   ctx.save();
-  ctx.translate(pan.x, pan.y);
   const hex = map.orientation === 'hexagonal';
   const layout = hex ? hexLayout(map) : null;
   const polygon = layout ? hexPolygon(layout) : null;

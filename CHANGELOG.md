@@ -59,6 +59,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   map's line shows only inside its own map's area.
 
 ### Fixed
+- **Headroom shading drifted off the map**: panning moved it twice as far as the map, so it only
+  lined up until you panned or zoomed. It now stays on its cells.
 - **Merged tiles stay after an import** (issue #86): importing a map with **Merge** while another map
   using that tileset was open lost the added tiles when the open map was saved. Importing a map again
   after its tileset had grown by a merge could also mix up tiles of two tilesets.

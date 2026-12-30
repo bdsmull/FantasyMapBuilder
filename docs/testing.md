@@ -19,7 +19,7 @@ pytest
 pytest --cov=map_editor --cov=server --cov-report=term-missing
 ```
 
-**Frontend** (853 Vitest tests):
+**Frontend** (855 Vitest tests):
 
 ```bash
 cd frontend
@@ -89,7 +89,7 @@ branch cancels the run still in progress.
 | Elevation | `heightGrid`, `elevation`, `heightBrush`, `worldSurface`, `worldHeights`, `elevationFit`, `terrainHeights`, `heightGeneration`, `spotHeights`, `contours`, `water`, `streamTrace` |
 | Roads and rivers | `lines`, `crossScaleLines`, `lineFit` |
 | Regions and shapes across maps | `crossScaleRegions`, `crossScaleShapes`, `showGroups` |
-| Floor plans | `floorPlans`, `floorPlanLibrary`, `planCopies`, `planCeilings`, `floorPlanConformance` |
+| Floor plans | `floorPlans`, `floorPlanLibrary`, `planCopies`, `planCeilings`, `headroomOverlay`, `floorPlanConformance` |
 | Inspect | `inspect` |
 
 ---

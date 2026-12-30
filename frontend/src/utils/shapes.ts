@@ -1,16 +1,19 @@
 /**
  * Free shapes (#63): polygon objects drawn as areas (buildings, fields, yards, squares…),
  * as opposed to the polygons the editor gives a meaning of its own (regions, contours,
- * ceiling shapes). Read with their rotation applied, so tools work in map pixels.
+ * ceiling shapes). The Shapes tool edits ceiling shapes too, through `readToolShapes`; nothing else
+ * takes them for shapes (they aren't filled, or shown on other maps). Read with their rotation applied, so tools work in map pixels.
  */
 
 import type { TmjMap, TmjObject } from '../types/tmj';
 import { isObjectLayer } from '../types/tmj';
 import type { Pt } from './lines';
-import { CONTOUR_TYPE } from './lines';
-import { CEILING_TYPE, insideShape } from './ceilings';
+import { CONTOUR_TYPE, polygonPoints } from './lines';
+import { CEILING_TYPE, insideShape, isCeilingShape } from './ceilings';
 import { isRegion, regionShape, shapeArea } from './regions';
 import { WORLD_ORIGIN_TYPE } from './worldCoords';
+
+export { polygonPoints };
 
 /** A free shape: a polygon object, its corners in map pixels. */
 export interface FreeShape {
@@ -31,25 +34,13 @@ export const outlinesOf = (s: Pick<FreeShape, 'points' | 'pieces'>): Pt[][] => [
 export const inShape = (s: Pick<FreeShape, 'points' | 'pieces'>, x: number, y: number): boolean =>
   outlinesOf(s).some((ring) => insideShape(ring, x, y));
 
-/** Whether an object is a free shape: a polygon the editor gives no meaning of its own. */
 /** The layer new shapes go on when no other layer suits them. */
 export const SHAPE_LAYER = 'Shapes';
 
+/** Whether an object is a free shape: a polygon the editor gives no meaning of its own. */
 export function isFreeShape(o: TmjObject): boolean {
   return !!o.polygon && o.polygon.length >= 3
     && o.type !== CONTOUR_TYPE && o.type !== CEILING_TYPE && o.type !== WORLD_ORIGIN_TYPE && !isRegion(o);
-}
-
-/**
- * A polygon object's corners in map pixels. Tiled rotates an object about its position
- * (x, y), clockwise in degrees; the rotation is applied here.
- */
-export function polygonPoints(o: TmjObject): Pt[] {
-  const pts = o.polygon ?? [];
-  const deg = o.rotation ?? 0;
-  if (!deg) return pts.map((p) => ({ x: o.x + p.x, y: o.y + p.y }));
-  const a = (deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
-  return pts.map((p) => ({ x: o.x + p.x * c - p.y * s, y: o.y + p.x * s + p.y * c }));
 }
 
 /**
@@ -57,11 +48,23 @@ export function polygonPoints(o: TmjObject): Pt[] {
  * show: visible, on visible layers.
  */
 export function readShapes(map: TmjMap, shownOnly = true): FreeShape[] {
+  return _read(map, shownOnly, isFreeShape);
+}
+
+/** Whether the Shapes tool edits an object: a free shape, or a ceiling (#45). */
+export const isToolShape = (o: TmjObject): boolean => isFreeShape(o) || isCeilingShape(o);
+
+/** The shapes the Shapes tool selects and edits: as readShapes, with the ceilings. */
+export function readToolShapes(map: TmjMap, shownOnly = true): FreeShape[] {
+  return _read(map, shownOnly, isToolShape);
+}
+
+function _read(map: TmjMap, shownOnly: boolean, wanted: (o: TmjObject) => boolean): FreeShape[] {
   const out: FreeShape[] = [];
   map.layers.forEach((layer, layerIndex) => {
     if (!isObjectLayer(layer) || (shownOnly && !layer.visible)) return;
     for (const o of layer.objects) {
-      if (!isFreeShape(o) || (shownOnly && o.visible === false)) continue;
+      if (!wanted(o) || (shownOnly && o.visible === false)) continue;
       out.push({ id: o.id, layerIndex, name: o.name ?? '', type: o.type ?? '', points: polygonPoints(o), object: o });
     }
   });

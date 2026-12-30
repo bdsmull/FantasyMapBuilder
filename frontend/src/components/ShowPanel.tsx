@@ -8,7 +8,7 @@ import { resolveUnits } from '../data/mapScales';
 import { formatHeight, hasHeightsProperty, patchRange } from '../utils/heightGrid';
 import { defaultStreamSamples } from '../utils/flow';
 import { shownLines } from '../utils/lines';
-import { mapHeadroomCm, usualHeadroomCm } from '../utils/ceilings';
+import { hasHeadroom, mapHeadroomCm, usualHeadroomCm } from '../utils/ceilings';
 import { readRegions } from '../utils/regions';
 import { shownGhostRegions } from '../utils/crossScaleRegions';
 import { useCeilingContext } from './useCeilings';
@@ -156,7 +156,7 @@ export const ShowPanel: React.FC = () => {
       note={headroomOwn !== null ? `differs from ${formatHeight(headroomOwn, units)}` : 'under a ceiling'}
       title={headroomOwn !== null
         ? `Shade where the headroom isn't ${mapHeadroomCm(mapData) === null ? 'this level\'s usual' : 'this map\'s own'} ${formatHeight(headroomOwn, units)}: orange lower (a floor above, a low passage), blue higher (a tall hall)`
-        : 'Shade where there is a ceiling (a floor above, the ground, a ceiling shape, inside a building). Set a headroom for this map in the Height tool\'s Ceiling mode.'}
+        : 'Shade where there is a ceiling (a floor above, the ground, a ceiling shape, inside a building). Set a headroom for this map in the Height tool, or draw a ceiling with the Shapes tool.'}
       checked={elevationView.headroom} onChange={(v) => setElevationView({ headroom: v })}
     />
   );
@@ -220,7 +220,7 @@ export const ShowPanel: React.FC = () => {
                 ? 'Loading elevation…'
                 : 'No elevation on this map. The Height tool adds it; then its overlay, water and flow show here.'}
             </div>
-            {(ceilingCtx.level || ceilingCtx.buildings) && headroomRow}
+            {hasHeadroom(mapData, heights, ceilingCtx) && headroomRow}
           </>
         )}
       </ShowGroup>

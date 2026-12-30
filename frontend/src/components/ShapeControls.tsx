@@ -3,7 +3,7 @@ import { useMapStore } from '../store/mapStore';
 import { shownOverlays, useViewStore } from '../store/viewStore';
 import type { ShapeMode } from '../store/viewStore';
 import { isObjectLayer } from '../types/tmj';
-import { readShapes } from '../utils/shapes';
+import { readShapes, readToolShapes } from '../utils/shapes';
 import type { FreeShape } from '../utils/shapes';
 import { labelPoint } from '../utils/regions';
 import { objectColor } from '../canvas/canvasUtils';
@@ -14,7 +14,10 @@ import { useGhostShapes, useRelatedMaps, useShapesAcross } from './useAcrossMaps
 import { objectKey, refinedByIndex, refinesOf } from '../utils/crossScale';
 import { SHAPES } from '../utils/crossScaleShapes';
 import { useWorldSetStore } from '../store/worldSetStore';
-import { resolveMetersPerUnit } from '../data/mapScales';
+import { resolveMetersPerUnit, resolveUnits } from '../data/mapScales';
+import type { UnitSystem } from '../data/mapScales';
+import { CEILING_TYPE, HEADROOM_PROPERTY, ceilingHeadroomCm, ceilingProperties, shapeType } from '../utils/ceilings';
+import { formatHeight, parseHeightToCm } from '../utils/heightGrid';
 import { pixelsPerMeter } from '../utils/lines';
 import { levelMapName, parseLevelMapName } from '../utils/floorPlans';
 import { shownMirrored } from '../utils/mapHistory';
@@ -57,11 +60,25 @@ const _HINTS: Record<ShapeMode, string> = {
 /** A shape's name in the list: its own, else its type, else "Shape <id>". */
 const _label = (s: FreeShape) => s.name || planOf(s.object) || s.type || `Shape ${s.id}`;
 
+/** Ceilings are drawn as dashed outlines of this colour (MapCanvas). */
+const _CEILING_COLOR = '#8a5cc4';
+
 /** A small square in a shape type's colour. */
 const Swatch: React.FC<{ type: string }> = ({ type }) => (
-  <span style={{ display: 'inline-block', width: 10, height: 10, flex: '0 0 10px', background: objectColor(type), opacity: 0.8 }} />
+  <span style={{ display: 'inline-block', width: 10, height: 10, flex: '0 0 10px', background: type === CEILING_TYPE ? _CEILING_COLOR : objectColor(type), opacity: 0.8 }} />
 );
 
+/** A ceiling's headroom in the map's units; blank while it has none. */
+const HeadroomField: React.FC<{ cm: number | null; units: UnitSystem; commit: 'change' | 'live'; onChange: (cm: number, merge?: string) => void }> = ({ cm, units, commit, onChange }) => (
+  <label className="shape-field" title="From the floor up to this ceiling. The floor above, or the ground, stays the limit">
+    <span>Headroom</span>
+    <ValueField<number | null> value={cm} commit={commit} width={60} label="Headroom"
+      title="From the floor up to this ceiling" format={(v) => (v === null ? '' : formatHeight(v, units).replace(/ (m|ft)$/, '').replace(/,/g, ''))}
+      parse={(t) => { const v = parseHeightToCm(t, units); return v !== null && v > 0 ? v : null; }}
+      onChange={(v, merge) => { if (v !== null) onChange(v, merge); }} />
+    {units === 'imperial' ? 'ft' : 'm'}
+  </label>
+);
 
 /** Floor plan mode: the plan to place, or why none can be. */
 const PlanPicker: React.FC = () => {
@@ -242,12 +259,17 @@ export const ShapeControls: React.FC = () => {
   const selectedGhost = useViewStore((s) => s.selectedGhost);
   const { ghosts } = useShapesAcross();
   const others = useGhostShapes();
+  const newHeadroom = useViewStore((s) => s.newCeilingHeadroomCm);
+  const defaultUnits = useWorldSetStore((s) => s.activeWorldSet?.units);
   const { above, below } = shownOverlays(useViewStore()).shapes;
   if (!mapData) return null;
-  const all = readShapes(mapData, false);
-  const shown = new Set(readShapes(mapData).map((s) => s.id));
+  const all = readToolShapes(mapData, false);
+  const shown = new Set(readToolShapes(mapData).map((s) => s.id));
+  const units = resolveUnits(mapData, defaultUnits);
+  const newCeiling = shapeType(newType) === CEILING_TYPE;
   const selected = all.find((s) => s.id === selectedId && shown.has(s.id)) ?? null;
-  const types = [...new Set([...SHAPE_TYPES, ...all.map((s) => s.type).filter(Boolean)])].sort();
+  const ceiling = selected?.type === CEILING_TYPE;
+  const types = [...new Set([...SHAPE_TYPES, CEILING_TYPE, ...all.map((s) => s.type).filter(Boolean)])].sort();
   const layer = mapData.layers[activeLayerIndex];
   const byLayer = new Map<number, FreeShape[]>();
   for (const s of all) byLayer.set(s.layerIndex, [...(byLayer.get(s.layerIndex) ?? []), s]);
@@ -272,7 +294,13 @@ export const ShapeControls: React.FC = () => {
             <ChoiceField value={newType.trim()} options={types} label="Type for new shapes" none="None" newLabel="New type…" width={120}
               onChange={(t) => setNewType(t)} />
           </label>
-          {layer && !isObjectLayer(layer) && (
+          {newCeiling && (
+            <>
+              <HeadroomField cm={newHeadroom} units={units} commit="change" onChange={useViewStore.getState().setNewCeilingHeadroomCm} />
+              <div style={_note}>A ceiling sets the headroom inside it, such as a low passage or a tall hall. New ones go on the "Ceilings" layer.</div>
+            </>
+          )}
+          {!newCeiling && layer && !isObjectLayer(layer) && (
             <div style={{ ..._note, color: '#fbbf24' }}>
               The active layer "{layer.name}" is a tile layer, so new shapes go on the layer with the most shapes of their type, or a new "Shapes" layer. Pick an object layer to put them there instead.
             </div>
@@ -284,7 +312,7 @@ export const ShapeControls: React.FC = () => {
       {selected && planOf(selected.object) === null && (
         <div style={_section} key={selected.id}>
           <div style={{ color: '#aaa', marginBottom: 4 }}>
-            Selected shape · {selected.points.length} corners · {mapData.layers[selected.layerIndex]?.name}
+            Selected {ceiling ? 'ceiling' : 'shape'} · {selected.points.length} corners · {mapData.layers[selected.layerIndex]?.name}
           </div>
           <label className="shape-field">
             <span>Name</span>
@@ -298,9 +326,19 @@ export const ShapeControls: React.FC = () => {
               title="The shape's type: house, field, square… It sets the colour"
               onChange={(t, merge) => updateShape(selected.id, { type: t }, merge)} />
           </label>
-          <ShapeLinks shape={selected} />
-          <PropertiesEditor properties={selected.object.properties ?? []}
-            onChange={(properties, merge) => updateShape(selected.id, { properties }, merge)} />
+          {ceiling && (
+            <>
+              <HeadroomField cm={ceilingHeadroomCm(selected.object)} units={units} commit="live" onChange={(headroomCm, merge) => updateShape(selected.id, { headroomCm }, merge)} />
+              {ceilingHeadroomCm(selected.object) === null && <div style={{ ..._note, color: '#fbbf24' }}>Without a headroom it has no effect.</div>}
+            </>
+          )}
+          {!ceiling && <ShapeLinks shape={selected} />}
+          <PropertiesEditor properties={(selected.object.properties ?? []).filter((p) => !ceiling || p.name !== HEADROOM_PROPERTY)}
+            reserved={ceiling ? [HEADROOM_PROPERTY] : undefined}
+            onChange={(properties, merge) => {
+              const cm = ceiling ? ceilingHeadroomCm(selected.object) : null;
+              updateShape(selected.id, { properties: cm === null ? properties : ceilingProperties(properties, cm) }, merge);
+            }} />
           {mode === 'select' && <div style={_note}>Click a corner to select it.</div>}
           <DeleteCornerButton points={selected.points} min={MIN_SHAPE_CORNERS} noun="corner" shape="shape" remove={removeShapeCorner} />
           <button className="btn-danger" style={{ fontSize: 11 }} title="Delete this shape (Delete)"
@@ -316,7 +354,7 @@ export const ShapeControls: React.FC = () => {
           <details key={index} open={shapes.length <= _FOLD_OVER || shapes.some((s) => s.id === selectedId)}>
             <summary style={{ cursor: 'pointer', color: '#bbb' }}>{mapData.layers[index]?.name} <span style={{ color: '#777' }}>({shapes.length})</span></summary>
             {shapes.map((s) => {
-              const visible = shown.has(s.id);
+              const visible = shown.has(s.id), headroom = s.type === CEILING_TYPE ? ceilingHeadroomCm(s.object) : null;
               return (
                 <button key={s.id} className="layer-item"
                   style={{
@@ -331,6 +369,7 @@ export const ShapeControls: React.FC = () => {
                   <Swatch type={s.type} />
                   <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{_label(s)}</span>
                   {s.name && s.type && <span style={{ color: '#888', fontSize: 11 }}>{s.type}</span>}
+                  {headroom !== null && <span style={{ color: '#888', fontSize: 11 }}>↕ {formatHeight(headroom, units)}</span>}
                 </button>
               );
             })}

@@ -10,6 +10,7 @@ import type { LineKind } from '../data/lineClasses';
 import type { MapsShown } from '../utils/crossScale';
 import type { OpenTarget } from '../utils/navigation';
 import { parseLevelMapName } from '../utils/floorPlans';
+import { DEFAULT_CEILING_HEADROOM_CM } from '../utils/ceilings';
 
 /** What the Terrain tool does with a press: paint the selected tile, flood-fill, or erase. */
 export type TerrainMode = 'paint' | 'fill' | 'erase';
@@ -154,9 +155,6 @@ export interface ViewStore {
    */
   selectedContourId: number | null;
   selectContour: (id: number | null, point?: number | null) => void;
-  /** Height tool, Ceiling mode: the selected ceiling object (its point is `selectedPoint`). Drawing uses `draftLine` and `dragPoints`. */
-  selectedCeilingId: number | null;
-  selectCeiling: (id: number | null, point?: number | null) => void;
   /** Regions tool (#10): the selected region (its point is `selectedPoint`). Drawing uses `draftLine` and `dragPoints`. */
   selectedRegionId: number | null;
   selectRegion: (id: number | null, point?: number | null) => void;
@@ -171,6 +169,9 @@ export interface ViewStore {
   setShapeMode: (mode: ShapeMode) => void;
   newShapeType: string;
   setNewShapeType: (type: string) => void;
+  /** Shapes tool: the headroom new ceilings get, cm. */
+  newCeilingHeadroomCm: number;
+  setNewCeilingHeadroomCm: (cm: number) => void;
   /** Shapes tool: a shape being moved, turned or reshaped, as it is now (map pixels), or null. */
   shapeDrag: ShapeDrag | null;
   setShapeDrag: (drag: ShapeDrag | null) => void;
@@ -313,14 +314,14 @@ export const useViewStore = create<ViewStore>((set) => ({
   },
   selectedContourId: null,
   selectContour: (id, point = null) => set({ selectedContourId: id, selectedPoint: id === null ? null : point }),
-  selectedCeilingId: null,
-  selectCeiling: (id, point = null) => set({ selectedCeilingId: id, selectedPoint: id === null ? null : point }),
   selectedRegionId: null,
   selectRegion: (id, point = null) => set({ selectedRegionId: id, selectedPoint: id === null ? null : point }),
   selectedShapeId: null,
   selectShape: (id, point = null) => set({ selectedGhost: null, selectedShapeId: id, selectedPoint: id === null ? null : point }),
   shapeMode: 'select',
   setShapeMode: (mode) => set({ shapeMode: mode }),
+  newCeilingHeadroomCm: DEFAULT_CEILING_HEADROOM_CM,
+  setNewCeilingHeadroomCm: (cm) => set({ newCeilingHeadroomCm: cm }),
   newShapeType: _storedText(_SHAPE_TYPE_KEY, 'house'),
   setNewShapeType: (type) => {
     try { if (typeof localStorage !== 'undefined') localStorage.setItem(_SHAPE_TYPE_KEY, type); } catch { /* not stored */ }

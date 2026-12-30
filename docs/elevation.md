@@ -80,7 +80,7 @@ Select the **Height** tool (`2`). Its panel (right) has a **Brush** section:
 | Release | Remove protection from hand-set heights, without changing them |
 | Spot | Place spot heights instead of painting (see below) |
 | Contour | Draw contour lines instead of painting (see below) |
-| Ceiling | Set this level's headroom and draw ceiling shapes (see [Ceilings](#ceilings)) |
+| Ceiling | Set this level's headroom and floor thickness (see [Ceilings](#ceilings)) |
 
 **Radius** is in cells. Each press-drag-release stroke is one undo step. Right-click picks the
 height under the pointer as the Set target (in Spot and Contour modes, as the height for new
@@ -379,26 +379,32 @@ own inside, from their levels. A floor plan's levels are stacked by their height
 top one.
 
 **Floor thickness** is set for the whole world set in **File → World Sets…** (0.3 m unless set).
-A map's own, in its Ceiling mode panel, overrides it: it's the thickness under that map's floor.
+A map's own, in the Height tool's Ceiling panel, overrides it: it's the thickness under that map's floor.
 
-### Ceiling mode
+### The whole map's headroom
 
-The Height tool's **Ceiling** mode panel shows the level and what's above it, and sets:
+The Height tool's **Ceiling** panel shows the level and what's above it, and sets:
 
 | Setting | Effect |
 |---|---|
-| This map's headroom | Headroom wherever no ceiling shape sets one. Blank: none |
+| Whole map's headroom | Headroom wherever no ceiling shape sets one. Blank: none |
 | Floor thickness | Thickness of this map's floor, for the level below. Blank: the world set's |
-| New shapes: headroom | Headroom inside shapes you draw next |
 
-Click the map to start a **ceiling shape**, click to add corners, and click the first corner
-(or double-click, or press `Enter`) to close it. `Esc` cancels; `Backspace` removes the last
-corner. Click a shape's outline to select it: rename it, change its headroom, drag its corners,
-drag a side's midpoint to add one. To remove a corner, click it, then **Delete corner** in the
-panel or `Delete`. The button is greyed out until a corner is selected and the shape has more
-than three. `Delete` with no corner selected, or **Delete shape**, removes the whole shape. A
-shape's headroom can be lower than the map's (a low passage) or higher (a tall hall), but never
-above the floor over it. Each change is one undo step.
+On a map with elevation it's one of the brush buttons; on a map without, it's a section of its own.
+
+### Ceiling shapes
+
+For one room, passage or hall, draw a **ceiling** with the [Shapes](shapes.md) tool: choose the type
+**ceiling**, set the **Headroom**, and drag out a **Rectangle** or click the corners of a **Polygon**.
+**Draw a ceiling in Shapes** in the Ceiling panel takes you there, set up to draw one.
+
+A ceiling is selected, moved, turned, reshaped, renamed and deleted like any other shape, and its
+headroom changes as you type. It shows as a dashed purple outline with its headroom, and goes on a
+**Ceilings** layer. Its headroom can be lower than the map's (a low passage) or higher (a tall hall),
+but never above the floor over it.
+
+**Without elevation** the map's own headroom and ceiling shapes still count. The levels above and the
+ground don't, except on a floor plan's levels, since how the floors lie to each other isn't known.
 
 ### Seeing headroom
 

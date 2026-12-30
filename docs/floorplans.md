@@ -95,8 +95,9 @@ The **headroom** over a spot is up to the lowest of:
   That's the top floor, and any wing with fewer floors.
 - **The ground**, less a floor thickness, over the parts of a cellar that reach past the ground floor.
 
-A level's own headroom and [ceiling shapes](elevation.md#ceiling-mode) replace the roof, up to the
-floor above: a high vault, or a low passage. Drawing them needs elevation on the level.
+A level's own headroom and [ceiling shapes](elevation.md#ceiling-shapes) replace the roof, up to the
+floor above: a high vault, or a low passage. To lower the ceiling of one room, draw a shape of type
+**ceiling** over it with the Shapes tool. It needs no elevation.
 
 On a map, the headroom **inside a copy** is its ground floor's, turned and mirrored with it. The
 status bar and **Inspect** say so ("in 'House A', floor of 'Level 1'"), and Inspect gives the height

@@ -260,7 +260,7 @@ label.show-group-header:hover { color: #ccc; }
 .shape-controls, .point-controls { padding: 6px 8px; font-size: 12px; }
 .shape-controls input[type="text"], .point-controls input[type="text"], .point-controls select { padding: 2px 4px; font-size: 12px; }
 .shape-field { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
-.shape-field > span:first-child { width: 36px; color: #bbb; }
+.shape-field > span:first-child { min-width: 36px; color: #bbb; }
 .point-controls .shape-field > span:first-child { width: 58px; }
 .prop-row { display: flex; align-items: center; gap: 4px; margin-bottom: 2px; }
 .prop-row > span { width: max(70px, 30%); flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #bbb; }
@@ -801,3 +801,10 @@ button { cursor: pointer; }
 /* Prop Kinds dialog: a compact table */
 .prop-kinds-dialog .tileset-table th, .prop-kinds-dialog .tileset-table td { padding: 3px 4px; }
 .prop-kinds-dialog .tileset-table td .btn-small + .btn-small { margin-left: 2px; }
+
+/* Height tool, Ceiling: where to set the ceiling over part of the map */
+.ceiling-note {
+  border-top: 1px solid #333;
+  padding-top: 6px;
+  color: #aaa;
+}

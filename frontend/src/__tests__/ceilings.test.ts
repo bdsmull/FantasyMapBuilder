@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
-  ceilingAt, ceilingAtPixel, headroomGrid, headroomDifference, readCeilings, slabCm, mapHeadroomCm,
+  ceilingAt, ceilingAtPixel, hasHeadroom, headroomGrid, headroomDifference, readCeilings, slabCm, mapHeadroomCm,
   ceilingShape, ceilingProperties, withLengthProperty, NO_CEILING_CONTEXT, OPEN_SKY, DEFAULT_SLAB_CM, CEILING_TYPE,
 } from '../utils/ceilings';
 import type { CeilingContext, CeilingArea } from '../utils/ceilings';
@@ -9,7 +9,8 @@ import { createPatch } from '../utils/heightGrid';
 import { useMapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
 import { heightTool } from '../tools/heightTool';
-import { ceilingKey, removeCeilingCorner } from '../tools/ceilingMode';
+import { removeShapeCorner, shapeKey, shapeTool } from '../tools/shapeTool';
+import { readShapes, readToolShapes } from '../utils/shapes';
 import type { TmjMap, TmjObjectLayer } from '../types/tmj';
 
 const square = (w = 10, h = 10, extra: Partial<TmjMap> = {}): TmjMap => ({
@@ -155,7 +156,26 @@ describe('headroom grid and differences', () => {
   });
 });
 
-describe('Ceiling mode', () => {
+describe('ceilings without heights', () => {
+  const area: CeilingArea = { id: 1, layerIndex: 0, name: '', points: [{ x: 0, y: 0 }, { x: 32, y: 0 }, { x: 32, y: 32 }, { x: 0, y: 32 }], headroomCm: 150 };
+
+  it('count on their own: how the floor lies to other maps is not known', () => {
+    const m = square();
+    expect(ceilingAtPixel(m, null, NO_CEILING_CONTEXT, [area], 16, 16)).toEqual({ cm: 150, headroomCm: 150, source: 'object', name: '' });
+    expect(ceilingAtPixel(m, null, NO_CEILING_CONTEXT, [area], 80, 80)).toBeNull();
+    const own = { ...m, properties: withLengthProperty(undefined, 'headroom', 300) };
+    expect(ceilingAtPixel(own, null, NO_CEILING_CONTEXT, [area], 80, 80)).toMatchObject({ headroomCm: 300, source: 'map' });
+  });
+
+  it('are enough for a map to have headroom to show', () => {
+    const m = square();
+    expect(hasHeadroom(m, null, NO_CEILING_CONTEXT)).toBe(false);
+    expect(hasHeadroom(m, createPatch(m, 0), NO_CEILING_CONTEXT)).toBe(true);
+    expect(hasHeadroom({ ...m, properties: withLengthProperty(undefined, 'headroom', 300) }, null, NO_CEILING_CONTEXT)).toBe(true);
+  });
+});
+
+describe('ceilings in the Shapes tool', () => {
   const s = () => useMapStore.getState();
   const v = () => useViewStore.getState();
   let clock = 0;
@@ -163,73 +183,113 @@ describe('Ceiling mode', () => {
     clock += 1000; // far apart in time: not a double-click
     const now = Date.now;
     Date.now = () => clock;
-    heightTool.onPress(0, 0, s(), { x, y });
-    heightTool.onRelease(s());
+    shapeTool.onPress(0, 0, s(), { x, y });
+    shapeTool.onRelease(s());
     Date.now = now;
   };
+  const drag = (from: [number, number], to: [number, number]) => {
+    shapeTool.onPress(0, 0, s(), { x: from[0], y: from[1] });
+    shapeTool.onDrag(0, 0, s(), { x: to[0], y: to[1] });
+    shapeTool.onRelease(s());
+  };
+  const box = [{ x: 10, y: 10 }, { x: 100, y: 10 }, { x: 100, y: 100 }, { x: 10, y: 100 }];
+  const ceilings = () => readCeilings(s().mapData!);
+  const object = (id: number) => readToolShapes(s().mapData!, false).find((c) => c.id === id)!.object;
   beforeEach(() => {
-    s().loadMap(square(), 'm', 'ws');
-    s().setHeights(createPatch(square(), 0));
+    const ground = { type: 'tilelayer' as const, id: 1, name: 'Ground', visible: true, opacity: 1, offsetx: 0, offsety: 0, width: 10, height: 10, data: Array<number>(100).fill(0) };
+    s().loadMap(square(10, 10, { nextlayerid: 2, layers: [ground] }), 'm', 'ws'); // without heights: none are needed
     s().setZoom(1);
-    s().setHeightBrush({ mode: 'ceiling', ceilingHeadroomCm: 180 });
+    v().setNewShapeType('ceiling');
+    v().setNewCeilingHeadroomCm(180);
+    v().setShapeMode('select');
     v().setDraftLine(null);
-    v().selectCeiling(null);
+    v().selectShape(null);
   });
 
-  it('draws a closed shape with the panel\'s headroom (one undo step), and Enter closes one too', () => {
+  it('are drawn as rectangles or polygons, on their own layer, with the panel\'s headroom', () => {
+    v().setShapeMode('rectangle');
+    drag([10, 10], [100, 60]);
+    expect(ceilings()).toHaveLength(1);
+    expect(ceilings()[0]).toMatchObject({ headroomCm: 180, points: [{ x: 10, y: 10 }, { x: 100, y: 10 }, { x: 100, y: 60 }, { x: 10, y: 60 }] });
+    expect(v().selectedShapeId).toBe(ceilings()[0].id);
+    expect(s().mapData!.layers.filter((l) => l.name === 'Ceilings')).toHaveLength(1);
+    s().undo();
+    expect(ceilings()).toHaveLength(0);
+
+    v().setShapeMode('polygon');
     click(10, 10); click(100, 10); click(100, 100);
     click(12, 11); // on the first corner
-    const [shape] = readCeilings(s().mapData!);
-    expect(shape).toMatchObject({ headroomCm: 180 });
-    expect(shape.points).toHaveLength(3);
-    expect(v().selectedCeilingId).toBe(shape.id);
-    expect(s().mapData!.layers.find((l) => l.name === 'Ceilings')).toBeTruthy();
-    s().undo();
-    expect(readCeilings(s().mapData!)).toHaveLength(0);
-
-    v().selectCeiling(null);
-    click(20, 20); click(60, 20); click(60, 60);
-    ceilingKey('Enter', s());
-    expect(readCeilings(s().mapData!)).toHaveLength(1);
+    expect(ceilings()[0].points).toHaveLength(3);
+    expect(s().mapData!.layers.some((l) => l.name === 'Shapes')).toBe(false);
   });
 
-  it('a click inside a shape starts a new one; its outline selects it', () => {
-    const id = s().addCeiling([{ x: 0, y: 0 }, { x: 160, y: 0 }, { x: 160, y: 160 }, { x: 0, y: 160 }], 300)!;
-    click(80, 80);
-    expect(v().draftLine).toHaveLength(1);
-    ceilingKey('Escape', s());
-    click(80, 2);
-    expect(v().selectedCeilingId).toBe(id);
+  it('are selected, moved, reshaped and deleted like other shapes', () => {
+    const id = s().addCeiling(box, 300)!;
+    click(50, 50); // anywhere inside
+    expect(v().selectedShapeId).toBe(id);
+    drag([50, 50], [60, 70]);
+    expect(ceilings()[0]).toMatchObject({ headroomCm: 300, points: box.map((p) => ({ x: p.x + 10, y: p.y + 20 })) });
+    drag([110, 120], [120, 130]); // a corner
+    expect(ceilings()[0].points[2]).toEqual({ x: 120, y: 130 });
+    v().selectShape(id, 0);
+    expect(removeShapeCorner(s())).toBe(true);
+    expect(ceilings()[0].points).toHaveLength(3);
+    v().selectShape(id, 0);
+    expect(removeShapeCorner(s())).toBe(false); // three corners: it stays whole
+    v().selectShape(id, null);
+    shapeKey('Delete', s());
+    expect(ceilings()).toHaveLength(0);
   });
 
-  it('drag a corner, delete a corner, then the shape; edit the headroom', () => {
-    const id = s().addCeiling([{ x: 10, y: 10 }, { x: 100, y: 10 }, { x: 100, y: 100 }, { x: 10, y: 100 }], 300)!;
-    v().selectCeiling(id);
-    heightTool.onPress(0, 0, s(), { x: 100, y: 100 });
-    heightTool.onDrag(0, 0, s(), { x: 120, y: 120 });
+  it('take a new headroom, keeping other properties', () => {
+    const id = s().addCeiling(box, 300)!;
+    s().updateShape(id, { properties: [...object(id).properties!, { name: 'beams', type: 'string', value: 'oak' }] });
+    s().updateShape(id, { headroomCm: 150, name: 'Treasury' });
+    expect(ceilings()[0]).toMatchObject({ headroomCm: 150, name: 'Treasury' });
+    expect(object(id).properties).toContainEqual({ name: 'beams', type: 'string', value: 'oak' });
+    s().updateShape(id, { headroomCm: 0 }); // not a headroom
+    expect(ceilings()[0].headroomCm).toBe(150);
+  });
+
+  it('a shape becomes one with its type, and back', () => {
+    const id = s().addShape(box, { name: 'Nook', type: 'house' })!;
+    s().updateShape(id, { type: ' Ceiling ' }); // however it's typed
+    expect(ceilings()).toMatchObject([{ id, name: 'Nook', headroomCm: 200 }]);
+    expect(readShapes(s().mapData!)).toHaveLength(0);
+    s().updateShape(id, { type: 'house' });
+    expect(ceilings()).toHaveLength(0);
+    expect(object(id)).toMatchObject({ type: 'house' });
+    expect(object(id).properties).toBeUndefined();
+  });
+
+  it('one without a headroom (from Tiled) has no effect, but can be selected and given one', () => {
+    const id = s().addCeiling(box, 300)!;
+    s().updateShape(id, { properties: [] });
+    expect(ceilings()).toHaveLength(0);
+    v().selectShape(null);
+    click(50, 50);
+    expect(v().selectedShapeId).toBe(id);
+    s().updateShape(id, { headroomCm: 250 });
+    expect(ceilings()[0].headroomCm).toBe(250);
+  });
+
+  it('one turned in Tiled covers what it shows', () => {
+    const id = s().addCeiling([{ x: 50, y: 50 }, { x: 90, y: 50 }, { x: 90, y: 60 }, { x: 50, y: 60 }], 300)!;
+    const m = s().mapData!;
+    const turned = { ...m, layers: m.layers.map((l) => (l.type === 'objectgroup' ? { ...l, objects: l.objects.map((o) => (o.id === id ? { ...o, rotation: 90 } : o)) } : l)) } as TmjMap;
+    const at = (x: number, y: number) => ceilingAt(turned, 0, NO_CEILING_CONTEXT, readCeilings(turned), null, x, y)?.headroomCm ?? null;
+    expect([at(45, 80), at(80, 55)]).toEqual([300, null]);
+  });
+
+  it('the Height tool\'s Ceiling mode only has the map\'s own settings', () => {
+    s().setHeights(createPatch(square(), 0));
+    s().setHeightBrush({ mode: 'ceiling' });
+    const before = s().mapData, heights = s().heights;
+    heightTool.onPress(0, 0, s(), { x: 50, y: 50 });
     heightTool.onRelease(s());
-    expect(readCeilings(s().mapData!)[0].points[2]).toEqual({ x: 120, y: 120 });
-    s().updateCeiling(id, { headroomCm: 450, name: 'Hall' });
-    expect(readCeilings(s().mapData!)[0]).toMatchObject({ headroomCm: 450, name: 'Hall' });
-    v().selectCeiling(id, 0);
-    ceilingKey('Delete', s());
-    expect(readCeilings(s().mapData!)[0].points).toHaveLength(3);
-    ceilingKey('Delete', s()); // no corner selected: the whole shape
-    expect(readCeilings(s().mapData!)).toHaveLength(0);
-  });
-
-  it('Delete corner: only with a corner selected and more than three corners', () => {
-    const id = s().addCeiling([{ x: 10, y: 10 }, { x: 100, y: 10 }, { x: 100, y: 100 }, { x: 10, y: 100 }], 300)!;
-    v().selectCeiling(id);
-    expect(removeCeilingCorner(s())).toBe(false);
-    v().selectCeiling(id, 2);
-    expect(removeCeilingCorner(s())).toBe(true);
-    expect(readCeilings(s().mapData!)[0].points).toEqual([{ x: 10, y: 10 }, { x: 100, y: 10 }, { x: 10, y: 100 }]);
-    expect(v().selectedCeilingId).toBe(id);
-    expect(v().selectedPoint).toBeNull();
-    v().selectCeiling(id, 0);
-    expect(removeCeilingCorner(s())).toBe(false); // three corners: the shape stays whole
-    expect(readCeilings(s().mapData!)).toHaveLength(1);
+    expect(s().mapData).toBe(before);
+    expect(s().heights).toBe(heights);
+    expect(v().draftLine).toBeNull();
   });
 
   it('the map\'s headroom and slab are map properties', () => {

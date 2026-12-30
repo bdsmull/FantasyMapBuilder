@@ -5,8 +5,8 @@ square, a bridge. It's one object you can select, move, turn and reshape, with a
 and properties, unlike a patch of painted cells. The ground stays painted underneath it.
 
 Shapes are stored as standard Tiled polygon objects, so maps stay Tiled-compatible. Every
-polygon on a map counts as a shape except regions, contours and ceilings, which have tools of
-their own.
+polygon on a map counts as a shape except regions and contours, which have tools of their own, and
+[ceilings](#ceilings), which are drawn here but set the headroom instead of covering the ground.
 
 ---
 
@@ -27,6 +27,16 @@ in the panel. The mode stays on, ready for the next shape; `Esc` goes back to **
 **Which layer:** a new shape goes on the active layer if it's an object layer. If a tile layer
 is active, it joins the object layer that already has the most shapes of its type (houses go
 with the houses), or a new **Shapes** layer.
+
+### Ceilings
+
+A shape of type **ceiling** sets the headroom inside it: a dropped ceiling over a cramped room, a low
+passage, a tall hall. Choose the type, set the **Headroom**, and draw it. It's a dashed purple outline
+with the headroom written on it, on a **Ceilings** layer whichever layer is active. Edit it like any
+other shape, below. Giving another shape the type **ceiling** makes it one, 2 m high until you change
+it. See [Ceilings](elevation.md#ceilings) for what else sets the headroom.
+
+Ceilings aren't shown on the maps above and below.
 
 ---
 

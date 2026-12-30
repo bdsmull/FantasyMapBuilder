@@ -79,7 +79,7 @@ FantasyMapBuilder/
 │   ├── canvas/                  # tileRenderer, hexRenderer, hexGeometry, elevationOverlay,
 │   │                            # waterOverlay, lineRenderer, ghostRenderer (other maps' lines, regions, shapes), locationRenderer, copyRenderer, footprintOverlay, mirrorView, canvasUtils
 │   ├── tools/                   # inspect, terrain (paint / fill / erase), height, water,
-│   │                            # line (roads, rivers), point, region, shape; shapeEditor (closed shapes)
+│   │                            # line (roads, rivers), point, region, shape (with ceilings); shapeEditor (closed shapes)
 │   ├── utils/                   # heightGrid, heightBrush, terrainHeights, heightGeneration,
 │   │                            # spotHeights, contours, surfaceFit, water, flow, carve, elevationFit,
 │   │                            # worldSurface, worldHeights, worldSetUtils, worldWrap, ceilings, regions, shapes, locations, locationChoice, toolLayers, heightmap, floorPlans, planCopies, planCoords, planCeilings, floorPlanLibrary, planCopies, blankMap,

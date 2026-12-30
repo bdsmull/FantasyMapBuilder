@@ -24,7 +24,7 @@ import { isObjectLayer, isTileLayer } from '../types/tmj';
 import type { HeightPatch } from './heightGrid';
 import { heightAt } from './heightGrid';
 import type { Pt } from './lines';
-import { nearestOnLine } from './lines';
+import { polygonPoints } from './lines';
 import type { ChildPlacement } from './worldSurface';
 import { reachShifts } from './worldWrap';
 import { pixelToCell, cellToPixel } from './worldSurface';
@@ -93,9 +93,21 @@ export interface CeilingArea {
   headroomCm: number;
 }
 
-/** Whether an object is a ceiling object (a polygon of type "ceiling" with a headroom). */
-export function isCeiling(o: TmjObject): boolean {
-  return o.type === CEILING_TYPE && (o.polygon?.length ?? 0) >= 3 && (_num(o.properties, HEADROOM_PROPERTY) ?? 0) > 0;
+/** Whether an object is a ceiling as drawn: a polygon of type "ceiling", with a headroom or not yet. */
+export function isCeilingShape(o: TmjObject): boolean {
+  return o.type === CEILING_TYPE && (o.polygon?.length ?? 0) >= 3;
+}
+
+/** A ceiling object's headroom, cm; null when it has none (it then has no effect). */
+export function ceilingHeadroomCm(o: TmjObject): number | null {
+  const m = _num(o.properties, HEADROOM_PROPERTY);
+  return m !== null && m > 0 ? Math.round(m * 100) : null;
+}
+
+/** A shape's type as stored: trimmed, and "ceiling" however it's capitalized, since that one has a meaning. */
+export function shapeType(type: string): string {
+  const t = type.trim();
+  return t.toLowerCase() === CEILING_TYPE ? CEILING_TYPE : t;
 }
 
 /** All ceiling objects on the map, from every object layer. */
@@ -104,11 +116,12 @@ export function readCeilings(map: TmjMap): CeilingArea[] {
   map.layers.forEach((layer, layerIndex) => {
     if (!isObjectLayer(layer)) return;
     for (const o of layer.objects) {
-      if (!isCeiling(o)) continue;
+      const headroomCm = isCeilingShape(o) ? ceilingHeadroomCm(o) : null;
+      if (headroomCm === null) continue;
       out.push({
         id: o.id, layerIndex, name: o.name,
-        points: o.polygon!.map((p) => ({ x: o.x + p.x, y: o.y + p.y })),
-        headroomCm: Math.round(_num(o.properties, HEADROOM_PROPERTY)! * 100),
+        points: polygonPoints(o),
+        headroomCm,
       });
     }
   });
@@ -139,17 +152,6 @@ export function insideShape(points: Pt[], x: number, y: number): boolean {
 /** The outline as drawn (back to the first point). */
 export function ceilingPath(area: Pick<CeilingArea, 'points'>): Pt[] {
   return area.points.length > 2 ? [...area.points, area.points[0]] : area.points;
-}
-
-/**
- * The topmost ceiling object whose outline is within `radius` of (x, y), or null. Only
- * the outline counts, so a new shape can be started inside another.
- */
-export function ceilingAreaAt(areas: CeilingArea[], x: number, y: number, radius: number): CeilingArea | null {
-  for (let i = areas.length - 1; i >= 0; i--) {
-    if (nearestOnLine(ceilingPath(areas[i]), x, y).d <= radius) return areas[i];
-  }
-  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -339,7 +341,13 @@ export function ceilingAtPixel(
     return inside.ceiling && { ...inside.ceiling, cm: inside.ceiling.cm + (patch ? heightAt(map, patch, centre.x, centre.y) : 0) };
   }
   const floor = floorAt(map, patch, ctx, x, y);
-  return floor === null ? null : ceilingAt(map, floor, ctx, areas, own, x, y);
+  // Without heights, how the floor lies to other maps isn't known: only this map's own ceilings count
+  return floor === null ? ceilingAt(map, 0, NO_CEILING_CONTEXT, areas, own, x, y) : ceilingAt(map, floor, ctx, areas, own, x, y);
+}
+
+/** Whether a map has any headroom to show: heights (levels above, the ground), a floor plan's levels, buildings, or ceilings of its own. */
+export function hasHeadroom(map: TmjMap, patch: HeightPatch | null, ctx: CeilingContext): boolean {
+  return patch !== null || !!ctx.level || !!ctx.buildings || mapHeadroomCm(map) !== null || readCeilings(map).length > 0;
 }
 
 /**

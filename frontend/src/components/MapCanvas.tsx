@@ -57,9 +57,9 @@ import { useTerrainCheckStore } from '../store/terrainCheckStore';
 import type { TerrainMismatch } from '../utils/terrainMismatch';
 import { readSpots } from '../utils/spotHeights';
 import { readContours, contourPath } from '../utils/contours';
-import { readCeilings, ceilingPath, headroomGrid, usualHeadroomCm } from '../utils/ceilings';
+import { readCeilings, ceilingPath, hasHeadroom, headroomGrid, usualHeadroomCm } from '../utils/ceilings';
 import { readRegions, regionPath, regionHue, labelPoint } from '../utils/regions';
-import { outlinesOf, readShapes, shapeAt, withShapePoints } from '../utils/shapes';
+import { outlinesOf, readShapes, readToolShapes, shapeAt, withShapePoints } from '../utils/shapes';
 import type { RegionArea } from '../utils/regions';
 import { renderHeadroomOverlay } from '../canvas/headroomOverlay';
 import { useCeilingContext } from './useCeilings';
@@ -174,7 +174,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
   const selectedObjectId = useViewStore((s) => s.selectedObjectId);
   // Lakes, the sea, and (when shown) streams and hollows
   const waterView = useWaterView();
-  const { selectedLineId, selectedContourId, selectedCeilingId, selectedRegionId, showRegions, selectedPoint, draftLine, dragPoints, selectedGhost, showLines, showSymbols, openMapRequest, originDrag, pointDrag, selectedShapeId, shapeDrag, shapeMode, sampleRoll } = useViewStore();
+  const { selectedLineId, selectedContourId, selectedRegionId, showRegions, selectedPoint, draftLine, dragPoints, selectedGhost, showLines, showSymbols, openMapRequest, originDrag, pointDrag, selectedShapeId, shapeDrag, shapeMode, sampleRoll } = useViewStore();
   // A floor plan level opened from a mirrored copy is drawn mirrored (#108)
   const mirrored = planShownMirrored(useViewStore(), store.mapName);
   // What the Show panel draws from the maps above and below (#82), after its group checkboxes
@@ -208,20 +208,12 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     if (!contourMode && v.draftLine && !lineDrawing) v.setDraftLine(null);
     v.setDragPoints(null);
   }, [store.mapName, store.mapWorldSet, contourMode]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Ceiling selection and drafts belong to the open map and the Height tool's Ceiling mode
-  const ceilingMode = store.selectedTool === 'height' && store.heightBrush.mode === 'ceiling';
-  useEffect(() => {
-    const v = useViewStore.getState();
-    v.selectCeiling(null);
-    if (!ceilingMode && !contourMode && v.draftLine && !lineDrawing) v.setDraftLine(null);
-    v.setDragPoints(null);
-  }, [store.mapName, store.mapWorldSet, ceilingMode]); // eslint-disable-line react-hooks/exhaustive-deps
   // Region selection and drafts belong to the open map and the Regions tool
   const regionsMode = store.selectedTool === 'regions';
   useEffect(() => {
     const v = useViewStore.getState();
     v.selectRegion(null);
-    if (!regionsMode && !ceilingMode && !contourMode && v.draftLine && !lineDrawing) v.setDraftLine(null);
+    if (!regionsMode && !contourMode && v.draftLine && !lineDrawing) v.setDraftLine(null);
     v.setDragPoints(null);
   }, [store.mapName, store.mapWorldSet, regionsMode]); // eslint-disable-line react-hooks/exhaustive-deps
   // Shape selection, drafts and drags belong to the open map and the Shapes tool (#63)
@@ -230,13 +222,13 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     const v = useViewStore.getState();
     v.selectShape(null);
     v.setShapeDrag(null);
-    if (!shapesMode && v.draftLine && !regionsMode && !ceilingMode && !contourMode && !lineDrawing) v.setDraftLine(null);
+    if (!shapesMode && v.draftLine && !regionsMode && !contourMode && !lineDrawing) v.setDraftLine(null);
   }, [store.mapName, store.mapWorldSet, shapesMode]); // eslint-disable-line react-hooks/exhaustive-deps
   // Headroom overlay: recomputed when the heights are committed, ceilings or levels above change
   const ceilingCtx = useCeilingContext();
   const headroom = useMemo(() => {
     const map = useMapStore.getState().mapData, h = useMapStore.getState().heights;
-    if (!store.elevationView.headroom || !map || !(h || ceilingCtx.level || ceilingCtx.buildings)) return null;
+    if (!store.elevationView.headroom || !map || !hasHeadroom(map, h, ceilingCtx)) return null;
     return { grid: headroomGrid(map, h, ceilingCtx, readCeilings(map)), own: usualHeadroomCm(map, ceilingCtx) };
   }, [store.elevationView.headroom, store.heights, store.heightsRev, store.mapData?.layers, store.mapData?.properties, ceilingCtx]); // eslint-disable-line react-hooks/exhaustive-deps
   // A water body selection belongs to the open map and the Water tool's Lakes mode
@@ -529,8 +521,9 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
         ctx.restore();
       }
 
-      // Ceiling objects (in visible layers): a dashed purple outline with the headroom
-      const ceilings = readCeilings(map).filter((c) => shownLayers.has(c.layerIndex));
+      // Ceiling objects (shown ones; the Shapes tool edits them): a dashed purple outline with the headroom
+      const shownShapes = new Set(readToolShapes(map).map((s) => s.id));
+      const ceilings = readCeilings(map).filter((c) => shownShapes.has(c.id));
       if (ceilings.length) {
         const units = resolveUnits(map, defaultUnits);
         ctx.save();
@@ -540,7 +533,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         for (const c of ceilings) {
-          const sel = c.id === selectedCeilingId;
+          const sel = shapesMode && c.id === selectedShapeId;
           const path = ceilingPath(c);
           ctx.beginPath();
           path.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x * view.zoom, p.y * view.zoom) : ctx.lineTo(p.x * view.zoom, p.y * view.zoom)));
@@ -723,7 +716,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
       const ghost = selectedGhost && (shapesMode ? shapesAcross : linesAcross).ghosts.find((g) => g.ghost.key === selectedGhost)?.ghost;
       if (ghost) outlineGhost(ctx, ghost, view, shapesMode);
 
-      if (draftLine || selectedLineId !== null || selectedContourId !== null || selectedCeilingId !== null || selectedRegionId !== null) {
+      if (draftLine || selectedLineId !== null || selectedContourId !== null || selectedRegionId !== null) {
         ctx.save();
         ctx.translate(view.pan.x, view.pan.y);
         const z = view.zoom;
@@ -743,18 +736,17 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
           pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x * z, p.y * z) : ctx.lineTo(p.x * z, p.y * z)));
           ctx.stroke();
           ctx.setLineDash([]);
-          // In Contour and Ceiling modes a bigger first point shows where to click to close the loop
-          draftLine.forEach((p, i) => handle(p, '#ffd400', i === 0 && (contourMode || ceilingMode || regionsMode || shapesMode) && draftLine.length >= 3 ? 5 : 3));
+          // When drawing a closed shape a bigger first point shows where to click to close the loop
+          draftLine.forEach((p, i) => handle(p, '#ffd400', i === 0 && (contourMode || regionsMode || shapesMode) && draftLine.length >= 3 ? 5 : 3));
         } else {
-          // The selected line, contour or ceiling shape (a closed one gets its closing segment's handle too)
+          // The selected line, contour or region (a closed one gets its closing segment's handle too)
           const line = selectedLineId !== null ? readLines(map).find((l) => l.id === selectedLineId) : undefined;
           const contour = selectedContourId !== null ? readContours(map).find((c) => c.id === selectedContourId) : undefined;
-          const ceiling = selectedCeilingId !== null && ceilingMode ? readCeilings(map).find((c) => c.id === selectedCeilingId) : undefined;
           const region = selectedRegionId !== null && regionsMode ? readRegions(map).find((r) => r.id === selectedRegionId) : undefined;
-          const editPts = line ? linePoints(line.object) : contour ? contour.points : ceiling ? ceiling.points : region?.points;
+          const editPts = line ? linePoints(line.object) : contour ? contour.points : region?.points;
           if (editPts) {
             const own = (!waterMode && dragPoints) || editPts;
-            const pts = contour ? contourPath({ points: own, closed: contour.closed }) : ceiling || region ? regionPath({ points: own }) : own;
+            const pts = contour ? contourPath({ points: own, closed: contour.closed }) : region ? regionPath({ points: own }) : own;
             ctx.strokeStyle = 'rgba(255, 212, 0, 0.9)';
             ctx.lineWidth = 1.5;
             ctx.setLineDash([4, 3]);
@@ -793,7 +785,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
       if (shapesMode && (selectedShapeId !== null || shapeDrag)) {
         const z = view.zoom;
         // A copy of a floor plan is read from the map, where it's drawn as dragged, with all its pieces
-        const shape = shapeDrag && !shapeDrag.copy ? undefined : withPieces(readShapes(map), floorPlans, ppm).find((s) => s.id === selectedShapeId);
+        const shape = shapeDrag && !shapeDrag.copy ? undefined : withPieces(readToolShapes(map), floorPlans, ppm).find((s) => s.id === selectedShapeId);
         const sel = shape ?? shapeDrag;
         if (sel) {
           const pts = sel.points;
@@ -921,7 +913,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     }
     for (const k of wrap.marks) drawMarks(turn(k));
     ctx.restore();
-  }, [linesAcross, shapesAcross, otherRegions, regionsAbove, regionsBelow, mirrored, sampleRoll, originDrag, pointDrag, refinementChecks, terrainMismatches, showLines, footprintsShown, childHeightsShown, showSymbols, selectedGhost, inspected, selectedSpotId, selectedWaterId, selectedObjectId, waterMode, waterView, hoverRiver, selectedLineId, selectedContourId, contourMode, selectedCeilingId, ceilingMode, selectedRegionId, regionsMode, showRegions, selectedShapeId, shapeDrag, shapesMode, shapeMode, headroom, selectedPoint, draftLine, dragPoints, cursorPos, activeWorldSetName, store.mapData, store.selectedTool, store.zoom, store.pan, store.showGrid, store.heights, store.heightsRev, store.elevationView, surfaceOverrides, defaultUnits, hoveredFootprint, worldSetStore, mapName, footprintMap]);
+  }, [linesAcross, shapesAcross, otherRegions, regionsAbove, regionsBelow, mirrored, sampleRoll, originDrag, pointDrag, refinementChecks, terrainMismatches, showLines, footprintsShown, childHeightsShown, showSymbols, selectedGhost, inspected, selectedSpotId, selectedWaterId, selectedObjectId, waterMode, waterView, hoverRiver, selectedLineId, selectedContourId, contourMode, selectedRegionId, regionsMode, showRegions, selectedShapeId, shapeDrag, shapesMode, shapeMode, headroom, selectedPoint, draftLine, dragPoints, cursorPos, activeWorldSetName, store.mapData, store.selectedTool, store.zoom, store.pan, store.showGrid, store.heights, store.heightsRev, store.elevationView, surfaceOverrides, defaultUnits, hoveredFootprint, worldSetStore, mapName, footprintMap]);
 
   // Fetch child map data and pre-compute footprints whenever the children or
   // parent's cell size changes, or a map is opened.
@@ -1153,11 +1145,11 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
     // sit on a child's footprint
     const onPoint = store.selectedTool === 'point' && !!store.mapData
       && !!pointTool.picks?.(store, pressPos(e.nativeEvent, pointTool));
-    // Closed shapes (regions, contours, ceilings) are drawn across footprints too, once
+    // Closed shapes (regions, contours, shapes) are drawn across footprints too, once
     // started, and their corners and outlines can be taken hold of there. A shape can't be
     // started on a footprint: that click still opens the child map.
     const shapeTool = store.selectedTool === 'regions' || store.selectedTool === 'shapes'
-      || (store.selectedTool === 'height' && (store.heightBrush.mode === 'contour' || store.heightBrush.mode === 'ceiling'));
+      || (store.selectedTool === 'height' && store.heightBrush.mode === 'contour');
     const onShape = shapeTool && (!!useViewStore.getState().draftLine
       || !!TOOLS[store.selectedTool].picks?.(store, pressPos(e.nativeEvent, TOOLS[store.selectedTool])));
     if (store.mapData && store.selectedTool !== 'inspect' && !drawingLines && !onPoint && !onShape

@@ -18,7 +18,10 @@
  * Faded shapes from the maps above and below (#82) can be selected in Select, read-only: those
  * above to copy to this map (`copyGhostShape`), any to open their map.
  *
- * New shapes go on the active object layer with the panel's type, and are selected. Each
+ * A shape of type "ceiling" (#45) sets the headroom inside it: a low passage, a tall hall. New
+ * ones go on the Ceilings layer; they're edited like any other shape.
+ *
+ * Other new shapes go on the active object layer with the panel's type, and are selected. Each
  * change is one undo step; a turn is stored in the corners, so the object needs no
  * `rotation`.
  */
@@ -28,8 +31,9 @@ import type { MapStore } from '../store/mapStore';
 import { useViewStore } from '../store/viewStore';
 import { cornerRemovable, midpointAt, pixelsPerMeter, pointAt } from '../utils/lines';
 import type { Pt } from '../utils/lines';
-import { inShape, outlinesOf, polygonPoints, readShapes, shapeAt, movePoints, rotatePoints } from '../utils/shapes';
+import { inShape, outlinesOf, polygonPoints, readToolShapes, shapeAt, movePoints, rotatePoints } from '../utils/shapes';
 import type { FreeShape } from '../utils/shapes';
+import { CEILING_TYPE, shapeType } from '../utils/ceilings';
 import { hasOutline, otherProperties, planCopy, planOf, readCopy, turnedCopy, copyCentre, withPieces } from '../utils/planCopies';
 import type { CopyFields } from '../utils/planCopies';
 import { parseLevelMapName } from '../utils/floorPlans';
@@ -87,7 +91,7 @@ function _library(store: MapStore): { plans: FloorPlan[]; ppm: number | null } {
 /** The map's shown shapes, copies of floor plans with all their pieces. */
 function _shapes(store: MapStore): FreeShape[] {
   const { plans, ppm } = _library(store);
-  return store.mapData ? withPieces(readShapes(store.mapData), plans, ppm) : [];
+  return store.mapData ? withPieces(readToolShapes(store.mapData), plans, ppm) : [];
 }
 
 const _selected = (store: MapStore): FreeShape | undefined => {
@@ -95,9 +99,10 @@ const _selected = (store: MapStore): FreeShape | undefined => {
   return id !== null ? _shapes(store).find((s) => s.id === id) : undefined;
 };
 
-/** Adds a shape of the panel's type and selects it. */
+/** Adds a shape of the panel's type (a ceiling with the panel's headroom) and selects it. */
 const _add = (store: MapStore, points: Pt[]): number | null => {
-  const id = store.addShape(points, { name: '', type: _view().newShapeType });
+  const { newShapeType: type, newCeilingHeadroomCm } = _view();
+  const id = shapeType(type) === CEILING_TYPE ? store.addCeiling(points, newCeilingHeadroomCm) : store.addShape(points, { name: '', type });
   if (id !== null) _view().selectShape(id);
   return id;
 };

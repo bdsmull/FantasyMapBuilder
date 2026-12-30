@@ -105,7 +105,7 @@ On a parent map, each child shows as its **footprint**: its real area, with its 
 - **Click** a footprint to open the child (on touch screens, tap once for the name, again to
   open). Overlapping footprints show a picker. Some clicks go to the tool instead: with
   **Inspect**, a click inspects the footprint. Roads and rivers are drawn across footprints.
-  A region, contour or ceiling you have started goes across them too, and their corners and
+  A region, contour or shape you have started goes across them too, and their corners and
   outlines can be dragged there.
 - The **status bar** shows a link to the parent map; click it to go back up.
 - **‹ Back** and **› Forward**, at the start of the status bar, go through the maps you've opened

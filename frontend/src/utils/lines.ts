@@ -173,3 +173,15 @@ export function insertPoint(points: Pt[], widths: (number | null)[], segment: nu
 export function removePoint(points: Pt[], widths: (number | null)[], i: number): { points: Pt[]; widths: (number | null)[] } {
   return { points: points.filter((_, k) => k !== i), widths: widths.filter((_, k) => k !== i) };
 }
+
+/**
+ * A polygon object's corners in map pixels. Tiled rotates an object about its position
+ * (x, y), clockwise in degrees; the rotation is applied here.
+ */
+export function polygonPoints(o: TmjObject): Pt[] {
+  const pts = o.polygon ?? [];
+  const deg = o.rotation ?? 0;
+  if (!deg) return pts.map((p) => ({ x: o.x + p.x, y: o.y + p.y }));
+  const a = (deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  return pts.map((p) => ({ x: o.x + p.x * c - p.y * s, y: o.y + p.x * s + p.y * c }));
+}

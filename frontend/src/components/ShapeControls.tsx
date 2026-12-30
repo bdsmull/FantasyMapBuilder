@@ -16,7 +16,7 @@ import { SHAPES } from '../utils/crossScaleShapes';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { resolveMetersPerUnit, resolveUnits } from '../data/mapScales';
 import type { UnitSystem } from '../data/mapScales';
-import { CEILING_TYPE, HEADROOM_PROPERTY, ceilingHeadroomCm, ceilingProperties, shapeType } from '../utils/ceilings';
+import { CEILING_TYPE, HEADROOM_PROPERTY, OPEN_CEILING_TYPE, ceilingHeadroomCm, ceilingProperties, isCeilingType, shapeType } from '../utils/ceilings';
 import { formatHeight, parseHeightToCm } from '../utils/heightGrid';
 import { pixelsPerMeter } from '../utils/lines';
 import { levelMapName, parseLevelMapName } from '../utils/floorPlans';
@@ -65,7 +65,7 @@ const _CEILING_COLOR = '#8a5cc4';
 
 /** A small square in a shape type's colour. */
 const Swatch: React.FC<{ type: string }> = ({ type }) => (
-  <span style={{ display: 'inline-block', width: 10, height: 10, flex: '0 0 10px', background: type === CEILING_TYPE ? _CEILING_COLOR : objectColor(type), opacity: 0.8 }} />
+  <span style={{ display: 'inline-block', width: 10, height: 10, flex: '0 0 10px', background: isCeilingType(type) ? _CEILING_COLOR : objectColor(type), opacity: 0.8 }} />
 );
 
 /** A ceiling's headroom in the map's units; blank while it has none. */
@@ -79,6 +79,9 @@ const HeadroomField: React.FC<{ cm: number | null; units: UnitSystem; commit: 'c
     {units === 'imperial' ? 'ft' : 'm'}
   </label>
 );
+
+/** What an open ceiling does. */
+const _OPEN_HINT = 'An open ceiling takes away the roof over a patio, porch or courtyard. The floor of a level above still covers what\'s under it.';
 
 /** Floor plan mode: the plan to place, or why none can be. */
 const PlanPicker: React.FC = () => {
@@ -266,10 +269,10 @@ export const ShapeControls: React.FC = () => {
   const all = readToolShapes(mapData, false);
   const shown = new Set(readToolShapes(mapData).map((s) => s.id));
   const units = resolveUnits(mapData, defaultUnits);
-  const newCeiling = shapeType(newType) === CEILING_TYPE;
+  const newCeiling = isCeilingType(shapeType(newType)), newOpen = shapeType(newType) === OPEN_CEILING_TYPE;
   const selected = all.find((s) => s.id === selectedId && shown.has(s.id)) ?? null;
-  const ceiling = selected?.type === CEILING_TYPE;
-  const types = [...new Set([...SHAPE_TYPES, CEILING_TYPE, ...all.map((s) => s.type).filter(Boolean)])].sort();
+  const ceiling = selected?.type === CEILING_TYPE, openCeiling = selected?.type === OPEN_CEILING_TYPE;
+  const types = [...new Set([...SHAPE_TYPES, CEILING_TYPE, OPEN_CEILING_TYPE, ...all.map((s) => s.type).filter(Boolean)])].sort();
   const layer = mapData.layers[activeLayerIndex];
   const byLayer = new Map<number, FreeShape[]>();
   for (const s of all) byLayer.set(s.layerIndex, [...(byLayer.get(s.layerIndex) ?? []), s]);
@@ -296,8 +299,8 @@ export const ShapeControls: React.FC = () => {
           </label>
           {newCeiling && (
             <>
-              <HeadroomField cm={newHeadroom} units={units} commit="change" onChange={useViewStore.getState().setNewCeilingHeadroomCm} />
-              <div style={_note}>A ceiling sets the headroom inside it, such as a low passage or a tall hall. New ones go on the "Ceilings" layer.</div>
+              {!newOpen && <HeadroomField cm={newHeadroom} units={units} commit="change" onChange={useViewStore.getState().setNewCeilingHeadroomCm} />}
+              <div style={_note}>{newOpen ? _OPEN_HINT : 'A ceiling sets the headroom inside it, such as a low passage or a tall hall.'} New ones go on the "Ceilings" layer.</div>
             </>
           )}
           {!newCeiling && layer && !isObjectLayer(layer) && (
@@ -312,7 +315,7 @@ export const ShapeControls: React.FC = () => {
       {selected && planOf(selected.object) === null && (
         <div style={_section} key={selected.id}>
           <div style={{ color: '#aaa', marginBottom: 4 }}>
-            Selected {ceiling ? 'ceiling' : 'shape'} · {selected.points.length} corners · {mapData.layers[selected.layerIndex]?.name}
+            Selected {ceiling ? 'ceiling' : openCeiling ? 'open ceiling' : 'shape'} · {selected.points.length} corners · {mapData.layers[selected.layerIndex]?.name}
           </div>
           <label className="shape-field">
             <span>Name</span>
@@ -332,7 +335,8 @@ export const ShapeControls: React.FC = () => {
               {ceilingHeadroomCm(selected.object) === null && <div style={{ ..._note, color: '#fbbf24' }}>Without a headroom it has no effect.</div>}
             </>
           )}
-          {!ceiling && <ShapeLinks shape={selected} />}
+          {openCeiling && !(newOpen && (mode === 'polygon' || mode === 'rectangle')) && <div style={_note}>{_OPEN_HINT}</div>}
+          {!ceiling && !openCeiling && <ShapeLinks shape={selected} />}
           <PropertiesEditor properties={(selected.object.properties ?? []).filter((p) => !ceiling || p.name !== HEADROOM_PROPERTY)}
             reserved={ceiling ? [HEADROOM_PROPERTY] : undefined}
             onChange={(properties, merge) => {

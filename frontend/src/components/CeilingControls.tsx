@@ -69,7 +69,7 @@ export const CeilingControls: React.FC<{ units: UnitSystem }> = ({ units }) => {
       </label>
       <div className="ceiling-note">
         <strong>Just one room or area?</strong> Use the <strong>Shapes</strong> tool: draw a shape of type <strong>ceiling</strong> and
-        set its headroom. {count > 0 && `This map has ${count} ceiling shape${count === 1 ? '' : 's'}.`}
+        set its headroom, or <strong>ceiling (open)</strong> for a patio or porch with no roof. {count > 0 && `This map has ${count} ceiling shape${count === 1 ? '' : 's'}.`}
         <button className="btn-secondary" style={{ display: 'block', fontSize: 11, marginTop: 4 }}
           title="Go to the Shapes tool, ready to draw a rectangular ceiling" onClick={_drawCeiling}>Draw a ceiling in Shapes</button>
       </div>

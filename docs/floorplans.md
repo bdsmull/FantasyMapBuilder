@@ -97,7 +97,8 @@ The **headroom** over a spot is up to the lowest of:
 
 A level's own headroom and [ceiling shapes](elevation.md#ceiling-shapes) replace the roof, up to the
 floor above: a high vault, or a low passage. To lower the ceiling of one room, draw a shape of type
-**ceiling** over it with the Shapes tool. It needs no elevation.
+**ceiling** over it with the Shapes tool. For a patio, porch or courtyard with no roof, use the type
+**ceiling (open)**: the parts under a higher level still have its floor over them. Neither needs elevation.
 
 On a map, the headroom **inside a copy** is its ground floor's, turned and mirrored with it. The
 status bar and **Inspect** say so ("in 'House A', floor of 'Level 1'"), and Inspect gives the height

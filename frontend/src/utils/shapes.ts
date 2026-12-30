@@ -9,7 +9,7 @@ import type { TmjMap, TmjObject } from '../types/tmj';
 import { isObjectLayer } from '../types/tmj';
 import type { Pt } from './lines';
 import { CONTOUR_TYPE, polygonPoints } from './lines';
-import { CEILING_TYPE, insideShape, isCeilingShape } from './ceilings';
+import { insideShape, isCeilingShape, isCeilingType } from './ceilings';
 import { isRegion, regionShape, shapeArea } from './regions';
 import { WORLD_ORIGIN_TYPE } from './worldCoords';
 
@@ -40,7 +40,7 @@ export const SHAPE_LAYER = 'Shapes';
 /** Whether an object is a free shape: a polygon the editor gives no meaning of its own. */
 export function isFreeShape(o: TmjObject): boolean {
   return !!o.polygon && o.polygon.length >= 3
-    && o.type !== CONTOUR_TYPE && o.type !== CEILING_TYPE && o.type !== WORLD_ORIGIN_TYPE && !isRegion(o);
+    && o.type !== CONTOUR_TYPE && !isCeilingType(o.type) && o.type !== WORLD_ORIGIN_TYPE && !isRegion(o);
 }
 
 /**

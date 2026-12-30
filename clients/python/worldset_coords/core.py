@@ -37,7 +37,7 @@ MIRROR_PROPERTY = "mirror"
 DEFAULT_STOREY = 3.0
 _LEVEL_RE = re.compile(r"^(.+)@(-?\d{1,3})$")
 #: Object types the editor gives other meanings: never prop locations.
-_NOT_LOCATION_TYPES = frozenset(("spot height", "water", WORLD_ORIGIN_TYPE, "contour", "ceiling"))
+_NOT_LOCATION_TYPES = frozenset(("spot height", "water", WORLD_ORIGIN_TYPE, "contour", "ceiling", "ceiling (open)"))
 
 _METERS_PER_FOOT = 0.3048
 _FEET_PER_MILE = 5280

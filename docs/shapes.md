@@ -36,6 +36,9 @@ with the headroom written on it, on a **Ceilings** layer whichever layer is acti
 other shape, below. Giving another shape the type **ceiling** makes it one, 2 m high until you change
 it. See [Ceilings](elevation.md#ceilings) for what else sets the headroom.
 
+**ceiling (open)** is the opposite: no roof over a patio, porch or courtyard. The floor of a level above
+still covers what's under it, so draw it over the whole patio, overhang and all.
+
 Ceilings aren't shown on the maps above and below.
 
 ---

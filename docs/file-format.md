@@ -50,6 +50,7 @@ small and readable.
 | Map | `headroom` | float | The level's ceiling height above its floor, in meters ([Ceilings](elevation.md#ceilings)); absent = none |
 | Map | `slab` | float | Thickness of the map's floor, in meters: the level below's ceiling is this much under it; absent = the world set's `floorSlabM` |
 | Object (polygon, type `ceiling`) | `headroom` | float | Ceiling height above the floor inside the shape, in meters ([Ceilings](elevation.md#ceilings)) |
+| Object (polygon, type `ceiling (open)`) | — | — | No roof, ground or map's `headroom` inside the shape: open to the sky, up to any level above |
 | Object (polygon, type `region`) | — | — | A named region; the name is the object's name, matched without regard to case ([Regions](regions.md)). The editor puts new ones on a `Regions` layer |
 | Object (point, type `world-origin`) | — | — | The world origin, on a world set's root map ([World Coordinates](world-coordinates.md#5-the-world-origin)); the editor puts it on a `World` layer |
 | Object (polyline) | type | — | Line class ID, e.g. `major-road`, `river` ([Roads & Rivers](roads-rivers.md)); `contour` is a contour line instead |
@@ -65,8 +66,8 @@ small and readable.
 
 A prop location ([Prop locations](props.md)) is a point (`"point": true`, or a width and
 height of 0) or a rectangle (width and height above 0) on an object layer, shown or hidden. These
-don't count: objects of type `spot height`, `water`, `world-origin`, `contour` or `ceiling`, and
-polygons, polylines, ellipses, tile objects (`gid`) and text objects. Read it as:
+don't count: objects of type `spot height`, `water`, `world-origin`, `contour`, `ceiling` or
+`ceiling (open)`, and polygons, polylines, ellipses, tile objects (`gid`) and text objects. Read it as:
 
 - **Kind:** the object's `type` (Tiled 1.9's `class` too; empty: a plain point). Kinds match
   their IDs without regard to case.

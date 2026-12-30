@@ -19,7 +19,7 @@
  * above to copy to this map (`copyGhostShape`), any to open their map.
  *
  * A shape of type "ceiling" (#45) sets the headroom inside it: a low passage, a tall hall. New
- * ones go on the Ceilings layer; they're edited like any other shape.
+ * ones go on the Ceilings layer, like "ceiling (open)" ones, which take the roof away; they're edited like any other shape.
  *
  * Other new shapes go on the active object layer with the panel's type, and are selected. Each
  * change is one undo step; a turn is stored in the corners, so the object needs no
@@ -33,7 +33,7 @@ import { cornerRemovable, midpointAt, pixelsPerMeter, pointAt } from '../utils/l
 import type { Pt } from '../utils/lines';
 import { inShape, outlinesOf, polygonPoints, readToolShapes, shapeAt, movePoints, rotatePoints } from '../utils/shapes';
 import type { FreeShape } from '../utils/shapes';
-import { CEILING_TYPE, shapeType } from '../utils/ceilings';
+import { CEILING_TYPE, OPEN_SKY, isCeilingType, shapeType } from '../utils/ceilings';
 import { hasOutline, otherProperties, planCopy, planOf, readCopy, turnedCopy, copyCentre, withPieces } from '../utils/planCopies';
 import type { CopyFields } from '../utils/planCopies';
 import { parseLevelMapName } from '../utils/floorPlans';
@@ -102,7 +102,8 @@ const _selected = (store: MapStore): FreeShape | undefined => {
 /** Adds a shape of the panel's type (a ceiling with the panel's headroom) and selects it. */
 const _add = (store: MapStore, points: Pt[]): number | null => {
   const { newShapeType: type, newCeilingHeadroomCm } = _view();
-  const id = shapeType(type) === CEILING_TYPE ? store.addCeiling(points, newCeilingHeadroomCm) : store.addShape(points, { name: '', type });
+  const id = isCeilingType(shapeType(type)) ? store.addCeiling(points, shapeType(type) === CEILING_TYPE ? newCeilingHeadroomCm : OPEN_SKY)
+    : store.addShape(points, { name: '', type });
   if (id !== null) _view().selectShape(id);
   return id;
 };

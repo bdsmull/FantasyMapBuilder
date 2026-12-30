@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { FloorPlan } from '../types/floorPlan';
 import type { TmjMap, TmjObject } from '../types/tmj';
-import { NO_CEILING_CONTEXT, buildingAt, ceilingAtPixel, describeCeiling, floorAt, headroomGrid, openSkyShown, readCeilings, usualHeadroomCm } from '../utils/ceilings';
+import { NO_CEILING_CONTEXT, OPEN_SKY, buildingAt, ceilingAtPixel, describeCeiling, floorAt, headroomGrid, openSkyShown, readCeilings, usualHeadroomCm } from '../utils/ceilings';
 import type { CeilingContext } from '../utils/ceilings';
 import { createPatch } from '../utils/heightGrid';
 import { DEFAULT_STOREY_CM, buildingsOn, levelCeilings, levelFloorCm, levelHeightCm, storeyCm } from '../utils/planCeilings';
@@ -109,6 +109,28 @@ describe('ceilings of a floor plan’s levels', () => {
     expect(say(own, c, 3, 0)).toEqual([500, 500, "ceiling shape 'Vault'"]);
     expect(say(own, c, 2, 0)?.[0]).toBe(270);
     expect(say(own, c, 0, 2)).toEqual([200, 200, "this map's headroom"]);
+  });
+
+  it('has no roof inside an open ceiling: a patio partly under an overhang, and a porch', () => {
+    const open = (cols: number, rows: number) => ({ id: 1, name: '', type: 'ceiling (open)', x: 0, y: 0, polygon: [{ x: 0, y: 0 }, { x: cols * 10, y: 0 }, { x: cols * 10, y: rows * 10 }, { x: 0, y: rows * 10 }] }) as unknown as TmjObject;
+    const patio = level(0, ['####', '####'], { objects: [open(3, 2)] });
+    const porch = level(1, ['.##.', '....'], { objects: [open(2, 1)] });
+    const levels = [patio, porch], down = levelCeilings(patio, levels, usual), up = levelCeilings(porch, levels, usual);
+    expect(at(patio, down, 0, 0)).toMatchObject({ source: 'open' });
+    expect(say(patio, down, 1, 0)).toEqual([270, 270, "floor of 'Level 1'"]); // under the overhang
+    expect(say(patio, down, 3, 0)).toEqual([270, 270, 'roof']);                // indoors
+    expect([at(porch, up, 1, 0)?.source, at(porch, up, 2, 0)?.source]).toEqual(['open', 'roof']);
+    expect(at(porch, up, 0, 0)).toBeNull(); // the shape reaches past the porch: still not the building
+    const grid = headroomGrid(patio.map, null, down, readCeilings(patio.map));
+    expect([...grid]).toEqual([OPEN_SKY, 270, 270, 270, OPEN_SKY, OPEN_SKY, OPEN_SKY, 270]);
+  });
+
+  it('opens a sunken yard to the sky, up to what overhangs it', () => {
+    const yard = { id: 1, name: '', type: 'ceiling (open)', x: 0, y: 0, polygon: [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 10 }, { x: 0, y: 10 }] } as unknown as TmjObject;
+    const own = level(-1, ['####'], { objects: [yard] });
+    const c = levelCeilings(own, [own, level(0, ['..##']), level(1, ['.###'])], usual);
+    expect([0, 1, 2].map((col) => at(own, c, col, 0)?.source)).toEqual(['open', 'level', 'level']);
+    expect([1, 2].map((col) => at(own, c, col, 0)?.headroomCm)).toEqual([570, 270]);
   });
 
   it('says "open sky" only on a level off the ground whose heights are known', () => {

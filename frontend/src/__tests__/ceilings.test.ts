@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
   ceilingAt, ceilingAtPixel, hasHeadroom, headroomGrid, headroomDifference, readCeilings, slabCm, mapHeadroomCm,
-  ceilingShape, ceilingProperties, withLengthProperty, NO_CEILING_CONTEXT, OPEN_SKY, DEFAULT_SLAB_CM, CEILING_TYPE,
+  ceilingShape, ceilingProperties, withLengthProperty, NO_CEILING_CONTEXT, OPEN_SKY, DEFAULT_SLAB_CM, CEILING_TYPE, describeCeiling,
 } from '../utils/ceilings';
 import type { CeilingContext, CeilingArea } from '../utils/ceilings';
 import { placeChild } from '../utils/worldSurface';
@@ -175,6 +175,30 @@ describe('ceilings without heights', () => {
   });
 });
 
+describe('open ceilings', () => {
+  it('take away the map’s headroom, but not a level above or a ceiling shape', () => {
+    const { ground, ctx } = building(300, DEFAULT_SLAB_CM, 4); // the upper floor covers columns 3 to 6
+    const map = withProps(ground, 2);
+    const patch = createPatch(map, 0);
+    const open = area(0, 0, 10, 10, OPEN_SKY, 'Yard');
+    const at = (areas: CeilingArea[], col: number) => ceilingAtPixel(map, patch, ctx, areas, (col + 0.5) * 16, 24)!;
+    expect(at([open], 0)).toEqual({ cm: OPEN_SKY, headroomCm: OPEN_SKY, source: 'open', name: 'Yard' });
+    expect(describeCeiling(at([open], 0))).toBe("open ceiling 'Yard'");
+    expect(at([open], 5)).toMatchObject({ headroomCm: 270, source: 'level' });
+    // A pergola in the yard, whichever was drawn first
+    const pergola = area(0, 0, 2, 2, 220);
+    for (const areas of [[open, pergola], [pergola, open]]) expect(at(areas, 0)).toMatchObject({ headroomCm: 220, source: 'object' });
+  });
+
+  it('below ground, open a pit to the sky', () => {
+    const map = square(), parent = square();
+    const ctx: CeilingContext = { z: -1, place: placeChild(10, 10, 1, 10, { col: 5, row: 5 }), above: [], ground: { name: 'town', map: parent, patch: createPatch(parent, 0) } };
+    const patch = createPatch(map, -400);
+    expect(ceilingAtPixel(map, patch, ctx, [], 24, 24)).toMatchObject({ headroomCm: 400, source: 'ground' });
+    expect(ceilingAtPixel(map, patch, ctx, [area(0, 0, 3, 3, OPEN_SKY)], 24, 24)).toMatchObject({ source: 'open' });
+  });
+});
+
 describe('ceilings in the Shapes tool', () => {
   const s = () => useMapStore.getState();
   const v = () => useViewStore.getState();
@@ -260,6 +284,23 @@ describe('ceilings in the Shapes tool', () => {
     expect(ceilings()).toHaveLength(0);
     expect(object(id)).toMatchObject({ type: 'house' });
     expect(object(id).properties).toBeUndefined();
+  });
+
+  it('open ones are drawn, and changed to a ceiling and back, without a headroom of their own', () => {
+    v().setNewShapeType('Ceiling (Open)');
+    v().setShapeMode('rectangle');
+    drag([10, 10], [100, 60]);
+    const { id } = ceilings()[0];
+    expect(ceilings()[0].headroomCm).toBe(OPEN_SKY);
+    expect(object(id)).toMatchObject({ type: 'ceiling (open)' });
+    expect(object(id).properties).toBeUndefined();
+    expect(s().mapData!.layers.some((l) => l.name === 'Ceilings')).toBe(true);
+    expect(readShapes(s().mapData!)).toHaveLength(0);
+    s().updateShape(id, { type: 'ceiling' });
+    expect(ceilings()[0].headroomCm).toBe(200);
+    s().updateShape(id, { type: 'ceiling (open)' });
+    expect(object(id).properties).toBeUndefined();
+    expect(JSON.parse(JSON.stringify(object(id)))).toEqual(object(id)); // nothing a file can't hold
   });
 
   it('one without a headroom (from Tiled) has no effect, but can be selected and given one', () => {

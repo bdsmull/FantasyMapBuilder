@@ -24,7 +24,7 @@ import { WATER_LAYER, WATER_TYPE, isWaterBody, waterProperties, withSea } from '
 import { CONTOUR_LAYER, CONTOUR_TYPE, isContour, contourPoints, contourShape, minContourPoints } from '../utils/contours';
 import type { Pt } from '../utils/lines';
 import {
-  CEILING_LAYER, CEILING_TYPE, DEFAULT_CEILING_HEADROOM_CM, HEADROOM_PROPERTY, ceilingHeadroomCm, ceilingProperties, ceilingShape, shapeType, withLengthProperty,
+  CEILING_LAYER, CEILING_TYPE, OPEN_CEILING_TYPE, OPEN_SKY, DEFAULT_CEILING_HEADROOM_CM, HEADROOM_PROPERTY, ceilingHeadroomCm, ceilingProperties, ceilingShape, shapeType, withLengthProperty,
 } from '../utils/ceilings';
 import { REGION_LAYER, REGION_TYPE, isRegion, regionShape } from '../utils/regions';
 import { isToolShape, layerForShapeType, shapeFields } from '../utils/shapes';
@@ -209,7 +209,7 @@ export interface MapStore {
   deleteContour: (id: number) => void;
 
   // ---- Ceilings (#45): drawn and edited as shapes ----
-  /** Add a ceiling object (a closed shape, map pixels) to the "Ceilings" layer (created if needed); returns its object ID. */
+  /** Add a ceiling object (a closed shape, map pixels) to the "Ceilings" layer (created if needed), an open one for OPEN_SKY; returns its object ID. */
   addCeiling: (points: Pt[], headroomCm: number) => number | null;
   /** Set the map's own headroom or floor thickness (cm), or remove it (null). Saved with the map. */
   setMapLength: (property: 'headroom' | 'slab', cm: number | null) => void;
@@ -890,10 +890,10 @@ export const useMapStore = create<MapStore>((set, get) => ({
   addCeiling: (points, headroomCm) => {
     const { mapData, activeLayerIndex } = get();
     if (!mapData || points.length < 3 || headroomCm <= 0) return null;
-    const id = mapData.nextobjectid;
+    const id = mapData.nextobjectid, open = headroomCm === OPEN_SKY;
     const ceiling: TmjObject = {
-      id, name: '', type: CEILING_TYPE, width: 0, height: 0, visible: true, ...ceilingShape(onOwnTurn(mapData, points)),
-      properties: ceilingProperties([], headroomCm),
+      id, name: '', type: open ? OPEN_CEILING_TYPE : CEILING_TYPE, width: 0, height: 0, visible: true, ...ceilingShape(onOwnTurn(mapData, points)),
+      ...(open ? {} : { properties: ceilingProperties([], headroomCm) }),
     };
     const top = _topObjectLayer(mapData, CEILING_LAYER, '#9b6bd1');
     const layers = updateObjectLayer(top.layers, top.index, (objects) => [...objects, ceiling]);

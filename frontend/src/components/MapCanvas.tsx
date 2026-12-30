@@ -57,7 +57,7 @@ import { useTerrainCheckStore } from '../store/terrainCheckStore';
 import type { TerrainMismatch } from '../utils/terrainMismatch';
 import { readSpots } from '../utils/spotHeights';
 import { readContours, contourPath } from '../utils/contours';
-import { readCeilings, ceilingPath, hasHeadroom, headroomGrid, usualHeadroomCm } from '../utils/ceilings';
+import { OPEN_SKY, readCeilings, ceilingPath, hasHeadroom, headroomGrid, usualHeadroomCm } from '../utils/ceilings';
 import { readRegions, regionPath, regionHue, labelPoint } from '../utils/regions';
 import { outlinesOf, readShapes, readToolShapes, shapeAt, withShapePoints } from '../utils/shapes';
 import type { RegionArea } from '../utils/regions';
@@ -521,7 +521,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
         ctx.restore();
       }
 
-      // Ceiling objects (shown ones; the Shapes tool edits them): a dashed purple outline with the headroom
+      // Ceiling objects (shown ones; the Shapes tool edits them): a dashed purple outline with the headroom, or "open"
       const shownShapes = new Set(readToolShapes(map).map((s) => s.id));
       const ceilings = readCeilings(map).filter((c) => shownShapes.has(c.id));
       if (ceilings.length) {
@@ -549,7 +549,7 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
           // The headroom at the shape's centre (average of its corners)
           const cx = c.points.reduce((a, p) => a + p.x, 0) / c.points.length * view.zoom;
           const cy = c.points.reduce((a, p) => a + p.y, 0) / c.points.length * view.zoom;
-          const label = `${c.name ? c.name + ' ' : ''}↕ ${formatHeight(c.headroomCm, units)}`;
+          const label = `${c.name ? c.name + ' ' : ''}${c.headroomCm === OPEN_SKY ? 'open' : `↕ ${formatHeight(c.headroomCm, units)}`}`;
           ctx.lineWidth = 3;
           ctx.strokeStyle = 'rgba(0,0,0,0.8)';
           ctx.fillStyle = sel ? '#ffd400' : '#e4d3f7';

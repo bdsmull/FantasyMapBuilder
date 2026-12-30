@@ -403,6 +403,12 @@ headroom changes as you type. It shows as a dashed purple outline with its headr
 **Ceilings** layer. Its headroom can be lower than the map's (a low passage) or higher (a tall hall),
 but never above the floor over it.
 
+For a place with no roof, such as a patio, a porch or a courtyard, choose the type **ceiling (open)**
+instead. It has no headroom to set: it takes away the roof, the map's own headroom and, below ground,
+the ground over it. Levels above still count, so the part of a patio under an upper floor's overhang
+keeps that floor as its ceiling, and one shape can cover the whole patio. So does a **ceiling** drawn
+inside it, such as a pergola.
+
 **Without elevation** the map's own headroom and ceiling shapes still count. The levels above and the
 ground don't, except on a floor plan's levels, since how the floors lie to each other isn't known.
 

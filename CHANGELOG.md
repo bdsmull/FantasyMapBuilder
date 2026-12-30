@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Open ceilings**: a shape of type **ceiling (open)** takes the roof off a patio, porch or courtyard.
+  Where a higher level hangs over it, that level's floor is still its ceiling.
 - **Mirrored floor plans open mirrored** (issue #108): a plan opened from a mirrored copy is shown
   the way that building is on the map, so left is left on both. It's edited as usual, with names
   and icons readable, and the saved plan isn't flipped. **Show mirrored** in the Shapes panel

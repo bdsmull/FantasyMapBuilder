@@ -342,6 +342,15 @@ export function ceilingAtPixel(
   return floor === null ? null : ceilingAt(map, floor, ctx, areas, own, x, y);
 }
 
+/**
+ * Whether a spot without a ceiling is worth calling "open sky": on a level off the ground whose
+ * floor is known. Without heights there's no telling what's over it, and the empty cells of a
+ * floor plan's level aren't in the building.
+ */
+export function openSkyShown(ctx: CeilingContext, patch: HeightPatch | null): boolean {
+  return ctx.z !== 0 && !ctx.level && patch !== null;
+}
+
 /** Centre of cell (col, row) in map pixels. */
 export function cellCentre(map: TmjMap, col: number, row: number): Pt {
   if (map.orientation === 'hexagonal') return hexCenter(hexLayout(map), col, row);

@@ -9,7 +9,7 @@ import { useCursorStore } from '../store/cursorStore';
 import { heightAt, formatHeight } from '../utils/heightGrid';
 import { surfaceAt } from '../utils/worldSurface';
 import { useWorldSurfaceStore, surfaceKey } from '../store/worldSurfaceStore';
-import { ceilingAtPixel, describeCeiling, readCeilings } from '../utils/ceilings';
+import { ceilingAtPixel, describeCeiling, openSkyShown, readCeilings } from '../utils/ceilings';
 import { useCeilingContext } from './useCeilings';
 import { useWorldFrame } from './useWorldFrame';
 import { formatWorld, pixelToWorld } from '../utils/worldCoords';
@@ -124,7 +124,7 @@ export const StatusBar: React.FC = () => {
           // Headroom (#45): where there's a ceiling, and "open sky" on levels off the ground
           const units = resolveUnits(mapData, worldSetStore.activeWorldSet?.units);
           const ceiling = ceilingAtPixel(mapData, heights, ceilingCtx, readCeilings(mapData), cursor.x, cursor.y);
-          if (!ceiling && (ceilingCtx.z === 0 || ceilingCtx.level)) return null;
+          if (!ceiling && !openSkyShown(ceilingCtx, heights)) return null;
           return (
             <span
               className="status-headroom"

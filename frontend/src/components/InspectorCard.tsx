@@ -16,7 +16,7 @@ import { FLOORPLAN_PROPERTY } from '../utils/planCopies';
 import type { ChildRect } from '../utils/worldSetUtils';
 import { waterAt } from '../utils/water';
 import { useWaterView } from './useWaterView';
-import { buildingAt, ceilingAtPixel, describeCeiling, readCeilings } from '../utils/ceilings';
+import { buildingAt, ceilingAtPixel, describeCeiling, openSkyShown, readCeilings } from '../utils/ceilings';
 import { useCeilingContext } from './useCeilings';
 import { useAncestorFrames, useWorldFrame } from './useWorldFrame';
 import { regionsAt } from '../utils/regions';
@@ -194,7 +194,7 @@ export const InspectorCard: React.FC<Props> = ({ footprints, onOpenMap, placing 
       {info && (() => {
         // Ceiling (#45): only where there is one, or on levels off the ground
         const ceiling = ceilingAtPixel(mapData, heights, ceilingCtx, readCeilings(mapData), inspected.x, inspected.y);
-        if (!ceiling && (ceilingCtx.z === 0 || ceilingCtx.level)) return null;
+        if (!ceiling && !openSkyShown(ceilingCtx, heights)) return null;
         return (
           <div style={_section}>
             <div style={_label}>Ceiling</div>

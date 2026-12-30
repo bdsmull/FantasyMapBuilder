@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { FloorPlan } from '../types/floorPlan';
 import type { TmjMap, TmjObject } from '../types/tmj';
-import { NO_CEILING_CONTEXT, buildingAt, ceilingAtPixel, describeCeiling, floorAt, headroomGrid, readCeilings, usualHeadroomCm } from '../utils/ceilings';
+import { NO_CEILING_CONTEXT, buildingAt, ceilingAtPixel, describeCeiling, floorAt, headroomGrid, openSkyShown, readCeilings, usualHeadroomCm } from '../utils/ceilings';
 import type { CeilingContext } from '../utils/ceilings';
 import { createPatch } from '../utils/heightGrid';
 import { DEFAULT_STOREY_CM, buildingsOn, levelCeilings, storeyCm } from '../utils/planCeilings';
@@ -92,6 +92,15 @@ describe('ceilings of a floor plan’s levels', () => {
     expect(say(own, c, 3, 0)).toEqual([500, 500, "ceiling shape 'Vault'"]);
     expect(say(own, c, 2, 0)?.[0]).toBe(270);
     expect(say(own, c, 0, 2)).toEqual([200, 200, "this map's headroom"]);
+  });
+
+  it('says "open sky" only on a level off the ground whose heights are known', () => {
+    const patch = createPatch(ground.map, 0);
+    expect(openSkyShown({ ...NO_CEILING_CONTEXT, z: 1 }, patch)).toBe(true);
+    expect(openSkyShown({ ...NO_CEILING_CONTEXT, z: 1 }, null)).toBe(false);
+    expect(openSkyShown({ ...NO_CEILING_CONTEXT, z: -1 }, null)).toBe(false); // e.g. a cave without elevation
+    expect(openSkyShown(NO_CEILING_CONTEXT, patch)).toBe(false);
+    expect(openSkyShown(ctx(attic), patch)).toBe(false);
   });
 
   it('shades a level without heights', () => {

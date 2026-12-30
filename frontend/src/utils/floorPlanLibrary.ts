@@ -59,8 +59,8 @@ export async function addLevel(planName: string, nextTo: number, side: 'above' |
   return levelMapName(planName, z);
 }
 
-/** Change a plan's name, type, storey height (meters; undefined: the default), and its levels' labels and own heights (meters). A new name renames its folder. */
-export async function editFloorPlan(planName: string, changes: { name: string; type: string; storeyM?: number; labels: Record<number, string>; heights?: Record<number, number | undefined> }): Promise<void> {
+/** Change a plan's name, type, story height (meters; undefined: the default), and its levels' labels and own heights (meters). A new name renames its folder. */
+export async function editFloorPlan(planName: string, changes: { name: string; type: string; storyM?: number; labels: Record<number, string>; heights?: Record<number, number | undefined> }): Promise<void> {
   const ws = activeWorldSet();
   let plan = planNamed(planName);
   const newName = changes.name.trim();
@@ -74,7 +74,7 @@ export async function editFloorPlan(planName: string, changes: { name: string; t
   await saveFloorPlan(ws, {
     ...plan,
     type: changes.type.trim() || undefined,
-    storeyM: changes.storeyM,
+    storyM: changes.storyM,
     levels: plan.levels.map((l) => ({
       z: l.z, label: changes.labels[l.z]?.trim() || undefined, heightM: changes.heights ? changes.heights[l.z] : l.heightM,
     })),

@@ -29,7 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   In the Shapes tool, this map's own shapes stay whole and the more detailed versions of them show
   over them; other tools show one version in each place. A copy and its original meet one cell past
   the child map's edge, where the copy was cut off, and look like one shape.
-- **Heights and headroom in buildings** (issue #86, phase 5): a floor plan has a **storey height**
+- **Heights and headroom in buildings** (issue #86, phase 5): a floor plan has a **story height**
   (3 m unless you set it in **Edit…**), and a level can have a **height of its own**, such as a low
   cellar or a tall lobby. They stack its levels, so every room has a headroom: up to the floor above,
   or the roof. The status bar and Inspect show it on a floor plan's levels, and on a

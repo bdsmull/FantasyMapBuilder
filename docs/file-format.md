@@ -289,7 +289,7 @@ tilesets are the world set's (`../../../tilesets/<name>.tsj`) and its `heights` 
   "name": "House A",
   "version": 1,
   "type": "house",
-  "storeyM": 3.5,
+  "storyM": 3.5,
   "levels": [{ "z": -1, "label": "Cellar", "heightM": 2.4 }, { "z": 0, "label": "Ground" }, { "z": 1 }],
   "outline": [
     { "outer": [[-4, -1], [-1, -1], [-1, 1], [2, 1], [2, 3], [-4, 3]], "holes": [] }
@@ -302,8 +302,8 @@ tilesets are the world set's (`../../../tilesets/<name>.tsj`) and its `heights` 
 | `name` | The plan's name: its folder's name |
 | `version` | `1` |
 | `type` | A shape type (`house`, `shop` …): tints its copies; absent = none |
-| `storeyM` | From one level's floor to the next, in meters; absent = 3. For the levels without a `heightM` |
-| `levels` | Every level with a map, by `z`, with an optional `label`, and an optional `heightM`: meters from its floor to the next one's (absent = `storeyM`). Level 0's floor is on the ground a copy stands on, level 1's is level 0's height above it, a cellar's its own height below it, and so on; a level's heights file, if any, adds to its floor. Kept by the server: a level is listed when its map is first saved, and dropped when it's deleted. Numbered without gaps: adding or deleting a level renumbers the ones beyond it, files included |
+| `storyM` | From one level's floor to the next, in meters; absent = 3. For the levels without a `heightM` |
+| `levels` | Every level with a map, by `z`, with an optional `label`, and an optional `heightM`: meters from its floor to the next one's (absent = `storyM`). Level 0's floor is on the ground a copy stands on, level 1's is level 0's height above it, a cellar's its own height below it, and so on; a level's heights file, if any, adds to its floor. Kept by the server: a level is listed when its map is first saved, and dropped when it's deleted. Numbered without gaps: adding or deleting a level renumbers the ones beyond it, files included |
 | `outline` | Level 0's filled cells (a tile in any tile layer), in meters from the centre of level 0, `x` east and `y` north: one or more pieces, largest first, each an `outer` ring (counter-clockwise) and any `holes` (clockwise). Cells touching only at a corner are separate pieces. Traced by the server whenever level 0 is saved; absent until then. Square levels only so far |
 
 ### Copies on maps

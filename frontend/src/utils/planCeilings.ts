@@ -2,7 +2,7 @@
  * Heights and headroom of floor plans (#86, phase 5).
  *
  * Level 0's floor is on the ground the building stands on, and the others are stacked from it: each
- * level's **height** is from its floor to the next one's, the plan's **storey height** unless it has
+ * level's **height** is from its floor to the next one's, the plan's **story height** unless it has
  * its own (a low cellar, a tall lobby). A level's elevation, if it has any, is relative to its floor, so a step up to a stage is +0.5 m on any level, and adding a level
  * in between moves those above without changing them.
  *
@@ -25,23 +25,23 @@ import type { ChildPlacement } from './worldSurface';
 import { cellToPixel } from './worldSurface';
 import { reachShifts } from './worldWrap';
 
-/** A storey when the plan doesn't set one. */
-export const DEFAULT_STOREY_CM = 300;
+/** A story when the plan doesn't set one. */
+export const DEFAULT_STORY_CM = 300;
 
 /** A height in meters as cm; null when it isn't one. */
 const _cm = (m: unknown): number | null => (typeof m === 'number' && Number.isFinite(m) && m > 0 ? Math.round(m * 100) : null);
 
 /** From one level's floor to the next, cm, for the plan's levels without a height of their own. */
-export function storeyCm(plan: Pick<FloorPlan, 'storeyM'> | undefined): number {
-  return _cm(plan?.storeyM) ?? DEFAULT_STOREY_CM;
+export function storyCm(plan: Pick<FloorPlan, 'storyM'> | undefined): number {
+  return _cm(plan?.storyM) ?? DEFAULT_STORY_CM;
 }
 
 /** What stacks a plan's levels. */
-export type LevelHeights = Pick<FloorPlan, 'storeyM' | 'levels'>;
+export type LevelHeights = Pick<FloorPlan, 'storyM' | 'levels'>;
 
-/** From level z's floor to the next one's, cm: its own height, or the plan's storey height. */
+/** From level z's floor to the next one's, cm: its own height, or the plan's story height. */
 export function levelHeightCm(plan: LevelHeights, z: number): number {
-  return _cm(plan.levels.find((l) => l.z === z)?.heightM) ?? storeyCm(plan);
+  return _cm(plan.levels.find((l) => l.z === z)?.heightM) ?? storyCm(plan);
 }
 
 /** Level z's floor, cm above the ground the building stands on: the heights of the levels between it and the ground. */

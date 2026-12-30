@@ -701,7 +701,7 @@
               "value": "Ünna"
             },
             {
-              "name": "storeys",
+              "name": "stories",
               "type": "float",
               "value": 2.5
             }

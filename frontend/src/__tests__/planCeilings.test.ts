@@ -4,7 +4,7 @@ import type { TmjMap, TmjObject } from '../types/tmj';
 import { NO_CEILING_CONTEXT, OPEN_SKY, buildingAt, ceilingAtPixel, describeCeiling, floorAt, headroomGrid, openSkyShown, readCeilings, usualHeadroomCm } from '../utils/ceilings';
 import type { CeilingContext } from '../utils/ceilings';
 import { createPatch } from '../utils/heightGrid';
-import { DEFAULT_STOREY_CM, buildingsOn, levelCeilings, levelFloorCm, levelHeightCm, storeyCm } from '../utils/planCeilings';
+import { DEFAULT_STORY_CM, buildingsOn, levelCeilings, levelFloorCm, levelHeightCm, storyCm } from '../utils/planCeilings';
 import type { PlanLevel } from '../utils/planCeilings';
 import { planCopy } from '../utils/planCopies';
 
@@ -29,25 +29,25 @@ const say = (own: PlanLevel, ctx: CeilingContext, col: number, row: number) => {
   return c && [c.headroomCm, c.cm, describeCeiling(c)];
 };
 
-// A house: cellar, ground floor with a one-storey wing (right) and a hall open to the top floor (left)
+// A house: cellar, ground floor with a one-story wing (right) and a hall open to the top floor (left)
 const cellar = level(-1, ['....', '####', '....']);
 const ground = level(0, ['####', '####', '..#.']);
 const first = level(1, ['.##.', '.##.', '....'], { label: 'Upstairs' });
 const attic = level(2, ['##..', '##..', '....']);
 const house = [cellar, ground, first, attic];
 
-/** Levels a storey (3 m) high. */
+/** Levels a story (3 m) high. */
 const usual = { levels: [] };
 
-describe('storeyCm', () => {
+describe('storyCm', () => {
   it('is the plan’s, or 3 m', () => {
-    expect(storeyCm({ storeyM: 2.5 })).toBe(250);
-    for (const bad of [undefined, 0, -1, NaN, 'x' as unknown as number]) expect(storeyCm({ storeyM: bad })).toBe(DEFAULT_STOREY_CM);
+    expect(storyCm({ storyM: 2.5 })).toBe(250);
+    for (const bad of [undefined, 0, -1, NaN, 'x' as unknown as number]) expect(storyCm({ storyM: bad })).toBe(DEFAULT_STORY_CM);
   });
 });
 
 describe('ceilings of a floor plan’s levels', () => {
-  const ctx = (own: PlanLevel, storey = 300, slab?: number) => levelCeilings(own, house, { storeyM: storey / 100, levels: [] }, slab);
+  const ctx = (own: PlanLevel, story = 300, slab?: number) => levelCeilings(own, house, { storyM: story / 100, levels: [] }, slab);
 
   it('is the next floor up with something there, else the roof', () => {
     const c = ctx(ground);
@@ -72,7 +72,7 @@ describe('ceilings of a floor plan’s levels', () => {
     expect(say(wide, ctx(wide, 300, 0.5), 0, 2)).toEqual([250, -50, 'the ground']);
   });
 
-  it('follows the storey height and floor thicknesses', () => {
+  it('follows the story height and floor thicknesses', () => {
     expect(say(ground, ctx(ground, 400), 1, 0)).toEqual([370, 370, "floor of 'Level 1 (Upstairs)'"]);
     expect(say(ground, ctx(ground, 300, 0.5), 3, 0)).toEqual([250, 250, 'roof']);
     const thick = [ground, level(1, ['####', '####', '####'], { properties: [{ name: 'slab', type: 'float', value: 1 }] })];
@@ -80,7 +80,7 @@ describe('ceilings of a floor plan’s levels', () => {
   });
 
   it('stacks levels with heights of their own: a low cellar, a tall lobby', () => {
-    const plan = { storeyM: 3, levels: [{ z: -1, heightM: 2.2 }, { z: 0, heightM: 4.5 }, { z: 1 }, { z: 2, heightM: 0 }] };
+    const plan = { storyM: 3, levels: [{ z: -1, heightM: 2.2 }, { z: 0, heightM: 4.5 }, { z: 1 }, { z: 2, heightM: 0 }] };
     expect([-2, -1, 0, 1, 2, 3].map((z) => levelFloorCm(plan, z))).toEqual([-520, -220, 0, 450, 750, 1050]); // 0 isn't a height
     expect([-1, 0, 1, 2].map((z) => levelHeightCm(plan, z))).toEqual([220, 450, 300, 300]);
     const on = (own: PlanLevel) => levelCeilings(own, house, plan);

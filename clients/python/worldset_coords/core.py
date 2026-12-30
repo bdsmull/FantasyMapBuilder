@@ -34,7 +34,7 @@ FLOORPLAN_SUFFIX = ".floorplan.json"
 FLOORPLAN_PROPERTY = "floorplan"
 MIRROR_PROPERTY = "mirror"
 #: From one level's floor to the next, in meters, when a floor plan doesn't say
-DEFAULT_STOREY = 3.0
+DEFAULT_STORY = 3.0
 _LEVEL_RE = re.compile(r"^(.+)@(-?\d{1,3})$")
 #: Object types the editor gives other meanings: never prop locations.
 _NOT_LOCATION_TYPES = frozenset(("spot height", "water", WORLD_ORIGIN_TYPE, "contour", "ceiling", "ceiling (open)"))
@@ -551,7 +551,7 @@ class FloorPlan:
     A floor plan of the world set's library. ``levels``: z -> label ('' for none), 0 the ground
     floor. ``outline``: level 0's filled cells in plan meters (east, north of the centre of level
     0), largest piece first; empty when level 0 is. ``type``: a shape type ('' for none).
-    ``heights``: z -> meters from that level's floor to the next one's (``storey``, the plan's usual,
+    ``heights``: z -> meters from that level's floor to the next one's (``story``, the plan's usual,
     unless the level has its own). ``floors``: z -> meters from the ground the building stands on
     (``WorldSet.ground_point``) up to that level's floor: 0 for level 0, negative below ground.
     """
@@ -559,7 +559,7 @@ class FloorPlan:
     type: str
     levels: Dict[int, str]
     outline: List[OutlinePiece]
-    storey: float = DEFAULT_STOREY
+    story: float = DEFAULT_STORY
     heights: Dict[int, float] = field(default_factory=dict)
     floors: Dict[int, float] = field(default_factory=dict)
 
@@ -960,14 +960,14 @@ class WorldSet:
             return [(float(x), float(y)) for x, y in points]
         def height(m: Any, otherwise: float) -> float:
             return float(m) if _is_number(m) and m > 0 else otherwise
-        storey = height(data.get("storeyM"), DEFAULT_STOREY)
-        heights = {int(l["z"]): height(l.get("heightM"), storey) for l in data.get("levels") or []}
+        story = height(data.get("storyM"), DEFAULT_STORY)
+        heights = {int(l["z"]): height(l.get("heightM"), story) for l in data.get("levels") or []}
 
         def floor(z: int) -> float:
-            between = sum(heights.get(i, storey) for i in (range(z) if z >= 0 else range(z, 0)))
+            between = sum(heights.get(i, story) for i in (range(z) if z >= 0 else range(z, 0)))
             return round(between if z >= 0 else -between, 6)
         return FloorPlan(
-            storey=storey, heights=heights, floors={z: floor(z) for z in heights},
+            story=story, heights=heights, floors={z: floor(z) for z in heights},
             name=name, type=str(data.get("type") or ""),
             levels={int(l["z"]): str(l.get("label") or "") for l in data.get("levels") or []},
             outline=[OutlinePiece(ring(p["outer"]), [ring(h) for h in p.get("holes") or []]) for p in data.get("outline") or []],

@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { describeClash, describeFloorPlans, defaultChoices, suggestedName } from '../utils/importPlan';
+import { describeClash, describeFloorPlans, defaultChoices, kindsToAdd, suggestedName } from '../utils/importPlan';
 import type { ImportPlan } from '../api/client';
+import { BUILTIN_LOCATION_KINDS } from '../data/locationKinds';
+import type { LocationKind } from '../data/locationKinds';
 
 const plan = (overrides: Partial<ImportPlan> = {}): ImportPlan => ({
   name: 'nauram-town', exists: false, unitsPinned: null,
@@ -45,6 +47,20 @@ describe('describeClash', () => {
     const text = describeClash({ targetTiles: 5, importedTiles: 5, sameTiles: 0, differingTiles: differing, onlyImported: [] });
     expect(text).toContain('#2: "T2" here vs "I2" imported; +2 more');
     expect(text).not.toContain('#3');
+  });
+});
+
+describe('kindsToAdd', () => {
+  const kind = (id: string): LocationKind => ({ id, name: id, icon: '?', color: '#fff' });
+  it('adds the kinds in use that are missing here, and no others', () => {
+    const own = plan({ pointTypes: ['Rack', 'Shrine', 'chest', 'npc?'], sourceKinds: [kind('shrine'), kind('rack'), kind('unused')] });
+    expect(kindsToAdd(own, [kind('chest'), kind('RACK')]).map((k) => k.id)).toEqual(['shrine']);
+    expect(kindsToAdd(plan(), BUILTIN_LOCATION_KINDS)).toEqual([]);
+  });
+  it('knows the built-in kinds of a world set without its own', () => {
+    const builtin = plan({ pointTypes: ['chest'], sourceKinds: null });
+    expect(kindsToAdd(builtin, BUILTIN_LOCATION_KINDS)).toEqual([]);
+    expect(kindsToAdd(builtin, [kind('shrine')]).map((k) => k.id)).toEqual(['chest']);
   });
 });
 

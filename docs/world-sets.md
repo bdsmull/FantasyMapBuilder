@@ -284,8 +284,9 @@ Python libraries.
 - **Import:** **Import .mapset…** adds it under its own name, or a new name if that one is taken.
 - **Import map…** copies a single map with the tilesets it uses from another world set or a
   `.mapset`. Where a tileset of the same name already exists and differs, you choose: merge it,
-  keep both, or use this world set's. The map arrives unplaced. If it
-  has buildings on it, the dialog says which floor plans to import too.
+  keep both, or use this world set's. The map arrives unplaced.
+  [Prop kinds](props.md) it uses that this world set lacks are added. If it has buildings on it,
+  the dialog says which floor plans to import too.
 - **Floor plans** can be moved one at a time: see
   [Floor Plans](floorplans.md#moving-floor-plans-between-world-sets).
 

@@ -4,6 +4,8 @@
  */
 
 import type { ImportPlan, TilesetChoice, TilesetImportPlan } from '../api/client';
+import { kindFor, kindsMissing, resolveLocationKinds } from '../data/locationKinds';
+import type { LocationKind } from '../data/locationKinds';
 
 /** One-line description of how two same-named tilesets differ. */
 export function describeClash(summary: NonNullable<TilesetImportPlan['summary']>): string {
@@ -32,6 +34,12 @@ export function defaultChoices(plan: ImportPlan): Record<string, TilesetChoice> 
 /** Name to import it under: its own, unless it's taken. */
 export function suggestedName(plan: ImportPlan, sourceLabel: string): string {
   return plan.exists ? `${plan.name} (${sourceLabel})` : plan.name;
+}
+
+/** The prop kinds an import uses that the world set (whose kinds are `here`) lacks, as its old world set has them. */
+export function kindsToAdd(plan: ImportPlan, here: LocationKind[]): LocationKind[] {
+  const used = (plan.pointTypes ?? []).map((t) => kindFor(t, resolveLocationKinds(plan.sourceKinds ?? undefined)));
+  return kindsMissing(here, [...new Set(used)].filter((k) => k !== null));
 }
 
 const _list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);

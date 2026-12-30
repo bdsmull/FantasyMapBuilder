@@ -11,7 +11,7 @@ cd frontend && npm ci
 
 ## Running the tests
 
-**Python** (462 tests: models, TMJ I/O, API, and the `clients/python` library):
+**Python** (463 tests: models, TMJ I/O, API, and the `clients/python` library):
 
 ```bash
 pytest
@@ -19,7 +19,7 @@ pytest
 pytest --cov=map_editor --cov=server --cov-report=term-missing
 ```
 
-**Frontend** (841 Vitest tests):
+**Frontend** (843 Vitest tests):
 
 ```bash
 cd frontend

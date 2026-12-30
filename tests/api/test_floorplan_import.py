@@ -71,7 +71,7 @@ async def _assert_same_house(client, ws, name="House"):
 
 async def test_a_plan_arrives_with_levels_labels_outline_and_tilesets(client, house):
     check = (await _call(client, "B", check=True)).json()
-    assert check == {"name": "House", "exists": False, "levels": 3, "unitsPinned": "imperial",
+    assert check == {"name": "House", "exists": False, "levels": 3, "unitsPinned": "imperial", "pointTypes": [], "sourceKinds": None,
                      "tilesets": [{"name": "Town", "status": "new"}, {"name": "Terrain", "status": "new"}]}
     resp = await _call(client, "B")
     assert (resp.status_code, resp.json()) == (201, {"imported": "House"})
@@ -82,6 +82,21 @@ async def test_a_plan_arrives_with_levels_labels_outline_and_tilesets(client, ho
     assert level["tilesets"] == [{"firstgid": 1, "source": "../../../tilesets/Terrain.tsj"}]
     assert {"name": "units", "type": "string", "value": "imperial"} in level["properties"]
     assert (await client.get("/api/world_sets/B/maps")).json() == []
+
+
+async def test_the_prop_kinds_in_use_are_listed(client, house, sample_tmj):
+    """The editor adds the ones the target lacks; shapes' types aren't kinds."""
+    ws = (await client.get("/api/world_sets/A")).json()
+    await client.post("/api/world_sets/A", json={**ws, "locationKinds": [KIND]})
+    level = (await client.get("/api/world_sets/A/maps/House@1")).json()
+    square = [{"x": 0, "y": 0}, {"x": 9, "y": 0}, {"x": 9, "y": 9}]
+    level["layers"].append({"id": 9, "name": "Props", "type": "objectgroup", "objects": [
+        {"id": 1, "type": "altar", "x": 1, "y": 1, "point": True}, {"id": 2, "type": "chest", "x": 1, "y": 1, "width": 4, "height": 4},
+        {"id": 3, "type": "altar", "x": 5, "y": 5, "point": True}, {"id": 4, "type": "house", "x": 0, "y": 0, "polygon": square},
+        {"id": 5, "type": "", "x": 0, "y": 0, "point": True}]})
+    await client.post("/api/world_sets/A/maps/House@1", json=level)
+    check = (await _call(client, "B", check=True)).json()
+    assert (check["pointTypes"], check["sourceKinds"]) == (["altar", "chest"], [KIND])
 
 
 async def test_heights_come_along_under_a_new_name(client, house):

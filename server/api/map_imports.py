@@ -69,9 +69,13 @@ def _clean_old_staging() -> None:
             shutil.rmtree(folder, ignore_errors=True)
 
 
-def _world_set_units(folder: Path) -> Optional[str]:
+def _world_set_data(folder: Path) -> dict:
     path = folder / f"{folder.name}{dd.WORLD_SET_SUFFIX}"
-    return json.loads(path.read_text(encoding="utf-8")).get("units") if path.is_file() else None
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
+def _world_set_units(folder: Path) -> Optional[str]:
+    return _world_set_data(folder).get("units")
 
 
 def _source_dir(source: ImportSource) -> Path:
@@ -114,6 +118,9 @@ def _plan(world_set: str, request: ImportRequest, what: str, plan_it: Callable[[
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     source_units, target_units = _world_set_units(source), _world_set_units(target)
     plan["unitsPinned"] = (source_units or "metric") if (source_units or "metric") != (target_units or "metric") else None
+    # The source's own prop kinds (None: the built-in ones, which only the editor knows). The editor
+    # adds the ones the target lacks: it holds the open world set, and would save over a change here
+    plan["sourceKinds"] = _world_set_data(source).get("locationKinds")
     return plan
 
 

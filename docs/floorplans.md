@@ -90,9 +90,8 @@ another computer or to share. Exporting a whole world set includes its floor pla
 
 - **A map of buildings:** **Import map…** copies the map, but not the plans its buildings use. The
   dialog lists them: import each one too, under the same name, and the buildings use it.
-- **Your own prop kinds** aren't imported with a plan. If it uses kinds this world set doesn't have,
-  copy them in **Edit → Prop Kinds…** from the plan's old world set. An exported plan's file has them
-  too: **File → World Sets… → Import .mapset…** makes it a world set you can copy them from.
+- **Prop kinds** the plan uses and this world set lacks are added to its list; the dialog shows
+  which. If both world sets have a kind with the same ID, this one's stays as it is.
 
 ---
 

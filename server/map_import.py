@@ -191,6 +191,16 @@ def _plan_tileset(name: str, content: dict, image: Optional[Path], target_dir: P
     }
 
 
+def _point_types(source_dir: Path, map_names: list[str]) -> list[str]:
+    """The types of the points on these maps: a prop location's is its kind's ID."""
+    return sorted({
+        o["type"]
+        for name in map_names
+        for layer in _read_map(source_dir, name).get("layers", []) if layer.get("type") == "objectgroup"
+        for o in layer.get("objects", []) if o.get("type") and "polygon" not in o and "polyline" not in o
+    })
+
+
 def plan_import(source_dir: Path, map_name: str, target_dir: Path) -> dict[str, Any]:
     """
     Describe what importing ``map_name`` into ``target_dir`` would involve. ``floorPlans``: the
@@ -202,6 +212,7 @@ def plan_import(source_dir: Path, map_name: str, target_dir: Path) -> dict[str, 
         "name": map_name,
         "exists": fp.map_file(target_dir, map_name).exists(),
         "tilesets": _plan_tilesets(source_dir, [map_name], target_dir),
+        "pointTypes": _point_types(source_dir, [map_name]),
         "floorPlans": [{"name": name, "here": name in here} for name in used],
     }
 
@@ -219,6 +230,7 @@ def plan_floorplan_import(source_dir: Path, plan: str, target_dir: Path) -> dict
         "exists": fp.plan_dir(target_dir, plan).exists(),
         "levels": len(levels),
         "tilesets": _plan_tilesets(source_dir, list(levels.values()), target_dir),
+        "pointTypes": _point_types(source_dir, list(levels.values())),
     }
 
 

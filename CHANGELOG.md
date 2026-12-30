@@ -30,7 +30,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Move floor plans between world sets** (issue #86, phase 4): **Import…** in the Floor plans section
   copies a plan, with its levels, heights, labels, props and tilesets, from another world set or a
   `.mapset` file. **Export…** in a plan's menu saves it as a small `.mapset` file of its own. When
-  you import a map with buildings on it, the dialog says which floor plans it needs.
+  you import a map with buildings on it, the dialog says which floor plans it needs. Prop kinds that
+  an imported plan or map uses, and this world set lacks, are added to its list.
 - **Floor plans in the client libraries** (issue #86, phase 3; Python package and Godot addon 0.5.0):
   `copies(map)` lists the buildings on a map, `copies_at(map, x, y)` says which one a spot is in and
   where on its plan, and `plan_to_world` / `world_to_plan` convert between a plan and the world for

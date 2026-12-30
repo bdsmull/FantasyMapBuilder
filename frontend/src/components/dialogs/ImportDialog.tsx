@@ -3,13 +3,15 @@ import {
   listWorldSets, listMaps, listFloorPlans, inspectMapset, planImport, runImport,
 } from '../../api/client';
 import type { ImportKind, ImportSource, ImportPlan, TilesetChoice } from '../../api/client';
-import { describeClash, describeFloorPlans, defaultChoices, suggestedName } from '../../utils/importPlan';
+import { describeClash, describeFloorPlans, defaultChoices, kindsToAdd, suggestedName } from '../../utils/importPlan';
+import { resolveLocationKinds, withKindsAdded } from '../../data/locationKinds';
+import { useWorldSetStore } from '../../store/worldSetStore';
 import { closeOnBackdrop } from '../../utils/backdrop';
 
 interface Props {
   /** What to import: a map (the default), or a floor plan with its levels. */
   kind?: ImportKind;
-  /** World set to import into. */
+  /** World set to import into: the open one. */
   target: string;
   onClose: () => void;
   /** Called with the name it was imported under (a map arrives unplaced). */
@@ -105,10 +107,22 @@ export const ImportDialog: React.FC<Props> = ({ kind = 'map', target, onClose, o
     run(async () => {
       const result = await runImport(target, kind, source, plan.name, newName.trim(), choices);
       onImported(result.imported);
+      if (kinds.length > 0) {
+        try {
+          const store = useWorldSetStore.getState();
+          store.setLocationKinds(withKindsAdded(resolveLocationKinds(store.activeWorldSet?.locationKinds), kinds));
+          await store.saveWorldSet();
+        } catch (e) {
+          setPlan(null); // it is imported: don't offer to do it again
+          throw new Error(`Imported "${result.imported}", but saving its prop kinds failed: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
       onClose();
     });
   };
 
+  const worldSetKinds = useWorldSetStore((s) => s.activeWorldSet?.locationKinds);
+  const kinds = plan ? kindsToAdd(plan, resolveLocationKinds(worldSetKinds)) : [];
   const buildings = plan ? describeFloorPlans(plan) : '';
   const sourceWorldSet = source && 'worldSet' in source ? source.worldSet : '';
 
@@ -157,6 +171,11 @@ export const ImportDialog: React.FC<Props> = ({ kind = 'map', target, onClose, o
               </p>
             )}
 
+            {kinds.length > 0 && (
+              <p style={{ color: '#aaa', fontSize: 12, margin: '4px 0' }}>
+                Prop kinds that will be added here: {kinds.map((k) => `${k.icon} ${k.name}`).join(', ')}.
+              </p>
+            )}
             {buildings && <p style={{ color: '#aaa', fontSize: 12, margin: '4px 0' }}>{buildings}</p>}
 
             <div className="dialog-section-label" style={{ marginTop: 8 }}>Tilesets</div>

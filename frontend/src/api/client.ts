@@ -6,6 +6,7 @@
 
 import type { TmjMap, TmjTileset } from '../types/tmj';
 import type { WorldSet } from '../types/worldSet';
+import type { LocationKind } from '../data/locationKinds';
 import type { FloorPlan } from '../types/floorPlan';
 import type { PlanUses } from '../utils/planCopies';
 import { mapFromFile, mapToFile } from './tmjFile';
@@ -265,6 +266,9 @@ export interface ImportPlan {
   tilesets: TilesetImportPlan[];
   /** Units it will be pinned to so it keeps its size, if the world sets' defaults differ. */
   unitsPinned: 'metric' | 'imperial' | null;
+  /** The types of its points (a prop location's is its kind's ID), and the old world set's own kinds; none: the built-in ones. */
+  pointTypes?: string[];
+  sourceKinds?: LocationKind[] | null;
   /** A map's: the floor plans its copies use, and whether the world set has one of that name. */
   floorPlans?: { name: string; here: boolean }[];
   /** A floor plan's: how many levels it has. */

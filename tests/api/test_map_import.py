@@ -72,7 +72,8 @@ async def test_import_with_new_tileset(client, make, sample_tmj, patch_data_dir)
     await make("A", "m", _map(sample_tmj, [_tileset("Terrain", [GRASS, SEA])], [1, 2]))
     await make("B")
     plan = (await _plan(client, "B", "m")).json()
-    assert plan == {"name": "m", "exists": False, "tilesets": [{"name": "Terrain", "status": "new"}], "floorPlans": [], "unitsPinned": None}
+    assert plan == {"name": "m", "exists": False, "tilesets": [{"name": "Terrain", "status": "new"}], "floorPlans": [], "pointTypes": [],
+                    "unitsPinned": None, "sourceKinds": None}
 
     resp = await _import(client, "B", "m")
     assert resp.status_code == 201

@@ -6,6 +6,7 @@
 
 import type { TmjMap, TmjTileset } from '../types/tmj';
 import type { WorldSet } from '../types/worldSet';
+import type { LocationKind } from '../data/locationKinds';
 import type { FloorPlan } from '../types/floorPlan';
 import type { PlanUses } from '../utils/planCopies';
 import { mapFromFile, mapToFile } from './tmjFile';
@@ -217,7 +218,7 @@ export function mapsetDownloadUrl(worldSet: string): string {
 }
 
 export type ImportMapsetResult =
-  | { ok: true; imported: string; maps: string[] }
+  | { ok: true; imported: string; maps: string[]; floorPlans?: string[] }
   /** A world set with that name already exists; retry with another name. */
   | { ok: false; conflict: string };
 
@@ -231,12 +232,12 @@ export async function importMapset(file: File, name?: string): Promise<ImportMap
     const body = await res.json().catch(() => ({ detail: 'A world set with that name already exists' }));
     return { ok: false, conflict: String(body.detail) };
   }
-  const result = await handleResponse<{ imported: string; maps: string[] }>(res);
+  const result = await handleResponse<{ imported: string; maps: string[]; floorPlans?: string[] }>(res);
   return { ok: true, ...result };
 }
 
 // ---------------------------------------------------------------------------
-// Importing a single map (with its tilesets) into a world set
+// Importing a single map or floor plan (with its tilesets) into a world set
 // ---------------------------------------------------------------------------
 
 /** Where to import from: another world set, or a .mapset staged by inspectMapset(). */
@@ -257,49 +258,72 @@ export interface TilesetImportPlan {
   };
 }
 
-export interface MapImportPlan {
-  map: string;
-  mapExists: boolean;
+/** What an import would involve: see `planImport`. */
+export interface ImportPlan {
+  name: string;
+  /** The world set already has a map (or floor plan) of that name. */
+  exists: boolean;
   tilesets: TilesetImportPlan[];
-  /** Units the map will be pinned to so it keeps its size, if the world sets' defaults differ. */
+  /** Units it will be pinned to so it keeps its size, if the world sets' defaults differ. */
   unitsPinned: 'metric' | 'imperial' | null;
+  /** The types of its points (a prop location's is its kind's ID), and the old world set's own kinds; none: the built-in ones. */
+  pointTypes?: string[];
+  sourceKinds?: LocationKind[] | null;
+  /** A map's: the floor plans its copies use, and whether the world set has one of that name. */
+  floorPlans?: { name: string; here: boolean }[];
+  /** A floor plan's: how many levels it has. */
+  levels?: number;
 }
+
+/** What is imported: one map, or a floor plan with its levels. */
+export type ImportKind = 'map' | 'floorplan';
 
 export type TilesetChoice = 'merge' | 'keep_both' | 'use_target';
 
-/** Unpack a .mapset on the server so single maps can be imported from it (valid for an hour). */
-export async function inspectMapset(file: File): Promise<{ staging: string; worldSet: string; maps: string[] }> {
+export interface StagedMapset {
+  staging: string;
+  worldSet: string;
+  maps: string[];
+  floorPlans: string[];
+}
+
+/** Unpack a .mapset on the server so single maps and floor plans can be imported from it (valid for an hour). */
+export async function inspectMapset(file: File): Promise<StagedMapset> {
   const form = new FormData();
   form.append('file', file);
   return handleResponse(await fetch(`${BASE}/mapsets/inspect`, { method: 'POST', body: form }));
 }
 
-function importUrl(target: string): string {
-  return `${BASE}/world_sets/${encodeURIComponent(target)}/import_map`;
+function importUrl(target: string, kind: ImportKind): string {
+  return `${BASE}/world_sets/${encodeURIComponent(target)}/import_${kind}`;
 }
 
-/** What importing `map` from `source` into world set `target` would involve. */
-export async function planMapImport(target: string, source: ImportSource, map: string): Promise<MapImportPlan> {
-  const res = await fetch(`${importUrl(target)}/plan`, {
+/** What importing the map or floor plan `name` from `source` into world set `target` would involve. */
+export async function planImport(target: string, kind: ImportKind, source: ImportSource, name: string): Promise<ImportPlan> {
+  const res = await fetch(`${importUrl(target, kind)}/plan`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ source, map }),
+    body: JSON.stringify({ source, name }),
   });
-  return handleResponse<MapImportPlan>(res);
+  return handleResponse<ImportPlan>(res);
 }
 
-/** Import a map (unplaced) into world set `target`, resolving tileset conflicts as chosen. */
-export async function importMap(
+/**
+ * Import a map (unplaced) or a floor plan (into the library) into world set `target`,
+ * resolving tileset conflicts as chosen.
+ */
+export async function runImport(
   target: string,
+  kind: ImportKind,
   source: ImportSource,
-  map: string,
+  name: string,
   newName: string,
   tilesetChoices: Record<string, TilesetChoice>,
 ): Promise<{ imported: string }> {
-  const res = await _fetchChanging(importUrl(target), {
+  const res = await _fetchChanging(importUrl(target, kind), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ source, map, newName, tilesetChoices }),
+    body: JSON.stringify({ source, name, newName, tilesetChoices }),
   });
   return handleResponse<{ imported: string }>(res);
 }
@@ -407,6 +431,11 @@ export async function decodeHeightmap(
 
 function floorPlansUrl(worldSet: string): string {
   return `${BASE}/world_sets/${encodeURIComponent(worldSet)}/floorplans`;
+}
+
+/** URL that downloads one floor plan, with the tilesets it uses, as <plan>.mapset. */
+export function floorPlanDownloadUrl(worldSet: string, plan: string): string {
+  return `${floorPlansUrl(worldSet)}/${encodeURIComponent(plan)}/export`;
 }
 
 /** Every floor plan of a world set, by name. */

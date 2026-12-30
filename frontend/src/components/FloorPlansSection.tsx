@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { useMapStore } from '../store/mapStore';
+import { floorPlanDownloadUrl } from '../api/client';
 import { addLevel, deleteFloorPlan, deleteLevel } from '../utils/floorPlanLibrary';
 import { levelMapName, levelTitle, parseLevelMapName } from '../utils/floorPlans';
 import { describeUses, planUses } from '../utils/planCopies';
@@ -8,6 +9,7 @@ import { useViewStore } from '../store/viewStore';
 import { Caret } from './Caret';
 import { WithRowMenu } from './RowMenu';
 import { FloorPlanDialog } from './dialogs/FloorPlanDialog';
+import { ImportDialog } from './dialogs/ImportDialog';
 
 const _OPEN_KEY = 'floorPlansOpen';
 
@@ -34,6 +36,7 @@ export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> 
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<Menu>(null);
   const [dialog, setDialog] = useState<{ plan?: string } | null>(null);
+  const [importing, setImporting] = useState(false);
 
   // The plan being edited shows its levels
   useEffect(() => {
@@ -74,6 +77,16 @@ export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> 
     if (!window.confirm(`Delete the floor plan "${plan}" and its ${levels} level${levels === 1 ? '' : 's'}?${used} This can't be undone.`)) { setMenu(null); return; }
     run(() => deleteFloorPlan(plan));
   };
+  const exportPlan = (plan: string) => {
+    setMenu(null);
+    if (!activeSet) return;
+    const unsaved = openLevel?.plan === plan && openSet === activeSet && useMapStore.getState().isDirty;
+    if (unsaved && !window.confirm(`"${plan}" has unsaved changes. Export it as it was last saved?`)) return;
+    const a = document.createElement('a');
+    a.href = floorPlanDownloadUrl(activeSet, plan);
+    a.download = `${plan}.mapset`;
+    a.click();
+  };
   const place = (plan: string) => {
     setMenu(null);
     useMapStore.getState().setTool('shapes');
@@ -97,8 +110,12 @@ export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> 
           <Caret open={open} /> Floor plans
           {plans.length > 0 && <span className="floorplans-count">{plans.length}</span>}
         </button>
+        <div className="floorplans-buttons">
+        <button type="button" className="btn-secondary btn-small" title="Import a floor plan from another world set or a .mapset file"
+          disabled={!activeSet} onClick={() => setImporting(true)}>Import…</button>
         <button type="button" className="btn-secondary btn-small" title="New floor plan: a building to place on maps as copies"
           onClick={() => setDialog({})}>+ New</button>
+        </div>
       </div>
       {open && (plans.length === 0 ? (
         <div className="panel-empty">No floor plans yet. A floor plan is a building of one or more levels, placed on maps as copies.</div>
@@ -153,6 +170,7 @@ export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> 
               <li role="menuitem" onClick={() => addAndOpen(menu.plan, 'above')}>Add level on top</li>
               <li role="menuitem" onClick={() => addAndOpen(menu.plan, 'below')}>Add level at the bottom</li>
               <li role="menuitem" onClick={() => { setMenu(null); setDialog({ plan: menu.plan }); }}>Edit…</li>
+              <li role="menuitem" title="Save it, with the tilesets it uses, as a .mapset file" onClick={() => exportPlan(menu.plan)}>Export…</li>
               <li role="menuitem" className="danger" onClick={() => removePlan(menu.plan)}>Delete floor plan</li>
             </>
           ) : (
@@ -165,6 +183,13 @@ export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> 
             </>
           )}
         </ul>
+      )}
+      {importing && activeSet && (
+        <ImportDialog kind="floorplan" target={activeSet} onClose={() => setImporting(false)}
+          onImported={(name) => run(async () => {
+            await useWorldSetStore.getState().loadFloorPlans();
+            setExpanded((prev) => new Set([...prev, name]));
+          })} />
       )}
       {dialog && <FloorPlanDialog plan={dialog.plan} onClose={() => setDialog(null)} />}
     </div>

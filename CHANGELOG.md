@@ -27,6 +27,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   In the Shapes tool, this map's own shapes stay whole and the more detailed versions of them show
   over them; other tools show one version in each place. A copy and its original meet one cell past
   the child map's edge, where the copy was cut off, and look like one shape.
+- **Move floor plans between world sets** (issue #86, phase 4): **Import…** in the Floor plans section
+  copies a plan, with its levels, heights, labels, props and tilesets, from another world set or a
+  `.mapset` file. **Export…** in a plan's menu saves it as a small `.mapset` file of its own. When
+  you import a map with buildings on it, the dialog says which floor plans it needs. Prop kinds that
+  an imported plan or map uses, and this world set lacks, are added to its list.
 - **Floor plans in the client libraries** (issue #86, phase 3; Python package and Godot addon 0.5.0):
   `copies(map)` lists the buildings on a map, `copies_at(map, x, y)` says which one a spot is in and
   where on its plan, and `plan_to_world` / `world_to_plan` convert between a plan and the world for
@@ -48,6 +53,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   map's line shows only inside its own map's area.
 
 ### Fixed
+- **Merged tiles stay after an import** (issue #86): importing a map with **Merge** while another map
+  using that tileset was open lost the added tiles when the open map was saved. Importing a map again
+  after its tileset had grown by a merge could also mix up tiles of two tilesets.
 - **Changing a map's parent keeps the maps below it.** It used to take every map below it out of the
   world set (the map files stayed). Choosing a map's own descendant as its parent is now refused.
 

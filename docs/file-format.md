@@ -362,6 +362,7 @@ mapset.json                          manifest
 <World set>/maps/…
 <World set>/tilesets/…
 <World set>/heights/…
+<World set>/floorplans/…
 ```
 
 `mapset.json`:
@@ -384,7 +385,11 @@ Notes for readers (e.g. a game-engine importer):
 - On import the editor refuses a name that already exists (HTTP 409) and can import under a new
   name, which renames the folder, the `.worldset.json` file and its `name` field.
 
-### Importing a single map
+An exported **floor plan** (`House A.mapset`) has the same format: a world set named after the plan, with
+no maps, only `floorplans/House A/` and the tilesets its levels use. Its `.worldset.json` has the
+original's units, line classes, prop kinds and floor thickness.
+
+### Importing a single map or floor plan
 
 File → World Sets… → *Import map…* copies one map, with the tilesets it uses, from another world
 set or from a `.mapset` into the active world set. The map arrives unplaced. For each tileset the
@@ -399,3 +404,8 @@ Merging matches tiles by ID and never changes how existing maps look: where the 
 different tile, the target's tile keeps the ID and the imported tile is added under a new one (the
 imported map's GIDs are renumbered, flip flags preserved). If the map inherited its units from
 its old world set and the new one's default differs, its units are pinned so it keeps its size.
+
+**Import…** in the Floor plans section copies a floor plan the same way, with its levels, heights and
+manifest. A tileset its levels share is added or merged once, and every level uses the result.
+
+If a map using a merged tileset was already open, saving it keeps the tiles the merge added.

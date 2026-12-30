@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useWorldSetStore } from '../../store/worldSetStore';
 import { useMapStore } from '../../store/mapStore';
 import { activateWorldSet, navigateToMap, openWorldSet } from '../../utils/navigation';
-import { ImportMapDialog } from './ImportMapDialog';
+import { ImportDialog } from './ImportDialog';
 import { NewMapDialog } from './NewMapDialog';
 import {
   listWorldSets,
@@ -238,7 +238,9 @@ export const WorldSetDialog: React.FC<Props> = ({
       }
       setImportConflict(null);
       setWorldSets(await listWorldSets());
-      setNotice(`Imported "${result.imported}" (${result.maps.length} map${result.maps.length === 1 ? '' : 's'}).`);
+      const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
+      const plans = result.floorPlans?.length ?? 0;
+      setNotice(`Imported "${result.imported}" (${count(result.maps.length, 'map')}${plans ? `, ${count(plans, 'floor plan')}` : ''}).`);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -719,7 +721,7 @@ export const WorldSetDialog: React.FC<Props> = ({
               <button onClick={onClose}>Close</button>
             </div>
             {showImportMap && activeWorldSetName && (
-              <ImportMapDialog
+              <ImportDialog
                 target={activeWorldSetName}
                 onClose={() => setShowImportMap(false)}
                 onImported={(name) => {

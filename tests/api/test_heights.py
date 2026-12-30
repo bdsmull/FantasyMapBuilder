@@ -108,7 +108,7 @@ async def test_map_import_brings_heights_under_the_new_name(client, sample_tmj, 
     await client.post("/api/world_sets/other", json={**sample_world_set, "name": "other"})
 
     resp = await client.post("/api/world_sets/other/import_map",
-                             json={"source": {"worldSet": "ws"}, "map": "m", "newName": "copy"})
+                             json={"source": {"worldSet": "ws"}, "name": "m", "newName": "copy"})
     assert resp.status_code == 201
     got = await client.get("/api/world_sets/other/heights/copy")
     assert got.content == _body(values, [1] * 30)

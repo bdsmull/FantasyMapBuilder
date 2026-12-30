@@ -43,7 +43,7 @@ FantasyMapBuilder/
 │   ├── world_heights.py         # Whole-world height rasters: build, rebuild after changes
 │   ├── map_scales.py            # Scale presets; writes each map's metersPerUnit on save
 │   ├── heightmap_image.py       # 16-bit heightmap PNG encode, heightmap image decode
-│   ├── map_import.py            # Single-map import planning (tileset merge, GID remap)
+│   ├── map_import.py            # Import of one map or floor plan (tileset merge, GID remap)
 │   ├── floorplans.py            # Floor plan library: folders, manifests, level names and paths, copies on maps
 │   ├── floorplan_outline.py     # A floor plan's outline, traced from level 0
 │   └── api/
@@ -55,7 +55,7 @@ FantasyMapBuilder/
 │       ├── heightmaps.py        # Engine heightmap image conversion (nothing stored)
 │       ├── world_heights.py     # World height rasters GET
 │       ├── mapsets.py           # .mapset export / import
-│       └── map_imports.py       # Inspect a .mapset, plan and run a map import
+│       └── map_imports.py       # Inspect a .mapset, plan and run an import
 │
 ├── map_editor/                  # Python model library + TMJ reader/writer (tests, scripting)
 │
@@ -130,9 +130,11 @@ is named `<plan>@<z>` in the map and heights routes.
 | `POST` | `/heightmaps/decode` | Unpack a heightmap image (multipart `file`): samples as binary; size and layout in `X-Heightmap-*` headers |
 | `GET` | `/mapsets/{ws}` | Export a world set as `.mapset` |
 | `POST` | `/mapsets` | Import a `.mapset` (optional new name) |
-| `POST` | `/mapsets/inspect` | List the maps in an uploaded `.mapset` (for single-map import) |
+| `POST` | `/mapsets/inspect` | List the maps and floor plans in an uploaded `.mapset` (to import one) |
 | `POST` | `/world_sets/{ws}/import_map/plan` | Plan importing one map: tileset conflicts and choices |
 | `POST` | `/world_sets/{ws}/import_map` | Import one map with the chosen tileset handling |
+| `POST` | `/world_sets/{ws}/import_floorplan/plan`, `/import_floorplan` | The same for a floor plan |
+| `GET` | `/world_sets/{ws}/floorplans/{plan}/export` | Export one floor plan as `.mapset` |
 
 ---
 

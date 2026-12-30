@@ -1,9 +1,11 @@
 /**
- * Pure helpers for the Import Map dialog: describing a tileset clash and
+ * Pure helpers for the Import dialog: describing a tileset clash and
  * choosing sensible defaults.
  */
 
-import type { MapImportPlan, TilesetChoice, TilesetImportPlan } from '../api/client';
+import type { ImportPlan, TilesetChoice, TilesetImportPlan } from '../api/client';
+import { kindFor, kindsMissing, resolveLocationKinds } from '../data/locationKinds';
+import type { LocationKind } from '../data/locationKinds';
 
 /** One-line description of how two same-named tilesets differ. */
 export function describeClash(summary: NonNullable<TilesetImportPlan['summary']>): string {
@@ -21,7 +23,7 @@ export function describeClash(summary: NonNullable<TilesetImportPlan['summary']>
 }
 
 /** Default choice per conflicting tileset: merge where possible, otherwise keep both. */
-export function defaultChoices(plan: MapImportPlan): Record<string, TilesetChoice> {
+export function defaultChoices(plan: ImportPlan): Record<string, TilesetChoice> {
   const choices: Record<string, TilesetChoice> = {};
   for (const t of plan.tilesets) {
     if (t.status === 'conflict') choices[t.name] = t.canMerge ? 'merge' : 'keep_both';
@@ -29,7 +31,25 @@ export function defaultChoices(plan: MapImportPlan): Record<string, TilesetChoic
   return choices;
 }
 
-/** Name to import the map under: its own, unless it's taken. */
-export function suggestedName(plan: MapImportPlan, sourceLabel: string): string {
-  return plan.mapExists ? `${plan.map} (${sourceLabel})` : plan.map;
+/** Name to import it under: its own, unless it's taken. */
+export function suggestedName(plan: ImportPlan, sourceLabel: string): string {
+  return plan.exists ? `${plan.name} (${sourceLabel})` : plan.name;
+}
+
+/** The prop kinds an import uses that the world set (whose kinds are `here`) lacks, as its old world set has them. */
+export function kindsToAdd(plan: ImportPlan, here: LocationKind[]): LocationKind[] {
+  const used = (plan.pointTypes ?? []).map((t) => kindFor(t, resolveLocationKinds(plan.sourceKinds ?? undefined)));
+  return kindsMissing(here, [...new Set(used)].filter((k) => k !== null));
+}
+
+const _list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+
+/** What becomes of an imported map's buildings: its copies go by their floor plan's name. '' when it has none. */
+export function describeFloorPlans(plan: ImportPlan): string {
+  const names = (here: boolean) => (plan.floorPlans ?? []).filter((p) => p.here === here).map((p) => `"${p.name}"`);
+  const [here, missing] = [names(true), names(false)];
+  return [
+    here.length ? `Its buildings use this world set's floor plan${here.length === 1 ? '' : 's'} ${_list(here)}.` : '',
+    missing.length ? `Import the floor plan${missing.length === 1 ? '' : 's'} ${_list(missing)} too, under the same name${missing.length === 1 ? '' : 's'}: until then, those buildings only show their outlines.` : '',
+  ].filter(Boolean).join(' ');
 }

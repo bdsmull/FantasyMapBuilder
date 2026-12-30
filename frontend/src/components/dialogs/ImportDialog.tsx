@@ -1,16 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import {
-  listWorldSets, listMaps, inspectMapset, planMapImport, importMap,
+  listWorldSets, listMaps, listFloorPlans, inspectMapset, planImport, runImport,
 } from '../../api/client';
-import type { ImportSource, MapImportPlan, TilesetChoice } from '../../api/client';
-import { describeClash, defaultChoices, suggestedName } from '../../utils/importPlan';
+import type { ImportKind, ImportSource, ImportPlan, TilesetChoice } from '../../api/client';
+import { describeClash, describeFloorPlans, defaultChoices, kindsToAdd, suggestedName } from '../../utils/importPlan';
+import { resolveLocationKinds, withKindsAdded } from '../../data/locationKinds';
+import { useWorldSetStore } from '../../store/worldSetStore';
 import { closeOnBackdrop } from '../../utils/backdrop';
 
 interface Props {
-  /** World set to import into. */
+  /** What to import: a map (the default), or a floor plan with its levels. */
+  kind?: ImportKind;
+  /** World set to import into: the open one. */
   target: string;
   onClose: () => void;
-  /** Called with the imported map's name (it arrives unplaced). */
+  /** Called with the name it was imported under (a map arrives unplaced). */
   onImported: (name: string) => void;
 }
 
@@ -20,17 +24,23 @@ const _CHOICE_LABELS: Record<TilesetChoice, string> = {
   use_target: "Use this world set's",
 };
 
+const _TEXT: Record<ImportKind, { title: string; label: string; what: string; arrives: string }> = {
+  map: { title: 'Import Map', label: 'Map', what: 'map', arrives: 'The map arrives unplaced; use "Add map node" to place it.' },
+  floorplan: { title: 'Import Floor Plan', label: 'Floor plan', what: 'floor plan', arrives: 'The floor plan joins the library, with all its levels.' },
+};
+
 /**
- * Import one map, with the tilesets it uses, from another world set or a .mapset.
- * Step 1 picks the source and map; step 2 reviews name and tileset clashes.
+ * Import one map, or a floor plan with its levels, and the tilesets it uses, from another
+ * world set or a .mapset. Step 1 picks the source and name; step 2 reviews name and tileset clashes.
  */
-export const ImportMapDialog: React.FC<Props> = ({ target, onClose, onImported }) => {
+export const ImportDialog: React.FC<Props> = ({ kind = 'map', target, onClose, onImported }) => {
+  const text = _TEXT[kind];
   const [worldSets, setWorldSets] = useState<string[]>([]);
   const [source, setSource] = useState<ImportSource | null>(null);
   const [sourceLabel, setSourceLabel] = useState('');
-  const [maps, setMaps] = useState<string[]>([]);
-  const [map, setMap] = useState('');
-  const [plan, setPlan] = useState<MapImportPlan | null>(null);
+  const [names, setNames] = useState<string[]>([]);
+  const [name, setName] = useState('');
+  const [plan, setPlan] = useState<ImportPlan | null>(null);
   const [newName, setNewName] = useState('');
   const [choices, setChoices] = useState<Record<string, TilesetChoice>>({});
   const [loading, setLoading] = useState(false);
@@ -54,14 +64,17 @@ export const ImportMapDialog: React.FC<Props> = ({ target, onClose, onImported }
     }
   };
 
-  const chooseWorldSet = (name: string) => {
+  // The only one there is (an exported floor plan's file has one) is picked already
+  const offer = (found: string[]) => { setNames(found); setName(found.length === 1 ? found[0] : ''); };
+
+  const chooseWorldSet = (worldSet: string) => {
     setPlan(null);
-    setMap('');
-    if (!name) { setSource(null); setMaps([]); return; }
+    offer([]);
+    if (!worldSet) { setSource(null); return; }
     run(async () => {
-      setMaps(await listMaps(name));
-      setSource({ worldSet: name });
-      setSourceLabel(name);
+      offer(kind === 'map' ? await listMaps(worldSet) : (await listFloorPlans(worldSet)).map((p) => p.name));
+      setSource({ worldSet });
+      setSourceLabel(worldSet);
     });
   };
 
@@ -70,19 +83,19 @@ export const ImportMapDialog: React.FC<Props> = ({ target, onClose, onImported }
     e.target.value = '';
     if (!file) return;
     setPlan(null);
-    setMap('');
+    offer([]);
     run(async () => {
       const staged = await inspectMapset(file);
-      setMaps(staged.maps);
+      offer(kind === 'map' ? staged.maps : staged.floorPlans);
       setSource({ staging: staged.staging });
       setSourceLabel(`${file.name} (${staged.worldSet})`);
     });
   };
 
   const checkImport = () => {
-    if (!source || !map) return;
+    if (!source || !name) return;
     run(async () => {
-      const result = await planMapImport(target, source, map);
+      const result = await planImport(target, kind, source, name);
       setPlan(result);
       setNewName(suggestedName(result, 'worldSet' in source ? source.worldSet : 'imported'));
       setChoices(defaultChoices(result));
@@ -92,18 +105,31 @@ export const ImportMapDialog: React.FC<Props> = ({ target, onClose, onImported }
   const doImport = () => {
     if (!source || !plan) return;
     run(async () => {
-      const result = await importMap(target, source, plan.map, newName.trim(), choices);
+      const result = await runImport(target, kind, source, plan.name, newName.trim(), choices);
       onImported(result.imported);
+      if (kinds.length > 0) {
+        try {
+          const store = useWorldSetStore.getState();
+          store.setLocationKinds(withKindsAdded(resolveLocationKinds(store.activeWorldSet?.locationKinds), kinds));
+          await store.saveWorldSet();
+        } catch (e) {
+          setPlan(null); // it is imported: don't offer to do it again
+          throw new Error(`Imported "${result.imported}", but saving its prop kinds failed: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
       onClose();
     });
   };
 
+  const worldSetKinds = useWorldSetStore((s) => s.activeWorldSet?.locationKinds);
+  const kinds = plan ? kindsToAdd(plan, resolveLocationKinds(worldSetKinds)) : [];
+  const buildings = plan ? describeFloorPlans(plan) : '';
   const sourceWorldSet = source && 'worldSet' in source ? source.worldSet : '';
 
   return (
     <div className="dialog-backdrop" {...closeOnBackdrop(onClose)}>
       <div className="dialog" onClick={(e) => e.stopPropagation()}>
-        <div className="dialog-title">Import Map into {target}</div>
+        <div className="dialog-title">{text.title} into {target}</div>
 
         <div className="dialog-row">
           <label>From</label>
@@ -119,12 +145,12 @@ export const ImportMapDialog: React.FC<Props> = ({ target, onClose, onImported }
 
         {source && (
           <div className="dialog-row">
-            <label>Map</label>
-            <select value={map} onChange={(e) => { setMap(e.target.value); setPlan(null); }} disabled={loading}>
-              <option value="">{maps.length ? 'Choose a map…' : 'No maps'}</option>
-              {maps.map((m) => <option key={m} value={m}>{m}</option>)}
+            <label>{text.label}</label>
+            <select value={name} onChange={(e) => { setName(e.target.value); setPlan(null); }} disabled={loading}>
+              <option value="">{names.length ? `Choose a ${text.what}…` : `No ${text.what}s`}</option>
+              {names.map((m) => <option key={m} value={m}>{m}</option>)}
             </select>
-            <button className="btn-secondary" onClick={checkImport} disabled={!map || loading} style={{ marginLeft: 8 }}>
+            <button className="btn-secondary" onClick={checkImport} disabled={!name || loading} style={{ marginLeft: 8 }}>
               Check
             </button>
           </div>
@@ -136,14 +162,21 @@ export const ImportMapDialog: React.FC<Props> = ({ target, onClose, onImported }
               <label>Import as</label>
               <input type="text" value={newName} onChange={(e) => setNewName(e.target.value)} disabled={loading} />
             </div>
-            {plan.mapExists && newName.trim() === plan.map && (
-              <div className="dialog-warn"><p>A map named "{plan.map}" already exists here. Choose another name.</p></div>
+            {plan.exists && newName.trim() === plan.name && (
+              <div className="dialog-warn"><p>A {text.what} named "{plan.name}" already exists here. Choose another name.</p></div>
             )}
             {plan.unitsPinned && (
               <p style={{ color: '#aaa', fontSize: 12, margin: '4px 0' }}>
-                The map will keep {plan.unitsPinned} units so it stays the same size here.
+                The {text.what} will keep {plan.unitsPinned} units so it stays the same size here.
               </p>
             )}
+
+            {kinds.length > 0 && (
+              <p style={{ color: '#aaa', fontSize: 12, margin: '4px 0' }}>
+                Prop kinds that will be added here: {kinds.map((k) => `${k.icon} ${k.name}`).join(', ')}.
+              </p>
+            )}
+            {buildings && <p style={{ color: '#aaa', fontSize: 12, margin: '4px 0' }}>{buildings}</p>}
 
             <div className="dialog-section-label" style={{ marginTop: 8 }}>Tilesets</div>
             <ul className="map-list">
@@ -183,8 +216,8 @@ export const ImportMapDialog: React.FC<Props> = ({ target, onClose, onImported }
               {plan.tilesets.length === 0 && <li className="map-list-item">None</li>}
             </ul>
             <p style={{ color: '#888', fontSize: 12 }}>
-              Merge adds the imported tiles to this world set's tileset without changing how existing maps look.
-              The map arrives unplaced; use "Add map node" to place it.
+              Merge adds the imported tiles to this world set's tileset without changing how existing maps look.{' '}
+              {text.arrives}
             </p>
           </>
         )}
@@ -196,7 +229,7 @@ export const ImportMapDialog: React.FC<Props> = ({ target, onClose, onImported }
           <button
             className="btn-primary"
             onClick={doImport}
-            disabled={!plan || !newName.trim() || loading || (plan.mapExists && newName.trim() === plan.map)}
+            disabled={!plan || !newName.trim() || loading || (plan.exists && newName.trim() === plan.name)}
           >
             {loading ? 'Working…' : 'Import'}
           </button>

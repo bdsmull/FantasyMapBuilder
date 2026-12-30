@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { importMapset, mapsetDownloadUrl } from '../api/client';
+import { floorPlanDownloadUrl, importMapset, mapsetDownloadUrl, planImport, runImport } from '../api/client';
 
 function respond(status: number, body: unknown) {
   return vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status }));
@@ -42,5 +42,25 @@ describe('importMapset', () => {
 describe('mapsetDownloadUrl', () => {
   it('encodes the world set name', () => {
     expect(mapsetDownloadUrl('Full World')).toBe('/api/mapsets/Full%20World');
+  });
+});
+
+describe('importing one map or floor plan', () => {
+  it('asks and runs the endpoint for its kind', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ imported: 'Inn' }), { status: 201 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await planImport('My World', 'floorplan', { worldSet: 'Brakka' }, 'Inn');
+    await runImport('My World', 'floorplan', { staging: 'abc' }, 'Inn', 'Inn 2', { Terrain: 'merge' });
+    await planImport('My World', 'map', { worldSet: 'Brakka' }, 'town');
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
+    expect(calls.map(([url, init]) => [url, JSON.parse(String(init.body))])).toEqual([
+      ['/api/world_sets/My%20World/import_floorplan/plan', { source: { worldSet: 'Brakka' }, name: 'Inn' }],
+      ['/api/world_sets/My%20World/import_floorplan', { source: { staging: 'abc' }, name: 'Inn', newName: 'Inn 2', tilesetChoices: { Terrain: 'merge' } }],
+      ['/api/world_sets/My%20World/import_map/plan', { source: { worldSet: 'Brakka' }, name: 'town' }],
+    ]);
+  });
+
+  it('links to a floor plan as a file', () => {
+    expect(floorPlanDownloadUrl('My World', "Smith's")).toBe("/api/world_sets/My%20World/floorplans/Smith's/export");
   });
 });

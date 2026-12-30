@@ -124,6 +124,19 @@ Upper levels may overhang level 0 (inside its size: see the note above); the out
 
 ---
 
+## In a game
+
+The Godot and Python [client libraries](world-coordinates.md#using-the-libraries) read the library
+and its copies: list a map's buildings, find which one a spot is in and where on its plan, and place
+a plan's doors, chests and other [prop locations](props.md) for each copy. A plan can become one
+scene, with an instance for each copy.
+
+Every copy has its own **seed**, made of its map's name and its object ID, so each house can be
+furnished differently and stays that way when you add, move or remove others. Renaming the map
+or plan, or placing a building again instead of moving it, gives it a new furnishing.
+
+---
+
 ## On disk
 
 Each plan is a folder in the world set: `floorplans/<plan>/`, with a manifest and one map per

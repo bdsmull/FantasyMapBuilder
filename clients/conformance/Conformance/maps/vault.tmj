@@ -9,8 +9,8 @@
   "tilewidth": 32,
   "tileheight": 32,
   "infinite": false,
-  "nextlayerid": 3,
-  "nextobjectid": 21,
+  "nextlayerid": 4,
+  "nextobjectid": 31,
   "tilesets": [],
   "layers": [
     {
@@ -463,6 +463,62 @@
               "name": "chance",
               "type": "float",
               "value": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "objectgroup",
+      "id": 3,
+      "name": "Buildings",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "draworder": "topdown",
+      "objects": [
+        {
+          "id": 30,
+          "name": "",
+          "type": "inn",
+          "x": 80,
+          "y": 64,
+          "width": 0,
+          "height": 0,
+          "rotation": 90,
+          "visible": true,
+          "polygon": [
+            {
+              "x": -256,
+              "y": 128
+            },
+            {
+              "x": -128,
+              "y": 128
+            },
+            {
+              "x": -128,
+              "y": 64
+            },
+            {
+              "x": 64,
+              "y": 64
+            },
+            {
+              "x": 64,
+              "y": -192
+            },
+            {
+              "x": -256,
+              "y": -192
+            }
+          ],
+          "properties": [
+            {
+              "name": "floorplan",
+              "type": "string",
+              "value": "Great Hall"
             }
           ]
         }

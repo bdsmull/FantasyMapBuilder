@@ -27,6 +27,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   In the Shapes tool, this map's own shapes stay whole and the more detailed versions of them show
   over them; other tools show one version in each place. A copy and its original meet one cell past
   the child map's edge, where the copy was cut off, and look like one shape.
+- **Floor plans in the client libraries** (issue #86, phase 3; Python package and Godot addon 0.5.0):
+  `copies(map)` lists the buildings on a map, `copies_at(map, x, y)` says which one a spot is in and
+  where on its plan, and `plan_to_world` / `world_to_plan` convert between a plan and the world for
+  one copy. `place_locations` puts a plan's doors, chests and other prop locations where they are for
+  a copy. Every copy has its own `seed`, which stays the same as others come and go, so each house
+  can be furnished in its own way. Specified in World Coordinates and checked by a new shared test
+  file, `expected_floorplans.json`.
 - **Inspect sees the maps above and below**: it lists their shapes, roads, rivers and child maps'
   regions at the spot you click, with the map each is drawn on.
 

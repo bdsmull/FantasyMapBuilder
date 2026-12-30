@@ -9,8 +9,8 @@
   "tilewidth": 32,
   "tileheight": 32,
   "infinite": false,
-  "nextlayerid": 4,
-  "nextobjectid": 11,
+  "nextlayerid": 6,
+  "nextobjectid": 29,
   "tilesets": [],
   "layers": [
     {
@@ -640,6 +640,395 @@
             }
           ],
           "type": "region"
+        }
+      ]
+    },
+    {
+      "type": "objectgroup",
+      "id": 4,
+      "name": "Buildings",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "draworder": "topdown",
+      "objects": [
+        {
+          "id": 20,
+          "name": "The Old Hall",
+          "type": "inn",
+          "x": 400.5,
+          "y": 300.25,
+          "width": 0,
+          "height": 0,
+          "rotation": 30,
+          "visible": true,
+          "polygon": [
+            {
+              "x": -1.2726,
+              "y": 0.6363
+            },
+            {
+              "x": -0.6363,
+              "y": 0.6363
+            },
+            {
+              "x": -0.6363,
+              "y": 0.3181
+            },
+            {
+              "x": 0.3181,
+              "y": 0.3181
+            },
+            {
+              "x": 0.3181,
+              "y": -0.9544
+            },
+            {
+              "x": -1.2726,
+              "y": -0.9544
+            }
+          ],
+          "properties": [
+            {
+              "name": "floorplan",
+              "type": "string",
+              "value": "Great Hall"
+            },
+            {
+              "name": "owner",
+              "type": "string",
+              "value": "Ünna"
+            },
+            {
+              "name": "storeys",
+              "type": "float",
+              "value": 2.5
+            }
+          ]
+        },
+        {
+          "id": 21,
+          "name": "",
+          "type": "inn",
+          "x": 500,
+          "y": 200,
+          "width": 0,
+          "height": 0,
+          "rotation": 215.5,
+          "visible": true,
+          "polygon": [
+            {
+              "x": 1.2726,
+              "y": 0.6363
+            },
+            {
+              "x": 0.6363,
+              "y": 0.6363
+            },
+            {
+              "x": 0.6363,
+              "y": 0.3181
+            },
+            {
+              "x": -0.3181,
+              "y": 0.3181
+            },
+            {
+              "x": -0.3181,
+              "y": -0.9544
+            },
+            {
+              "x": 1.2726,
+              "y": -0.9544
+            }
+          ],
+          "properties": [
+            {
+              "name": "floorplan",
+              "type": "string",
+              "value": "Great Hall"
+            },
+            {
+              "name": "mirror",
+              "type": "bool",
+              "value": true
+            }
+          ]
+        },
+        {
+          "id": 22,
+          "name": "Ruin",
+          "type": "inn",
+          "x": 300,
+          "y": 350,
+          "width": 0,
+          "height": 0,
+          "rotation": -90,
+          "visible": true,
+          "polygon": [
+            {
+              "x": -20,
+              "y": -10
+            },
+            {
+              "x": 30,
+              "y": -10
+            },
+            {
+              "x": -20,
+              "y": 25
+            }
+          ],
+          "properties": [
+            {
+              "name": "floorplan",
+              "type": "string",
+              "value": "No Such Plan"
+            },
+            {
+              "name": "mirror",
+              "type": "bool",
+              "value": true
+            }
+          ]
+        },
+        {
+          "id": 23,
+          "name": "",
+          "type": "inn",
+          "x": 400.7,
+          "y": 300.4,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "polygon": [
+            {
+              "x": -0.4,
+              "y": -0.4
+            },
+            {
+              "x": 0.4,
+              "y": -0.4
+            },
+            {
+              "x": 0.4,
+              "y": 0.4
+            },
+            {
+              "x": -0.4,
+              "y": 0.4
+            }
+          ],
+          "properties": [
+            {
+              "name": "floorplan",
+              "type": "string",
+              "value": "Empty Plot"
+            }
+          ]
+        },
+        {
+          "id": 24,
+          "name": "",
+          "type": "inn",
+          "x": 400.6,
+          "y": 300.3,
+          "width": 0,
+          "height": 0,
+          "rotation": 45,
+          "visible": true,
+          "polygon": [
+            {
+              "x": -1.2726,
+              "y": 0.6363
+            },
+            {
+              "x": -0.6363,
+              "y": 0.6363
+            },
+            {
+              "x": -0.6363,
+              "y": 0.3181
+            },
+            {
+              "x": 0.3181,
+              "y": 0.3181
+            },
+            {
+              "x": 0.3181,
+              "y": -0.9544
+            },
+            {
+              "x": -1.2726,
+              "y": -0.9544
+            }
+          ],
+          "properties": [
+            {
+              "name": "floorplan",
+              "type": "string",
+              "value": "Great Hall"
+            }
+          ]
+        },
+        {
+          "id": 26,
+          "name": "",
+          "type": "inn",
+          "x": 100,
+          "y": 100,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "polygon": [
+            {
+              "x": -1.2726,
+              "y": 0.6363
+            },
+            {
+              "x": -0.6363,
+              "y": 0.6363
+            },
+            {
+              "x": -0.6363,
+              "y": 0.3181
+            },
+            {
+              "x": 0.3181,
+              "y": 0.3181
+            },
+            {
+              "x": 0.3181,
+              "y": -0.9544
+            },
+            {
+              "x": -1.2726,
+              "y": -0.9544
+            }
+          ],
+          "properties": [
+            {
+              "name": "floorplan",
+              "type": "string",
+              "value": "   "
+            }
+          ]
+        },
+        {
+          "id": 27,
+          "name": "",
+          "type": "inn",
+          "x": 100,
+          "y": 100,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "polygon": [
+            {
+              "x": -1.2726,
+              "y": 0.6363
+            },
+            {
+              "x": -0.6363,
+              "y": 0.6363
+            },
+            {
+              "x": -0.6363,
+              "y": 0.3181
+            },
+            {
+              "x": 0.3181,
+              "y": 0.3181
+            },
+            {
+              "x": 0.3181,
+              "y": -0.9544
+            },
+            {
+              "x": -1.2726,
+              "y": -0.9544
+            }
+          ],
+          "properties": []
+        },
+        {
+          "id": 28,
+          "name": "",
+          "type": "door",
+          "x": 120,
+          "y": 100,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "floorplan",
+              "type": "string",
+              "value": "Great Hall"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "objectgroup",
+      "id": 5,
+      "name": "Old buildings",
+      "visible": false,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "draworder": "topdown",
+      "objects": [
+        {
+          "id": 25,
+          "name": "",
+          "type": "inn",
+          "x": 60,
+          "y": 60,
+          "width": 0,
+          "height": 0,
+          "rotation": 720,
+          "visible": true,
+          "polygon": [
+            {
+              "x": -1.2726,
+              "y": 0.6363
+            },
+            {
+              "x": -0.6363,
+              "y": 0.6363
+            },
+            {
+              "x": -0.6363,
+              "y": 0.3181
+            },
+            {
+              "x": 0.3181,
+              "y": 0.3181
+            },
+            {
+              "x": 0.3181,
+              "y": -0.9544
+            },
+            {
+              "x": -1.2726,
+              "y": -0.9544
+            }
+          ],
+          "properties": [
+            {
+              "name": "floorplan",
+              "type": "string",
+              "value": "Great Hall"
+            }
+          ]
         }
       ]
     }

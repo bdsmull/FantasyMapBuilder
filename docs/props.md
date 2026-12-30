@@ -139,4 +139,5 @@ The rules say which choices are valid; how a game picks among them is up to it. 
 libraries for Godot and Python ([Using the libraries](world-coordinates.md#using-the-libraries))
 read a map's locations and offer a **default chooser**: give it a seed (e.g. a save game's, or a
 day number) and it picks the locations used, the same way every time for that seed and map, in
-every library. A game can also filter the locations first, or use its own rules.
+every library. A game can also filter the locations first, or use its own rules. On a [floor
+plan](floorplans.md#in-a-game), they place a level's locations for each copy of the plan.

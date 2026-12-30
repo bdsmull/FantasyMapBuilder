@@ -281,7 +281,7 @@ func _run_floor_plans(ws: WorldSetCoords, expected: Dictionary) -> void:
 			levels.append([float(z), plan.levels[z]])
 		for h in want["heights"]:
 			_pair([plan.heights[int(h[0])], plan.floors[int(h[0])]], [h[1], h[2]], "heights of %s level %d" % [want["name"], h[0]])
-		_check(plan.storey == want["storey"] and plan.type == want["type"] and _same(levels, want["levels"]), "floor plan %s: got %s" % [want["name"], str(plan)])
+		_check(plan.story == want["story"] and plan.type == want["type"] and _same(levels, want["levels"]), "floor plan %s: got %s" % [want["name"], str(plan)])
 		_check(_same(plan.outline, want["outline"]), "outline of %s: got %s" % [want["name"], str(plan.outline)])
 	names.sort()
 	_check(Array(ws.floor_plans()) == names, "floor_plans: got %s" % str(ws.floor_plans()))

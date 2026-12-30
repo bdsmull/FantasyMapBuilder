@@ -4,7 +4,7 @@
     {
       "name": "Empty Plot",
       "type": "",
-      "storey": 3,
+      "story": 3,
       "levels": [
         [
           0,
@@ -23,7 +23,7 @@
     {
       "name": "Great Hall",
       "type": "inn",
-      "storey": 3.5,
+      "story": 3.5,
       "levels": [
         [
           -1,
@@ -588,7 +588,7 @@
         "seed": "city#20",
         "properties": {
           "owner": "Ünna",
-          "storeys": 2.5
+          "stories": 2.5
         },
         "groundPoint": [
           391351.629174,

@@ -59,7 +59,7 @@ Every tool works on a level as on any map, including heights. Each level is cent
 
 Right-click a plan for (on a touch screen, press and hold it or tap its **⋯**):
 
-- **Edit…**: its name, its type, its [storey height](#heights-and-headroom), and for each level a
+- **Edit…**: its name, its type, its [story height](#heights-and-headroom), and for each level a
   label ("Ground", "Upstairs", "Cellar") and, if it differs, a height.
   Renaming moves its folder, and its copies on maps follow; a level that's open stays open.
 - **Place on this map**: picks the Shapes tool, ready to place copies of it.
@@ -74,13 +74,13 @@ Right-click a plan for (on a touch screen, press and hold it or tap its **⋯**)
 Level 0's floor is on the ground, wherever a copy stands. The other levels are stacked from it. In
 **Edit…**, set how high they are, from one floor to the next:
 
-- **Storey height:** for every level without a height of its own. Blank: 3 m.
+- **Story height:** for every level without a height of its own. Blank: 3 m.
 - **A level's own height**, beside its label: a low cellar, or a tall lobby. The levels beyond it move
   to match. With a 4.5 m lobby, level 1's floor is 4.5 m up; with a 2.2 m cellar, the cellar's is
   2.2 m down.
 
 A height includes the thickness of the floor above (0.3 m, unless the world set or that level sets
-another), so a 3 m storey has 2.7 m of headroom. A level keeps its height when you add or delete
+another), so a 3 m story has 2.7 m of headroom. A level keeps its height when you add or delete
 others.
 
 A level doesn't need elevation. If you add some with the **Height** tool, 0 is **that level's own

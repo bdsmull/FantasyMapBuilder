@@ -167,9 +167,9 @@ async def test_levels_keep_their_own_heights_when_levels_move(client, sample_tmj
     for z in (-1, 0, 1):
         await client.post(f"{WS}/maps/House A@{z}", json=sample_tmj)
     levels = [{"z": -1, "heightM": 2.2}, {"z": 0, "heightM": 4.5}, {"z": 1, "heightM": 0}]  # 0 isn't a height
-    saved = await _plan(client, levels=levels, storeyM=3.2)
+    saved = await _plan(client, levels=levels, storyM=3.2)
     assert saved["levels"] == [{"z": -1, "heightM": 2.2}, {"z": 0, "heightM": 4.5}, {"z": 1}]
-    assert saved["storeyM"] == 3.2
+    assert saved["storyM"] == 3.2
     # Saving a level's map, or deleting another level, keeps them
     await client.post(f"{WS}/maps/House A@0", json=sample_tmj)
     r = await client.delete(f"{WS}/maps/House A@1")

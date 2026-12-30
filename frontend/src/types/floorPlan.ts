@@ -8,7 +8,7 @@
 export interface FloorPlanLevel {
   z: number;
   label?: string;
-  /** From this level's floor to the next one's, meters. Absent = the plan's storey height. */
+  /** From this level's floor to the next one's, meters. Absent = the plan's story height. */
   heightM?: number;
 }
 
@@ -28,7 +28,7 @@ export interface FloorPlan {
   /** A shape type (house, shop…): tints its copies. */
   type?: string;
   /** From one level's floor to the next, meters, for levels without a height of their own. Absent = 3 m (utils/planCeilings.ts). */
-  storeyM?: number;
+  storyM?: number;
   /** Kept by the server: every level with a map, by z. */
   levels: FloorPlanLevel[];
   /** Level 0's filled cells, largest piece first; traced by the server when level 0 is saved. */

@@ -37,7 +37,7 @@ const FLOORPLAN_SUFFIX := ".floorplan.json"
 const FLOORPLAN_PROPERTY := "floorplan"
 const MIRROR_PROPERTY := "mirror"
 ## From one level's floor to the next, in meters, when a floor plan doesn't say.
-const DEFAULT_STOREY := 3.0
+const DEFAULT_STORY := 3.0
 ## Object types the editor gives other meanings: never prop locations.
 const _NOT_LOCATION_TYPES := ["spot height", "water", WORLD_ORIGIN_TYPE, "contour", "ceiling"]
 ## A group with no rule of its own uses exactly one of its locations.
@@ -943,8 +943,8 @@ func floor_plans() -> PackedStringArray:
 
 
 ## A floor plan of the library, or null: {name, type (a shape type, "" for none), levels: {z:
-## label}, 0 the ground floor, storey, heights, floors, outline}. heights is {z: meters from that
-## level's floor to the next one's} (storey, the plan's usual, unless the level has its own), and
+## label}, 0 the ground floor, story, heights, floors, outline}. heights is {z: meters from that
+## level's floor to the next one's} (story, the plan's usual, unless the level has its own), and
 ## floors is {z: meters from the ground (see ground_point) up to that level's floor}: 0 for level 0,
 ## negative below ground. The outline is level 0's filled cells in plan meters
 ## (east, north of the centre of level 0): pieces {outer, holes}, largest first, whose rings are
@@ -964,17 +964,17 @@ static func _read_plan(plan_name: String, manifest: Dictionary) -> Dictionary:
 	var outline := []
 	for piece in manifest.get("outline", []):
 		outline.append({"outer": _ring(piece["outer"]), "holes": piece.get("holes", []).map(_ring)})
-	var storey := _height(manifest.get("storeyM"), DEFAULT_STOREY)
+	var story := _height(manifest.get("storyM"), DEFAULT_STORY)
 	var heights := {}
 	for l in manifest.get("levels", []):
-		heights[int(l["z"])] = _height(l.get("heightM"), storey)
+		heights[int(l["z"])] = _height(l.get("heightM"), story)
 	var floors := {}
 	for z in heights:
 		var up := 0.0
 		for i in range(mini(z, 0), maxi(z, 0)):
-			up += heights.get(i, storey)
+			up += heights.get(i, story)
 		floors[z] = up if z >= 0 else -up
-	return {"name": plan_name, "type": str(manifest.get("type", "")), "levels": levels, "storey": storey, "heights": heights, "floors": floors, "outline": outline}
+	return {"name": plan_name, "type": str(manifest.get("type", "")), "levels": levels, "story": story, "heights": heights, "floors": floors, "outline": outline}
 
 
 ## A height in meters, or `otherwise` when it isn't one.

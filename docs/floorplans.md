@@ -85,7 +85,7 @@ The **headroom** over a spot is up to the lowest of:
   Leave cells empty on level 1 for a hall open to the floor of level 2.
 - **The roof**, where no higher level has anything drawn: one storey up, less a floor thickness. That's
   the top floor, and any wing with fewer floors.
-- **The ground**, over the parts of a cellar that reach past the ground floor.
+- **The ground**, less a floor thickness, over the parts of a cellar that reach past the ground floor.
 
 A level's own headroom and [ceiling shapes](elevation.md#ceiling-mode) replace the roof, up to the
 floor above: a high vault, or a low passage. Drawing them needs elevation on the level.

@@ -58,11 +58,15 @@ describe('ceilings of a floor plan’s levels', () => {
   it('puts the ground over a cellar that reaches past the house', () => {
     expect(say(cellar, ctx(cellar), 0, 1)).toEqual([270, -30, "floor of 'Level 0'"]);
     const wide = level(-1, ['####', '####', '####']);
-    expect(say(wide, ctx(wide), 0, 2)).toEqual([300, 0, 'the ground']);
+    expect(say(wide, ctx(wide), 0, 2)).toEqual([270, -30, 'the ground']);
     // Under an overhang there's still ground over it
     const porch = [level(0, ['.###', '####', '..#.']), first, attic];
-    expect(say(wide, levelCeilings(wide, porch, 300), 0, 0)).toEqual([300, 0, 'the ground']);
+    expect(say(wide, levelCeilings(wide, porch, 300), 0, 0)).toEqual([270, -30, 'the ground']);
     expect(at(cellar, ctx(cellar), 0, 0)).toBeNull(); // no cellar there
+    // As much as under the house, so none of it is shaded
+    const c = ctx(wide);
+    expect(new Set(headroomGrid(wide.map, null, c, []))).toEqual(new Set([usualHeadroomCm(wide.map, c)]));
+    expect(say(wide, ctx(wide, 300, 0.5), 0, 2)).toEqual([250, -50, 'the ground']);
   });
 
   it('follows the storey height and floor thicknesses', () => {

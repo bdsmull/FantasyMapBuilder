@@ -187,6 +187,8 @@ export interface CeilingContext {
     baseCm: number;
     /** Headroom under the roof, where no other level is above and nothing else sets one: a storey less a floor. */
     roofCm: number;
+    /** What's between a cellar's ceiling and the ground over it: a floor's thickness, as under the roof. */
+    slabCm: number;
   };
   /** The buildings (copies of floor plans) on the open map that a point can be in. */
   buildings?: Building[];
@@ -270,7 +272,7 @@ function _outsideCeiling(map: TmjMap, ctx: CeilingContext, x: number, y: number)
     const at = cellToPixel(ctx.ground.map, p.u, p.v);
     return { cm: heightAt(ctx.ground.map, ctx.ground.patch, at.x, at.y), source: 'ground', name: ctx.ground.name };
   }
-  if (underground) return { cm: 0, source: 'ground', name: '' };
+  if (underground) return { cm: -ctx.level!.slabCm, source: 'ground', name: '' };
   return null;
 }
 

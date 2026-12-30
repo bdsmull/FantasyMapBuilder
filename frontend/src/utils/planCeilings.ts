@@ -8,7 +8,8 @@
  *
  * The ceiling over a spot is the floor of the next level up that has something there, less that
  * level's floor thickness; where none does (the top floor, a wing with fewer floors), the roof, a
- * storey up less a floor. Ceiling shapes and a level's own headroom work as on any map.
+ * storey up less a floor; over a cellar, the ground less a floor. Ceiling shapes and a level's own
+ * headroom work as on any map.
  *
  * On the map a building stands on, the headroom inside it is its level 0's.
  */
@@ -51,6 +52,7 @@ function _place({ map, mpu }: Pick<PlanLevel, 'map' | 'mpu'>): ChildPlacement {
 
 /** What the ceilings of level `z` depend on: its place in the stack and the levels above. */
 export function levelCeilings(own: Pick<PlanLevel, 'z' | 'map' | 'mpu'>, levels: PlanLevel[], storey: number, worldSetSlabM?: number): CeilingContext {
+  const slab = slabCm({ ...own.map, properties: [] }, worldSetSlabM); // the plan's usual, not this level's own floor
   return {
     ...NO_CEILING_CONTEXT,
     z: own.z,
@@ -58,7 +60,7 @@ export function levelCeilings(own: Pick<PlanLevel, 'z' | 'map' | 'mpu'>, levels:
     above: levels.filter((l) => l.z > own.z).sort((a, b) => a.z - b.z).map((l) => ({
       name: levelTitle(l), z: l.z, map: l.map, patch: l.patch, baseCm: l.z * storey, slabCm: slabCm(l.map, worldSetSlabM), place: _place(l),
     })),
-    level: { baseCm: own.z * storey, roofCm: Math.max(1, storey - slabCm({ ...own.map, properties: [] }, worldSetSlabM)) },
+    level: { baseCm: own.z * storey, roofCm: Math.max(1, storey - slab), slabCm: slab },
   };
 }
 

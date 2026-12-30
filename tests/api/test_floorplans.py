@@ -254,12 +254,38 @@ def test_cells_touching_at_a_corner_are_separate():
     assert [_area(p["outer"]) for p in pieces] == [1, 1]
 
 
-def test_hidden_layers_count_and_empty_or_hex_maps_have_none():
+def test_hidden_layers_count_and_empty_maps_have_none():
     m = _grid(["..", ".."])
     assert trace_outline(m, 1) == []
     m["layers"][1]["data"][0] = 7
     assert len(trace_outline(m, 1)) == 1
-    assert trace_outline({**_grid(["##"]), "orientation": "hexagonal"}, 1) == []
+    assert trace_outline({**_grid(["##"]), "orientation": "isometric"}, 1) == []
+
+
+@pytest.mark.parametrize("hexes", [
+    {"tilewidth": 80, "tileheight": 70, "staggeraxis": "x", "staggerindex": "odd"},
+    {"tilewidth": 80, "tileheight": 70, "staggeraxis": "x", "staggerindex": "even"},
+    {"tilewidth": 70, "tileheight": 80, "staggeraxis": "y", "staggerindex": "odd"},
+    {"tilewidth": 70, "tileheight": 80, "staggeraxis": "y", "staggerindex": "even"},
+])
+def test_a_hex_outline_runs_along_the_hexes(hexes):
+    def trace(rows, size=2):
+        return trace_outline({**_grid(rows), "orientation": "hexagonal", "hexsidelength": 40, **hexes}, size)
+
+    [one] = trace(["...", ".#.", "..."])
+    assert len(one["outer"]) == 6 and one["holes"] == []
+    cell = _area(one["outer"])
+    assert cell == pytest.approx(4, rel=0.02)  # as much floor as a square cell of that size
+    # A ring of cells round an empty one, however the columns or rows are shifted: a hole; then one apart
+    rows = [".###...", ".####..", ".####..", ".###...", ".......", ".....#."]
+    filled = sum(r.count("#") for r in rows)
+    holed = [r if i != 2 else r[:2] + "." + r[3:] for i, r in enumerate(rows)]
+    pieces = trace(holed)
+    assert [len(p["holes"]) for p in pieces] == [1, 0]
+    assert [len(h) for h in pieces[0]["holes"]] == [6] and len(pieces[1]["outer"]) == 6
+    rings = [r for p in pieces for r in (p["outer"], *p["holes"])]
+    assert _area(pieces[0]["outer"]) > 0 > _area(pieces[0]["holes"][0])
+    assert sum(map(_area, rings)) == pytest.approx((filled - 1) * cell, rel=1e-3)
 
 
 async def test_saving_level_0_traces_the_outline_and_other_levels_dont(client):
@@ -399,9 +425,10 @@ async def test_deleting_below_the_ground_moves_the_lower_ones_up(client):
     assert [lv["z"] for lv in (await client.get(f"{WS}/floorplans/House A")).json()["levels"]] == [-1, 0, 1]
 
 
-def test_the_shared_test_worlds_outline_is_the_one_the_server_traces():
-    """clients/conformance has a plan for the client libraries: its manifest matches its level 0."""
-    plan = Path(__file__).parents[2] / "clients" / "conformance" / "Conformance" / "floorplans" / "Great Hall"
+@pytest.mark.parametrize("name, cell", [("Great Hall", 2), ("Hex Keep", 1.5)])
+def test_the_shared_test_worlds_outlines_are_the_ones_the_server_traces(name, cell):
+    """clients/conformance has plans for the client libraries: their manifests match their level 0."""
+    plan = Path(__file__).parents[2] / "clients" / "conformance" / "Conformance" / "floorplans" / name
     level = json.loads((plan / "levels" / "0.tmj").read_text(encoding="utf-8"))
-    manifest = json.loads((plan / "Great Hall.floorplan.json").read_text(encoding="utf-8"))
-    assert trace_outline(level, 2) == manifest["outline"]
+    manifest = json.loads((plan / f"{name}.floorplan.json").read_text(encoding="utf-8"))
+    assert trace_outline(level, cell) == manifest["outline"]

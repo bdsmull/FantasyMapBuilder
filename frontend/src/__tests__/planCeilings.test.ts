@@ -6,7 +6,9 @@ import type { CeilingContext } from '../utils/ceilings';
 import { createPatch } from '../utils/heightGrid';
 import { DEFAULT_STORY_CM, buildingsOn, levelCeilings, levelFloorCm, levelHeightCm, storyCm } from '../utils/planCeilings';
 import type { PlanLevel } from '../utils/planCeilings';
+import { levelToPlan } from '../utils/planCoords';
 import { planCopy } from '../utils/planCopies';
+import { cellCentrePixel } from '../utils/worldCoords';
 
 /** A level from rows of '#' (filled) and '.', 10 px cells. */
 function level(z: number, rows: string[], extra: Partial<PlanLevel> & { objects?: TmjObject[]; properties?: TmjMap['properties'] } = {}): PlanLevel {
@@ -131,6 +133,28 @@ describe('ceilings of a floor plan’s levels', () => {
     const c = levelCeilings(own, [own, level(0, ['..##']), level(1, ['.###'])], usual);
     expect([0, 1, 2].map((col) => at(own, c, col, 0)?.source)).toEqual(['open', 'level', 'level']);
     expect([1, 2].map((col) => at(own, c, col, 0)?.headroomCm)).toEqual([570, 270]);
+  });
+
+  it('finds what is over each hex of a hex plan, on its levels and on a map', () => {
+    const hex = (l: PlanLevel): PlanLevel => ({ ...l, map: { ...l.map, orientation: 'hexagonal', tilewidth: 80, tileheight: 70, hexsidelength: 40, staggeraxis: 'x', staggerindex: 'odd' } as TmjMap });
+    // The upper floor covers the top row only: its shifted hexes reach half a row into the one below
+    const low = hex(level(0, ['####', '####', '.##.'])), high = hex(level(1, ['####', '....', '....']));
+    const levels = [low, high], c = levelCeilings(low, levels, usual);
+    const over = (col: number, row: number) => { const p = cellCentrePixel(low.map, col, row); return ceilingAtPixel(low.map, null, c, [], p.x, p.y)?.source ?? null; };
+    expect([0, 1, 2, 3].map((col) => over(col, 0))).toEqual(['level', 'level', 'level', 'level']);
+    expect([0, 1, 2, 3].map((col) => over(col, 1))).toEqual(['roof', 'roof', 'roof', 'roof']);
+    expect([0, 1, 2, 3].map((col) => over(col, 2))).toEqual([null, 'roof', 'roof', null]); // the last row's shifted hex too
+    // A copy, mirrored and turned: each hex has the same over it on the map
+    const plan: FloorPlan = { name: 'Keep', levels: [{ z: 0 }, { z: 1 }], outline: [{ outer: [[0, 0], [1, 0], [0, 1]], holes: [] }] };
+    const o = { id: 1, name: '', type: '', x: 300, y: 200, rotation: 65, polygon: [{ x: 0, y: 0 }, { x: 9, y: 0 }, { x: 0, y: 9 }], properties: [{ name: 'floorplan', type: 'string', value: 'Keep' }, { name: 'mirror', type: 'bool', value: true }] } as unknown as TmjObject;
+    const town = level(0, ['....'], { objects: [o] }).map;
+    const [building] = buildingsOn(town, 20, new Map([['Keep', { plan, levels }]]));
+    const a = (65 * Math.PI) / 180;
+    for (let row = 0; row < 3; row++) for (let col = 0; col < 4; col++) {
+      const p = cellCentrePixel(low.map, col, row), [east, north] = levelToPlan(low, p.x, p.y), dx = -east * 20, dy = -north * 20;
+      const found = building.ceilingAt(300 + dx * Math.cos(a) - dy * Math.sin(a), 200 + dx * Math.sin(a) + dy * Math.cos(a));
+      expect(found?.ceiling?.source ?? null).toBe(over(col, row));
+    }
   });
 
   it('says "open sky" only on a level off the ground whose heights are known', () => {

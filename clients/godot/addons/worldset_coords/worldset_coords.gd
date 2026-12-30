@@ -1125,7 +1125,17 @@ func pixel_to_plan(level: String, x: float, y: float) -> Variant:
 	if geo == null or size <= 0:
 		return null
 	var uv := geo.pixel_to_cell_space(x, y)
-	return {"x": (uv[0] - geo.width / 2.0) * size, "y": (geo.height / 2.0 - uv[1]) * size}
+	var unit := _plan_unit(geo, size)
+	return {"x": (uv[0] - geo.width / 2.0) * unit[0], "y": (geo.height / 2.0 - uv[1]) * unit[1]}
+
+
+## Plan meters per unit of cell space, [across, down], on a floor plan's level with cells of `size`
+## meters. A hex level has one scale both ways, so its hexes keep their shape.
+static func _plan_unit(geo: MapGeometry, size: float) -> PackedFloat64Array:
+	if not geo.hexagonal:
+		return PackedFloat64Array([size, size])
+	var pitch := (absf(geo._px) + absf(geo._py)) / 2.0
+	return PackedFloat64Array([size * absf(geo._px) / pitch, size * absf(geo._py) / pitch])
 
 
 ## The centre of a cell of a level -> plan meters {x, y}, or null.
@@ -1143,7 +1153,8 @@ func plan_to_pixel(level: String, east: float, north: float) -> Variant:
 	var size := cell_size(level)
 	if geo == null or size <= 0:
 		return null
-	var p := geo.cell_space_to_pixel(east / size + geo.width / 2.0, geo.height / 2.0 - north / size)
+	var unit := _plan_unit(geo, size)
+	var p := geo.cell_space_to_pixel(east / unit[0] + geo.width / 2.0, geo.height / 2.0 - north / unit[1])
 	return {"x": p[0], "y": p[1]}
 
 

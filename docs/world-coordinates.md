@@ -260,8 +260,13 @@ copy plus a spot on its plan.
 `width × height` cells of size `m`, with `(u, v)` in its [cell space](#2-cell-space):
 
 ```
-east = (u − width / 2) × m        north = (height / 2 − v) × m
+east = (u − width / 2) × mx       north = (height / 2 − v) × my
 ```
+
+On a square level, `mx` and `my` are both `m`. On a **hex level**, whose cells are closer together one
+way than the other, they are `mx = m × px / p` and `my = m × py / p`, where `p` is the mean of the
+pitches `px` and `py`. That is one scale both ways, `p / m` pixels per meter, so hexes keep their
+shape and a hex covers about as much floor as a square cell of the same size.
 
 **A copy** is a polygon object with a `floorplan` property ([File
 Format](file-format.md#copies-on-maps)). The world position `(X, Y)` of its `x`, `y` is where
@@ -446,8 +451,8 @@ the group rules, the hashes and first draws of the generator, and the default ch
 for several seeds.
 
 Floor plans have theirs in `expected_floorplans.json`, from the library in `Conformance/floorplans/`
-(a courtyard, an outbuilding, levels with different cell sizes, a plan with nothing on it) and its
-copies on the `city` (turned, mirrored, overlapping, a missing plan), `province` (a hex map), `ring`
+(a courtyard, an outbuilding, levels with different cell sizes, a plan with nothing on it, a hex
+plan) and its copies on the `city` (turned, mirrored, overlapping, a missing plan), `province` (a hex map), `ring`
 (across the seam) and `vault` (not placed) maps.
 
 World heights have their own answers, `expected_heights.json`, and rasters in

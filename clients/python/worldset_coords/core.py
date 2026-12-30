@@ -102,6 +102,18 @@ class MapGeometry:
             self._px, self._py = self.tilewidth, self.tileheight
             self._ox, self._oy = self.tilewidth / 2, self.tileheight / 2
 
+    @property
+    def pitch(self) -> float:
+        """Pixels from one cell to the next: the mean of across and down (on a hex map they differ)."""
+        return (abs(self._px) + abs(self._py)) / 2
+
+    def _plan_unit(self, size: float) -> Point:
+        """
+        Plan meters per unit of cell space, across and down, on a floor plan's level with cells of
+        ``size`` meters. A hex level has one scale both ways, so its hexes keep their shape.
+        """
+        return (size * abs(self._px) / self.pitch, size * abs(self._py) / self.pitch) if self.hexagonal else (size, size)
+
     # Hex layout (Tiled's HexagonalRenderer)
     def _staggered(self, i: int) -> bool:
         return ((i & 1) == 1) != self.stagger_even
@@ -884,7 +896,7 @@ class WorldSet:
         geo, size = self.geometry(name), self.cell_size(name)
         if geo is None or not size:
             return None
-        return ((abs(geo._px) + abs(geo._py)) / 2) / size
+        return geo.pitch / size
 
     def locations(self, name: str) -> List[Location]:
         """
@@ -1068,7 +1080,8 @@ class WorldSet:
         if geo is None or size is None:
             return None
         u, v = geo.pixel_to_cell_space(x, y)
-        return ((u - geo.width / 2) * size, (geo.height / 2 - v) * size)
+        mx, my = geo._plan_unit(size)
+        return ((u - geo.width / 2) * mx, (geo.height / 2 - v) * my)
 
     def cell_to_plan(self, level: str, col: int, row: int) -> Optional[Point]:
         """The centre of a cell of a level -> plan meters."""
@@ -1080,7 +1093,8 @@ class WorldSet:
         geo, size = self.geometry(level), self.cell_size(level)
         if geo is None or size is None:
             return None
-        return geo.cell_space_to_pixel(east / size + geo.width / 2, geo.height / 2 - north / size)
+        mx, my = geo._plan_unit(size)
+        return geo.cell_space_to_pixel(east / mx + geo.width / 2, geo.height / 2 - north / my)
 
     def plan_to_cell(self, level: str, east: float, north: float) -> Optional[Tuple[int, int]]:
         """Plan meters -> the cell of a level there, or None off the level."""

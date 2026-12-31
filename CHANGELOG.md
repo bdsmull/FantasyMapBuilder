@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **Tiles added to a shared tileset can be painted on every map** (issue #118). On a map with another tileset
+  after it, painting one put down a tile of that other tileset.
+
 ---
 
 ## [2.6.0] - 2026-12-31

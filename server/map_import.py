@@ -34,11 +34,8 @@ from server.heights import HEIGHTS_PROPERTY, copy_heights
 from server.heights import property_value as heights_property_value
 from server.tileset_files import (
     SWATCH_PROPERTY, TILESETS_DIR, _comparable, resolve_source,
-    externalize_tilesets, image_url, same_image, same_tileset, safe_file_stem, tsj_image_file,
+    externalize_tilesets, image_url, remap_layers, same_image, same_tileset, safe_file_stem, tile_count, tsj_image_file,
 )
-
-#: Tiled stores flip/rotation flags in the top four bits of a GID.
-GID_FLAGS = 0xF0000000
 
 CHOICES = ("merge", "keep_both", "use_target")
 
@@ -82,11 +79,6 @@ def _target_tileset(target_dir: Path, name: str) -> Optional[tuple[Path, dict]]:
     return (path, _load_tsj(path)) if path.is_file() else None
 
 
-def _tile_count(tileset: dict) -> int:
-    ids = [t["id"] for t in tileset.get("tiles", [])]
-    return max([int(tileset.get("tilecount", 0))] + [i + 1 for i in ids])
-
-
 # ---------------------------------------------------------------------------
 # Comparing and merging
 # ---------------------------------------------------------------------------
@@ -113,7 +105,7 @@ def merge_tilesets(target: dict, source: dict) -> tuple[dict, dict[int, int]]:
     merged = copy.deepcopy(target)
     target_tiles = _tiles_by_id(target)
     raw_source = {t["id"]: t for t in source.get("tiles", [])}
-    next_id = _tile_count(target)
+    next_id = tile_count(target)
     id_map: dict[int, int] = {}
     # Source IDs the target doesn't use are kept, so reserve them first.
     free_ids = {i for i in raw_source if i not in target_tiles}
@@ -129,7 +121,7 @@ def merge_tilesets(target: dict, source: dict) -> tuple[dict, dict[int, int]]:
             merged["tiles"].append({**copy.deepcopy(raw_source[sid]), "id": next_id})
             next_id += 1
     merged["tiles"].sort(key=lambda t: t["id"])
-    merged["tilecount"] = max(next_id, _tile_count(merged))
+    merged["tilecount"] = max(next_id, tile_count(merged))
     return merged, id_map
 
 
@@ -238,34 +230,6 @@ def plan_floorplan_import(source_dir: Path, plan: str, target_dir: Path) -> dict
 # Import
 # ---------------------------------------------------------------------------
 
-def _remap_gid(gid: int, old: list[tuple[int, int, int, dict[int, int]]]) -> int:
-    """Map a GID through (old firstgid, count, new firstgid, id map) ranges, keeping flags."""
-    flags, raw = gid & GID_FLAGS, gid & ~GID_FLAGS
-    if raw == 0:
-        return gid
-    for old_first, count, new_first, id_map in old:
-        if old_first <= raw < old_first + count:
-            local = raw - old_first
-            return flags | (new_first + id_map.get(local, local))
-    return gid  # GID outside every tileset: leave it alone
-
-
-def _remap_layers(layers: list, ranges: list) -> list:
-    result = []
-    for layer in layers:
-        layer = copy.deepcopy(layer)
-        if layer.get("type") == "tilelayer" and isinstance(layer.get("data"), list):
-            layer["data"] = [_remap_gid(g, ranges) for g in layer["data"]]
-        elif layer.get("type") == "objectgroup":
-            for obj in layer.get("objects", []):
-                if obj.get("gid"):
-                    obj["gid"] = _remap_gid(obj["gid"], ranges)
-        elif layer.get("type") == "group":
-            layer["layers"] = _remap_layers(layer.get("layers", []), ranges)
-        result.append(layer)
-    return result
-
-
 @dataclass
 class _Import:
     """One import: what was chosen, and where each tileset went, so maps that share one share the result."""
@@ -321,15 +285,15 @@ class _Import:
         next_gid = 1
         for entry, content, image in _source_tilesets(map_data, self.source_dir):
             tileset, id_map = self._tileset(content, image)
-            ranges.append((entry["firstgid"], _tile_count(content), next_gid, id_map))
+            ranges.append((entry["firstgid"], tile_count(content), next_gid, id_map))
             names.append((str(content.get("name", "")), id_map))
             new_tilesets.append({**tileset, "firstgid": next_gid})
-            next_gid += _tile_count(tileset)
+            next_gid += tile_count(tileset)
         # A tileset that has grown since the map was saved can reach into the next one's GIDs,
         # which are the next one's: look from the highest firstgid down
         ranges.sort(key=lambda r: r[0], reverse=True)
 
-        result = {**map_data, "tilesets": new_tilesets, "layers": _remap_layers(map_data.get("layers", []), ranges)}
+        result = {**map_data, "tilesets": new_tilesets, "layers": remap_layers(map_data.get("layers", []), ranges)}
         props = result.get("properties", [])
         if not any(p["name"] == "units" for p in props) and not result.get("units") \
                 and (self.source_units or "metric") != (self.target_units or "metric"):

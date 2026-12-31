@@ -11,7 +11,7 @@ cd frontend && npm ci
 
 ## Running the tests
 
-**Python** (471 tests: models, TMJ I/O, API, and the `clients/python` library):
+**Python** (475 tests: models, TMJ I/O, API, and the `clients/python` library):
 
 ```bash
 pytest

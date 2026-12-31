@@ -47,9 +47,11 @@ small and readable.
 | Object (polyline or polygon, type `contour`) | `height` | float | Contour height in meters ([Elevation](elevation.md#contour-lines)) |
 | Object (polyline or polygon, type `contour`) | `reach` | float | How far it pulls the surface, in cells (default 10) |
 | Object (point, type `water`) | `height` | float | A lake's or sea's surface height in meters ([Elevation](elevation.md#lakes-and-seas)) |
-| Map | `headroom` | float | The level's ceiling height above its floor, in meters ([Ceilings](elevation.md#ceilings)); absent = none |
-| Map | `slab` | float | Thickness of the map's floor, in meters: the level below's ceiling is this much under it; absent = the world set's `floorSlabM` |
+| Map | `levelHeight` | float | From this map's floor to the next level's, in meters, the floor above included ([Ceilings](elevation.md#ceilings)); absent = none. Not used on a floor plan's levels, whose heights are [in the plan](#floor-plans) |
+| Map | `headroom` | float | From before `levelHeight`: the ceiling's height above the floor, in meters. Read when there's no `levelHeight`, which replaces it when set |
+| Map | `slab` | float | Thickness of the map's floor, in meters: the level below's ceiling is this much under it; absent = the world set's `floorSlabM`. Not used on a floor plan's levels |
 | Object (polygon, type `ceiling`) | `headroom` | float | Ceiling height above the floor inside the shape, in meters ([Ceilings](elevation.md#ceilings)) |
+| Object (polygon, type `ceiling (open)`) | — | — | No roof, ground or map's `headroom` inside the shape: open to the sky, up to any level above |
 | Object (polygon, type `region`) | — | — | A named region; the name is the object's name, matched without regard to case ([Regions](regions.md)). The editor puts new ones on a `Regions` layer |
 | Object (point, type `world-origin`) | — | — | The world origin, on a world set's root map ([World Coordinates](world-coordinates.md#5-the-world-origin)); the editor puts it on a `World` layer |
 | Object (polyline) | type | — | Line class ID, e.g. `major-road`, `river` ([Roads & Rivers](roads-rivers.md)); `contour` is a contour line instead |
@@ -65,8 +67,8 @@ small and readable.
 
 A prop location ([Prop locations](props.md)) is a point (`"point": true`, or a width and
 height of 0) or a rectangle (width and height above 0) on an object layer, shown or hidden. These
-don't count: objects of type `spot height`, `water`, `world-origin`, `contour` or `ceiling`, and
-polygons, polylines, ellipses, tile objects (`gid`) and text objects. Read it as:
+don't count: objects of type `spot height`, `water`, `world-origin`, `contour`, `ceiling` or
+`ceiling (open)`, and polygons, polylines, ellipses, tile objects (`gid`) and text objects. Read it as:
 
 - **Kind:** the object's `type` (Tiled 1.9's `class` too; empty: a plain point). Kinds match
   their IDs without regard to case.
@@ -289,7 +291,7 @@ tilesets are the world set's (`../../../tilesets/<name>.tsj`) and its `heights` 
   "version": 1,
   "type": "house",
   "storyM": 3.5,
-  "levels": [{ "z": -1, "label": "Cellar", "heightM": 2.4 }, { "z": 0, "label": "Ground" }, { "z": 1 }],
+  "levels": [{ "z": -1, "label": "Cellar", "heightM": 2.4 }, { "z": 0, "label": "Ground", "slabM": 0.5 }, { "z": 1 }],
   "outline": [
     { "outer": [[-4, -1], [-1, -1], [-1, 1], [2, 1], [2, 3], [-4, 3]], "holes": [] }
   ]
@@ -302,7 +304,7 @@ tilesets are the world set's (`../../../tilesets/<name>.tsj`) and its `heights` 
 | `version` | `1` |
 | `type` | A shape type (`house`, `shop` …): tints its copies; absent = none |
 | `storyM` | From one level's floor to the next, in meters; absent = 3. For the levels without a `heightM` |
-| `levels` | Every level with a map, by `z`, with an optional `label`, and an optional `heightM`: meters from its floor to the next one's (absent = `storyM`). Level 0's floor is on the ground a copy stands on, level 1's is level 0's height above it, a cellar's its own height below it, and so on; a level's heights file, if any, adds to its floor. Kept by the server: a level is listed when its map is first saved, and dropped when it's deleted. Numbered without gaps: adding or deleting a level renumbers the ones beyond it, files included |
+| `levels` | Every level with a map, by `z`, with an optional `label`, and an optional `heightM`: meters from its floor to the next one's (absent = `storyM`), and an optional `slabM`: the thickness of its floor in meters, 0 or more (absent = the world set's `floorSlabM`). Level 0's floor is on the ground a copy stands on, level 1's is level 0's height above it, a cellar's its own height below it, and so on; a level's heights file, if any, adds to its floor. Kept by the server: a level is listed when its map is first saved, and dropped when it's deleted. Numbered without gaps: adding or deleting a level renumbers the ones beyond it, files included |
 | `outline` | Level 0's filled cells (a tile in any tile layer), in meters from the centre of level 0, `x` east and `y` north: one or more pieces, largest first, each an `outer` ring (counter-clockwise) and any `holes` (clockwise). Cells touching only at a corner are separate pieces. Traced by the server whenever level 0 is saved; absent until then. Square levels only so far |
 
 ### Copies on maps

@@ -23,9 +23,11 @@ import { isLine, toPolyline, writeWidths } from '../utils/lines';
 import { WATER_LAYER, WATER_TYPE, isWaterBody, waterProperties, withSea } from '../utils/water';
 import { CONTOUR_LAYER, CONTOUR_TYPE, isContour, contourPoints, contourShape, minContourPoints } from '../utils/contours';
 import type { Pt } from '../utils/lines';
-import { CEILING_LAYER, CEILING_TYPE, isCeiling, ceilingProperties, ceilingShape, withLengthProperty } from '../utils/ceilings';
+import {
+  CEILING_LAYER, CEILING_TYPE, OPEN_CEILING_TYPE, OPEN_SKY, DEFAULT_CEILING_HEADROOM_CM, HEADROOM_PROPERTY, ceilingHeadroomCm, ceilingProperties, ceilingShape, shapeType, withLengthProperty,
+} from '../utils/ceilings';
 import { REGION_LAYER, REGION_TYPE, isRegion, regionShape } from '../utils/regions';
-import { isFreeShape, layerForShapeType, shapeFields } from '../utils/shapes';
+import { isToolShape, layerForShapeType, shapeFields } from '../utils/shapes';
 import { copyCentre, renamedCopies } from '../utils/planCopies';
 import type { CopyFields } from '../utils/planCopies';
 import { applyLocation, isLocation, readGroupRules, readLocation, withGroupRule, withLocation } from '../utils/locations';
@@ -206,13 +208,11 @@ export interface MapStore {
   updateContour: (id: number, changes: { name?: string; cm?: number; reachCells?: number; points?: Pt[]; closed?: boolean }, merge?: string) => void;
   deleteContour: (id: number) => void;
 
-  // ---- Ceilings (#45; object changes are one undo step each) ----
-  /** Add a ceiling object (a closed shape, map pixels) to the "Ceilings" layer (created if needed); returns its object ID. */
+  // ---- Ceilings (#45): drawn and edited as shapes ----
+  /** Add a ceiling object (a closed shape, map pixels) to the "Ceilings" layer (created if needed), an open one for OPEN_SKY; returns its object ID. */
   addCeiling: (points: Pt[], headroomCm: number) => number | null;
-  updateCeiling: (id: number, changes: { name?: string; headroomCm?: number; points?: Pt[] }, merge?: string) => void;
-  deleteCeiling: (id: number) => void;
-  /** Set the map's own headroom or floor thickness (cm), or remove it (null). Saved with the map. */
-  setMapLength: (property: 'headroom' | 'slab', cm: number | null) => void;
+  /** Set the map's own level height or floor thickness (cm), or remove it (null). Saved with the map. */
+  setMapLength: (property: 'levelHeight' | 'slab', cm: number | null) => void;
 
   // ---- Named regions (#10; each change is one undo step) ----
   /** Add a region (a closed shape, map pixels) to the "Regions" layer (created if needed); returns its object ID. */
@@ -254,7 +254,7 @@ export interface MapStore {
    * custom properties (replacing them all). `merge`: changes with the same key in a row are
    * one undo step (the panel's live fields: one step per visit to a field).
    */
-  updateShape: (id: number, changes: { points?: Pt[]; name?: string; type?: string; properties?: TmjProperty[]; copy?: CopyFields }, merge?: string) => void;
+  updateShape: (id: number, changes: { points?: Pt[]; name?: string; type?: string; properties?: TmjProperty[]; headroomCm?: number; copy?: CopyFields }, merge?: string) => void;
   /** Add a copy of a floor plan (#86, its fields from utils/planCopies.ts) where addShape would put a shape. Returns its ID. */
   addPlanCopy: (fields: CopyFields & { name?: string }, merge?: string) => number | null;
   /** Make the open map's copies of a renamed plan copies of its new name, in the undo steps too. Not a change to the map: the saved maps are updated with the plan. */
@@ -890,50 +890,16 @@ export const useMapStore = create<MapStore>((set, get) => ({
   addCeiling: (points, headroomCm) => {
     const { mapData, activeLayerIndex } = get();
     if (!mapData || points.length < 3 || headroomCm <= 0) return null;
-    const id = mapData.nextobjectid;
+    const id = mapData.nextobjectid, open = headroomCm === OPEN_SKY;
     const ceiling: TmjObject = {
-      id, name: '', type: CEILING_TYPE, width: 0, height: 0, visible: true, ...ceilingShape(onOwnTurn(mapData, points)),
-      properties: ceilingProperties([], headroomCm),
+      id, name: '', type: open ? OPEN_CEILING_TYPE : CEILING_TYPE, width: 0, height: 0, visible: true, ...ceilingShape(onOwnTurn(mapData, points)),
+      ...(open ? {} : { properties: ceilingProperties([], headroomCm) }),
     };
     const top = _topObjectLayer(mapData, CEILING_LAYER, '#9b6bd1');
     const layers = updateObjectLayer(top.layers, top.index, (objects) => [...objects, ceiling]);
     _commitLayers(set, get, layers, activeLayerIndex, top.nextlayerid);
     set((state) => ({ mapData: state.mapData && { ...state.mapData, nextobjectid: id + 1 } }));
     return id;
-  },
-
-  updateCeiling: (id, changes, merge) => {
-    const { mapData, activeLayerIndex } = get();
-    if (!mapData) return;
-    if (changes.points && changes.points.length < 3) return;
-    if (changes.headroomCm !== undefined && changes.headroomCm <= 0) return;
-    let found = false;
-    const layers = mapData.layers.map((layer) => {
-      if (!isObjectLayer(layer) || !layer.objects.some((o) => o.id === id && isCeiling(o))) return layer;
-      found = true;
-      return {
-        ...layer,
-        objects: layer.objects.map((o) => {
-          if (o.id !== id) return o;
-          const next: TmjObject = { ...o, name: changes.name ?? o.name };
-          if (changes.headroomCm !== undefined) next.properties = ceilingProperties(o.properties, changes.headroomCm);
-          return changes.points ? { ...next, ...ceilingShape(changes.points) } : next;
-        }),
-      };
-    });
-    if (found) _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid, merge);
-  },
-
-  deleteCeiling: (id) => {
-    const { mapData, activeLayerIndex } = get();
-    if (!mapData) return;
-    let found = false;
-    const layers = mapData.layers.map((layer) => {
-      if (!isObjectLayer(layer) || !layer.objects.some((o) => o.id === id && isCeiling(o))) return layer;
-      found = true;
-      return { ...layer, objects: layer.objects.filter((o) => o.id !== id) };
-    });
-    if (found) _commitLayers(set, get, layers, activeLayerIndex, mapData.nextlayerid);
   },
 
   addRegion: (points, name) => {
@@ -1039,7 +1005,9 @@ export const useMapStore = create<MapStore>((set, get) => ({
   setMapLength: (property, cm) => {
     const { mapData } = get();
     if (!mapData) return;
-    const properties = withLengthProperty(mapData.properties, property, cm);
+    // A level height replaces the headroom maps had before
+    const kept = property === 'levelHeight' ? mapData.properties?.filter((p) => p.name !== HEADROOM_PROPERTY) : mapData.properties;
+    const properties = withLengthProperty(kept, property, cm);
     set({ mapData: { ...mapData, ...(properties.length ? { properties } : { properties: undefined }) }, isDirty: true });
   },
 
@@ -1121,7 +1089,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
     if (changes.points && changes.points.length < 3) return;
     let found = false;
     const layers = mapData.layers.map((layer) => {
-      if (!isObjectLayer(layer) || !layer.objects.some((o) => o.id === id && isFreeShape(o))) return layer;
+      if (!isObjectLayer(layer) || !layer.objects.some((o) => o.id === id && isToolShape(o))) return layer;
       found = true;
       return {
         ...layer,
@@ -1129,10 +1097,18 @@ export const useMapStore = create<MapStore>((set, get) => ({
           if (o.id !== id) return o;
           const next: TmjObject = { ...o };
           if (changes.name !== undefined) next.name = changes.name.trim();
-          if (changes.type !== undefined) next.type = changes.type.trim();
+          if (changes.type !== undefined) next.type = shapeType(changes.type);
           if (changes.properties !== undefined) {
             if (changes.properties.length) next.properties = changes.properties;
             else delete next.properties;
+          }
+          if (changes.headroomCm !== undefined && changes.headroomCm > 0) next.properties = ceilingProperties(next.properties, changes.headroomCm);
+          // A shape made a ceiling gets a headroom, and loses it when it's something else again
+          if (next.type === CEILING_TYPE && o.type !== CEILING_TYPE && ceilingHeadroomCm(next) === null) {
+            next.properties = ceilingProperties(next.properties, DEFAULT_CEILING_HEADROOM_CM);
+          } else if (next.type !== CEILING_TYPE && o.type === CEILING_TYPE) {
+            next.properties = next.properties?.filter((p) => p.name !== HEADROOM_PROPERTY);
+            if (!next.properties?.length) delete next.properties;
           }
           if (changes.copy) Object.assign(next, changes.copy);
           if (changes.points) {
@@ -1151,7 +1127,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
     if (!mapData) return;
     let found = false;
     const layers = mapData.layers.map((layer) => {
-      if (!isObjectLayer(layer) || !layer.objects.some((o) => o.id === id && isFreeShape(o))) return layer;
+      if (!isObjectLayer(layer) || !layer.objects.some((o) => o.id === id && isToolShape(o))) return layer;
       found = true;
       return { ...layer, objects: layer.objects.filter((o) => o.id !== id) };
     });

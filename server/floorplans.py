@@ -17,7 +17,7 @@ server rewrites them to the maps/ form the editor uses (``../tilesets/…``,
 Manifest::
 
     {"name": "House A", "type": "house", "version": 1,
-     "levels": [{"z": 0, "label": "Ground", "heightM": 4.5}, {"z": 1}],
+     "levels": [{"z": 0, "label": "Ground", "heightM": 4.5}, {"z": 1, "slabM": 0.5}],
      "outline": [{"outer": [[x, y], …], "holes": [[[x, y], …]]}]}
 
 The server keeps ``levels`` (a level is added when its map is first saved, removed when it's
@@ -157,6 +157,9 @@ def _clean_levels(levels: Any) -> list[dict]:
             height = lv.get("heightM")
             if isinstance(height, (int, float)) and not isinstance(height, bool) and 0 < height < math.inf:
                 entry["heightM"] = height
+            slab = lv.get("slabM")
+            if isinstance(slab, (int, float)) and not isinstance(slab, bool) and 0 <= slab < math.inf:
+                entry["slabM"] = slab
             out[lv["z"]] = entry
     return [out[z] for z in sorted(out)]
 

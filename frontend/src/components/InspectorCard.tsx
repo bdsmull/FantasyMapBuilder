@@ -198,7 +198,7 @@ export const InspectorCard: React.FC<Props> = ({ footprints, onOpenMap, placing 
         return (
           <div style={_section}>
             <div style={_label}>Ceiling</div>
-            {ceiling ? (
+            {ceiling?.source === 'open' ? <>Open sky<span style={{ color: '#888' }}> · {describeCeiling(ceiling)}</span></> : ceiling ? (
               <>
                 {formatHeight(ceiling.headroomCm, units)} headroom
                 <span style={{ color: '#888' }}> · ceiling {formatHeight(ceiling.cm, units)}{ceilingCtx.level || !heights ? ' above the ground' : ''} · {describeCeiling(ceiling)}</span>

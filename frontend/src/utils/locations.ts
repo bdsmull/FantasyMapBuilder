@@ -24,7 +24,7 @@ import { SPOT_TYPE } from './spotHeights';
 import { WATER_TYPE } from './water';
 import { WORLD_ORIGIN_TYPE } from './worldCoords';
 import { CONTOUR_TYPE } from './lines';
-import { CEILING_TYPE } from './ceilings';
+import { CEILING_TYPE, OPEN_CEILING_TYPE } from './ceilings';
 import { isRegion } from './regions';
 
 export const CHANCE_PROPERTY = 'chance';
@@ -65,7 +65,7 @@ export function isTogether(rule: GroupRule): rule is TogetherRule {
   return 'together' in rule;
 }
 
-const _OTHER_TYPES = new Set([SPOT_TYPE, WATER_TYPE, WORLD_ORIGIN_TYPE, CONTOUR_TYPE, CEILING_TYPE]);
+const _OTHER_TYPES = new Set([SPOT_TYPE, WATER_TYPE, WORLD_ORIGIN_TYPE, CONTOUR_TYPE, CEILING_TYPE, OPEN_CEILING_TYPE]);
 
 /**
  * Whether an object is a location: a point or a rectangle that the editor gives no other

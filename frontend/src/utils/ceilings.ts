@@ -9,6 +9,8 @@
  * - the map's own: inside **ceiling objects** (closed shapes of type "ceiling" with a
  *   `headroom` property, meters above the floor) the lowest of theirs, elsewhere the
  *   map's **headroom** setting (a `headroom` map property, meters above the floor).
+ * Inside an **open ceiling** (a closed shape of type "ceiling (open)": a patio, a porch, a
+ * courtyard) only levels above and ceiling objects count: no roof, ground or map's headroom.
  * With none of these there is no ceiling (open sky).
  *
  * A floor plan's levels (#86) work the same way, stacked by their heights, and a
@@ -24,16 +26,20 @@ import { isObjectLayer, isTileLayer } from '../types/tmj';
 import type { HeightPatch } from './heightGrid';
 import { heightAt } from './heightGrid';
 import type { Pt } from './lines';
-import { nearestOnLine } from './lines';
+import { polygonPoints } from './lines';
 import type { ChildPlacement } from './worldSurface';
 import { reachShifts } from './worldWrap';
 import { pixelToCell, cellToPixel } from './worldSurface';
 import { hexLayout, hexCenter } from '../canvas/hexGeometry';
 
 export const CEILING_TYPE = 'ceiling';
+/** A ceiling that isn't there: open to the sky, up to any level above. */
+export const OPEN_CEILING_TYPE = 'ceiling (open)';
 export const CEILING_LAYER = 'Ceilings';
-/** Ceiling objects and maps: headroom above the floor (float, meters). */
+/** Ceiling objects: headroom above the floor (float, meters). Maps had one too, before they had a level height. */
 export const HEADROOM_PROPERTY = 'headroom';
+/** Maps: from this map's floor to the top of the floor above (float, meters). A floor plan's levels have theirs in the plan. */
+export const LEVEL_HEIGHT_PROPERTY = 'levelHeight';
 /** Maps: thickness of the floor slab under this map's floor (float, meters). */
 export const SLAB_PROPERTY = 'slab';
 /** Floor thickness when neither the map nor the world set sets one. */
@@ -53,10 +59,28 @@ function _num(props: TmjProperty[] | undefined, name: string): number | null {
 // Map settings
 // ---------------------------------------------------------------------------
 
-/** The map's own headroom (cm above the floor), or null when it sets none. */
-export function mapHeadroomCm(map: TmjMap): number | null {
-  const m = _num(map.properties, HEADROOM_PROPERTY);
+/** A map's length property (cm), or null when it's missing or not more than 0. */
+function _lengthCm(map: TmjMap, name: string): number | null {
+  const m = _num(map.properties, name);
   return m !== null && m > 0 ? Math.round(m * 100) : null;
+}
+
+/** Headroom in a level this high, under a floor this thick, cm. */
+export const headroomUnder = (heightCm: number, floorAboveCm: number): number => Math.max(1, heightCm - floorAboveCm);
+
+/** The thickness of the floor over the open map, cm. */
+export const floorAboveCm = (ctx: CeilingContext): number => ctx.floorAbove?.cm ?? DEFAULT_SLAB_CM;
+
+/** The map's own level height (cm), or null when it sets none. A map with a headroom from before gets the height that gives it. */
+export function mapLevelHeightCm(map: TmjMap, ctx: CeilingContext): number | null {
+  const headroom = _lengthCm(map, HEADROOM_PROPERTY);
+  return _lengthCm(map, LEVEL_HEIGHT_PROPERTY) ?? (headroom === null ? null : headroom + floorAboveCm(ctx));
+}
+
+/** The headroom the map's own level height gives (cm above the floor), or null when it sets none. A floor plan's level has its plan's instead. */
+export function mapHeadroomCm(map: TmjMap, ctx: CeilingContext): number | null {
+  const height = ctx.level ? null : mapLevelHeightCm(map, ctx);
+  return height === null ? null : headroomUnder(height, floorAboveCm(ctx));
 }
 
 /** The map's own floor thickness (cm), or null to use the world set's. */
@@ -65,13 +89,14 @@ export function mapSlabCm(map: TmjMap): number | null {
   return m !== null && m >= 0 ? Math.round(m * 100) : null;
 }
 
-/** Floor thickness under a map's floor: its own, else the world set's, else the default. */
-export function slabCm(map: TmjMap, worldSetSlabM?: number): number {
-  const own = mapSlabCm(map);
-  if (own !== null) return own;
+/** Floor thickness where a map or level doesn't set its own: the world set's, else the default. */
+export function usualSlabCm(worldSetSlabM?: number): number {
   return worldSetSlabM !== undefined && Number.isFinite(worldSetSlabM) && worldSetSlabM >= 0
     ? Math.round(worldSetSlabM * 100) : DEFAULT_SLAB_CM;
 }
+
+/** Floor thickness under a map's floor: its own, else the usual. */
+export const slabCm = (map: TmjMap, worldSetSlabM?: number): number => mapSlabCm(map) ?? usualSlabCm(worldSetSlabM);
 
 /** Map properties with a length property set (cm) or removed (null), keeping the others. */
 export function withLengthProperty(props: TmjProperty[] | undefined, name: string, cm: number | null): TmjProperty[] {
@@ -89,13 +114,29 @@ export interface CeilingArea {
   name: string;
   /** Corners in map pixels (a closed shape). */
   points: Pt[];
-  /** Headroom above the floor, cm. */
+  /** Headroom above the floor, cm; OPEN_SKY for an open ceiling. */
   headroomCm: number;
 }
 
-/** Whether an object is a ceiling object (a polygon of type "ceiling" with a headroom). */
-export function isCeiling(o: TmjObject): boolean {
-  return o.type === CEILING_TYPE && (o.polygon?.length ?? 0) >= 3 && (_num(o.properties, HEADROOM_PROPERTY) ?? 0) > 0;
+/** Whether an object type is a ceiling's, open or not. */
+export const isCeilingType = (type: string | undefined): boolean => type === CEILING_TYPE || type === OPEN_CEILING_TYPE;
+
+/** Whether an object is a ceiling as drawn: a polygon of a ceiling's type, with a headroom or not yet. */
+export function isCeilingShape(o: TmjObject): boolean {
+  return isCeilingType(o.type) && (o.polygon?.length ?? 0) >= 3;
+}
+
+/** A ceiling object's headroom, cm (OPEN_SKY for an open one); null when it has none (it then has no effect). */
+export function ceilingHeadroomCm(o: TmjObject): number | null {
+  if (o.type === OPEN_CEILING_TYPE) return OPEN_SKY;
+  const m = _num(o.properties, HEADROOM_PROPERTY);
+  return m !== null && m > 0 ? Math.round(m * 100) : null;
+}
+
+/** A shape's type as stored: trimmed, and a ceiling's however it's capitalized, since those have a meaning. */
+export function shapeType(type: string): string {
+  const t = type.trim(), lower = t.toLowerCase();
+  return isCeilingType(lower) ? lower : t;
 }
 
 /** All ceiling objects on the map, from every object layer. */
@@ -104,11 +145,12 @@ export function readCeilings(map: TmjMap): CeilingArea[] {
   map.layers.forEach((layer, layerIndex) => {
     if (!isObjectLayer(layer)) return;
     for (const o of layer.objects) {
-      if (!isCeiling(o)) continue;
+      const headroomCm = isCeilingShape(o) ? ceilingHeadroomCm(o) : null;
+      if (headroomCm === null) continue;
       out.push({
         id: o.id, layerIndex, name: o.name,
-        points: o.polygon!.map((p) => ({ x: o.x + p.x, y: o.y + p.y })),
-        headroomCm: Math.round(_num(o.properties, HEADROOM_PROPERTY)! * 100),
+        points: polygonPoints(o),
+        headroomCm,
       });
     }
   });
@@ -141,20 +183,17 @@ export function ceilingPath(area: Pick<CeilingArea, 'points'>): Pt[] {
   return area.points.length > 2 ? [...area.points, area.points[0]] : area.points;
 }
 
-/**
- * The topmost ceiling object whose outline is within `radius` of (x, y), or null. Only
- * the outline counts, so a new shape can be started inside another.
- */
-export function ceilingAreaAt(areas: CeilingArea[], x: number, y: number, radius: number): CeilingArea | null {
-  for (let i = areas.length - 1; i >= 0; i--) {
-    if (nearestOnLine(ceilingPath(areas[i]), x, y).d <= radius) return areas[i];
-  }
-  return null;
-}
-
 // ---------------------------------------------------------------------------
 // Levels above, and the ceiling at a point
 // ---------------------------------------------------------------------------
+
+/** The floor over a map placed at `place`: the next level up that lies over any of it (the thickest, of several), or undefined. */
+export function nextFloorUp(place: ChildPlacement, levels: Pick<LevelAbove, 'name' | 'z' | 'place' | 'slabCm'>[]): { cm: number; name: string } | undefined {
+  const over = levels.filter(({ place: p }) => p.left < place.left + place.width && place.left < p.left + p.width
+    && p.top < place.top + place.height && place.top < p.top + p.height);
+  const next = over.sort((a, b) => a.z - b.z || b.slabCm - a.slabCm)[0];
+  return next && { cm: next.slabCm, name: next.name };
+}
 
 /** Another map whose floor can be this map's ceiling, placed on the shared parent. */
 export interface LevelAbove {
@@ -181,14 +220,14 @@ export interface CeilingContext {
   above: LevelAbove[];
   /** For maps below ground: the parent, whose heights are the ground above. */
   ground: { name: string; map: TmjMap; patch: HeightPatch } | null;
+  /** The floor over the open map, which its level height includes: the next level up's (`name`), or a usual one ('') with none. Absent: the default. */
+  floorAbove?: { cm: number; name: string };
   /** The open map is a level of a floor plan: how its plan stacks it. */
   level?: {
     /** The height of its floor, cm above the plan's ground; the map's own heights add to it. */
     baseCm: number;
-    /** Headroom under the roof, where no other level is above and nothing else sets one: the level's height less a floor. */
+    /** Headroom under the roof, where no other level is above and nothing else sets one: the level's height less the floor above. */
     roofCm: number;
-    /** What's between a cellar's ceiling and the ground over it: a floor's thickness, as under the roof. */
-    slabCm: number;
   };
   /** The buildings (copies of floor plans) on the open map that a point can be in. */
   buildings?: Building[];
@@ -196,15 +235,16 @@ export interface CeilingContext {
 
 /** What a building does to the headroom inside it (planCeilings.ts). */
 export interface Building {
-  /** The ceiling over its ground floor at open-map pixel (x, y), in cm above the ground it stands on; undefined outside it. */
-  ceilingAt: (x: number, y: number) => { ceiling: Ceiling | null } | undefined;
+  /** Its ground floor at open-map pixel (x, y) and the ceiling over it, in cm above the ground it stands on; undefined outside it. */
+  ceilingAt: (x: number, y: number) => { floorCm: number; ceiling: Ceiling | null } | undefined;
   /** The building's name, else its plan's. */
   name: string;
   /** Where the ground it stands on is read, map pixels: the middle of its outline. */
   centre: Pt;
 }
 
-export type CeilingSource = 'level' | 'ground' | 'map' | 'object' | 'roof';
+/** 'open': no ceiling, inside an open ceiling (both heights are OPEN_SKY). */
+export type CeilingSource = 'level' | 'ground' | 'map' | 'object' | 'roof' | 'open';
 
 export interface Ceiling {
   /** Ceiling height, cm (absolute). */
@@ -248,12 +288,12 @@ export function floorAt(map: TmjMap, patch: HeightPatch | null, ctx: CeilingCont
   return heightAt(map, patch, x, y) + (ctx.level?.baseCm ?? 0);
 }
 
-/** The level-above or ground ceiling at open-map pixel (x, y), or null. */
-function _outsideCeiling(map: TmjMap, ctx: CeilingContext, x: number, y: number): Omit<Ceiling, 'headroomCm'> | null {
+/** The level-above or ground ceiling at open-map pixel (x, y), or null. `open`: there's no ground over it. */
+function _outsideCeiling(map: TmjMap, ctx: CeilingContext, x: number, y: number, open: boolean): Omit<Ceiling, 'headroomCm'> | null {
   if (!ctx.place) return null;
   const p = _onParent(map, ctx.place, x, y);
   // Over a cellar with no ground floor above it is the ground, whatever overhangs that
-  const underground = !!ctx.level && ctx.z < 0;
+  const underground = !!ctx.level && ctx.z < 0 && !open;
   let z: number | null = null;
   let best: Omit<Ceiling, 'headroomCm'> | null = null;
   for (const lvl of ctx.above) {
@@ -268,17 +308,18 @@ function _outsideCeiling(map: TmjMap, ctx: CeilingContext, x: number, y: number)
     if (!best || cm < best.cm) best = { cm, source: 'level', name: lvl.name };
   }
   if (best) return best;
-  if (ctx.ground && ctx.z < 0) {
+  if (ctx.ground && ctx.z < 0 && !open) {
     const at = cellToPixel(ctx.ground.map, p.u, p.v);
     return { cm: heightAt(ctx.ground.map, ctx.ground.patch, at.x, at.y), source: 'ground', name: ctx.ground.name };
   }
-  if (underground) return { cm: -ctx.level!.slabCm, source: 'ground', name: '' };
+  if (underground) return { cm: -floorAboveCm(ctx), source: 'ground', name: '' };
   return null;
 }
 
 /**
  * The ceiling over open-map pixel (x, y) with floor `floorCm`, or null for open sky (and for a
- * floor plan level's empty cells, which aren't in the building).
+ * floor plan level's empty cells, which aren't in the building). Inside an open ceiling with
+ * nothing over it, one of source 'open'.
  * `headroomCm` is the map's own headroom (mapHeadroomCm).
  */
 export function ceilingAt(
@@ -288,14 +329,17 @@ export function ceilingAt(
     const { u, v } = pixelToCell(map, x, y);
     if (!cellFilled(map, u, v)) return null; // not in the building
   }
-  let best = _outsideCeiling(map, ctx, x, y);
   const shifts = areas.length ? reachShifts(map) : [];
-  // Inside ceiling objects the lowest of theirs replaces the map's own headroom
-  let own: { cm: number; source: CeilingSource; name: string } | null = null;
+  // Inside ceiling objects the lowest of theirs replaces the map's own headroom; an open one is higher than any
+  let own: { cm: number; source: CeilingSource; name: string } | null = null, open = false;
   for (const a of areas) {
-    if (shifts.some((s) => insideShape(a.points, x + s, y)) && (!own || floorCm + a.headroomCm < own.cm)) own = { cm: floorCm + a.headroomCm, source: 'object', name: a.name };
+    if (!shifts.some((s) => insideShape(a.points, x + s, y))) continue;
+    const isOpen = a.headroomCm === OPEN_SKY;
+    open ||= isOpen;
+    if (!own || floorCm + a.headroomCm < own.cm) own = { cm: floorCm + a.headroomCm, source: isOpen ? 'open' : 'object', name: a.name };
   }
   if (!own && headroomCm !== null) own = { cm: floorCm + headroomCm, source: 'map', name: '' };
+  let best = _outsideCeiling(map, ctx, x, y, open);
   if (own && (!best || own.cm < best.cm)) best = own;
   if (!best && ctx.level) best = { cm: floorCm + ctx.level.roofCm, source: 'roof', name: '' };
   if (!best) return null;
@@ -310,36 +354,45 @@ export function describeCeiling(c: Pick<Ceiling, 'source' | 'name' | 'building'>
     case 'level': return `floor of '${c.name}'`;
     case 'ground': return c.name ? `ground of '${c.name}'` : 'the ground';
     case 'roof': return 'roof';
-    case 'map': return "this map's headroom";
+    case 'map': return "this map's level height";
+    case 'open': return c.name ? `open ceiling '${c.name}'` : 'open ceiling';
     default: return c.name ? `ceiling shape '${c.name}'` : 'ceiling shape';
   }
 }
 
 /** The building a map pixel is in (the topmost), or null. */
-export function buildingAt(ctx: CeilingContext, x: number, y: number): { building: Building; ceiling: Ceiling | null } | null {
+export function buildingAt(ctx: CeilingContext, x: number, y: number): { building: Building; floorCm: number; ceiling: Ceiling | null } | null {
   for (let i = (ctx.buildings?.length ?? 0) - 1; i >= 0; i--) {
     const building = ctx.buildings![i], found = building.ceilingAt(x, y);
-    if (found) return { building, ceiling: found.ceiling && { ...found.ceiling, building: building.name } };
+    if (found) return { building, floorCm: found.floorCm, ceiling: found.ceiling && { ...found.ceiling, building: building.name } };
   }
   return null;
 }
 
 /**
  * The ceiling at a map pixel, with the floor from the map's heights (`patch`). Inside a building
- * it's the building's own: its floor is its ground floor's, and its ceiling is in absolute cm when
- * the ground it stands on is known (the map has heights), else above that ground. Null for open sky,
+ * the floor is its ground floor's, and the ceiling is the building's own or the map's over it,
+ * whichever is lower: a patio with no roof in a cave is under the cave's. It's in absolute cm when the
+ * ground the building stands on is known (the map has heights), else above that ground. Null for open sky,
  * or when there's no telling (a map without heights, outside buildings).
  */
 export function ceilingAtPixel(
-  map: TmjMap, patch: HeightPatch | null, ctx: CeilingContext, areas: CeilingArea[], x: number, y: number, own = mapHeadroomCm(map),
+  map: TmjMap, patch: HeightPatch | null, ctx: CeilingContext, areas: CeilingArea[], x: number, y: number, own = mapHeadroomCm(map, ctx),
 ): Ceiling | null {
-  const inside = buildingAt(ctx, x, y);
-  if (inside) {
-    const { centre } = inside.building;
-    return inside.ceiling && { ...inside.ceiling, cm: inside.ceiling.cm + (patch ? heightAt(map, patch, centre.x, centre.y) : 0) };
-  }
   const floor = floorAt(map, patch, ctx, x, y);
-  return floor === null ? null : ceilingAt(map, floor, ctx, areas, own, x, y);
+  // Without heights, how the floor lies to other maps isn't known: only this map's own ceilings count
+  const over = floor === null ? ceilingAt(map, 0, NO_CEILING_CONTEXT, areas, own, x, y) : ceilingAt(map, floor, ctx, areas, own, x, y);
+  const inside = buildingAt(ctx, x, y);
+  if (!inside) return over;
+  const { centre } = inside.building, ground = patch ? heightAt(map, patch, centre.x, centre.y) : 0;
+  const within = inside.ceiling && { ...inside.ceiling, cm: inside.ceiling.cm + ground };
+  if (!over || over.source === 'open' || (within && within.cm <= over.cm)) return within;
+  return { ...over, headroomCm: Math.round(over.cm - ground - inside.floorCm) };
+}
+
+/** Whether a map has any headroom to show: heights (levels above, the ground), a floor plan's levels, buildings, or ceilings of its own. */
+export function hasHeadroom(map: TmjMap, patch: HeightPatch | null, ctx: CeilingContext): boolean {
+  return patch !== null || !!ctx.level || !!ctx.buildings || mapHeadroomCm(map, ctx) !== null || readCeilings(map).length > 0;
 }
 
 /**
@@ -359,7 +412,7 @@ export function cellCentre(map: TmjMap, col: number, row: number): Pt {
 
 /** The headroom the overlay compares with: the map's own, or on a floor plan level what its height gives; null: open sky. */
 export function usualHeadroomCm(map: TmjMap, ctx: CeilingContext): number | null {
-  return mapHeadroomCm(map) ?? ctx.level?.roofCm ?? null;
+  return mapHeadroomCm(map, ctx) ?? ctx.level?.roofCm ?? null;
 }
 
 /** Headroom value for a cell with no ceiling. */
@@ -372,7 +425,7 @@ export const OPEN_SKY = Number.POSITIVE_INFINITY;
  */
 export function headroomGrid(map: TmjMap, patch: HeightPatch | null, ctx: CeilingContext, areas: CeilingArea[]): Float64Array {
   const out = new Float64Array(map.width * map.height);
-  const own = mapHeadroomCm(map), none = ctx.level ? usualHeadroomCm(map, ctx)! : OPEN_SKY;
+  const own = mapHeadroomCm(map, ctx), none = ctx.level ? usualHeadroomCm(map, ctx)! : OPEN_SKY;
   for (let row = 0; row < map.height; row++) {
     for (let col = 0; col < map.width; col++) {
       const c = cellCentre(map, col, row);

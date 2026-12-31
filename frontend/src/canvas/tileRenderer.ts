@@ -13,7 +13,7 @@ import type { GroupRule } from '../utils/locations';
 import { polygonPoints } from '../utils/shapes';
 import type { LineRect, LineStyleFn } from './lineRenderer';
 import { CONTOUR_TYPE } from '../utils/lines';
-import { CEILING_TYPE } from '../utils/ceilings';
+import { isCeilingType } from '../utils/ceilings';
 import { isRegion, labelPoint } from '../utils/regions';
 import { WORLD_ORIGIN_TYPE } from '../utils/worldCoords';
 import type { TmjMap, TmjTileLayer, TmjObjectLayer } from '../types/tmj';
@@ -215,7 +215,7 @@ export function drawsAsLocation(obj: TmjObjectLayer['objects'][0], kinds: Locati
 
 /** Objects the editor draws itself (contours, ceilings, regions, the world origin), not the map renderers. */
 export function isEditorDrawn(obj: TmjObjectLayer['objects'][0]): boolean {
-  return obj.type === CONTOUR_TYPE || obj.type === CEILING_TYPE || isRegion(obj) || obj.type === WORLD_ORIGIN_TYPE;
+  return obj.type === CONTOUR_TYPE || isCeilingType(obj.type) || isRegion(obj) || obj.type === WORLD_ORIGIN_TYPE;
 }
 
 /** Name font for area objects: a little smaller than region names, so regions stand out. */

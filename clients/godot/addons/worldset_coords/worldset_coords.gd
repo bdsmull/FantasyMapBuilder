@@ -39,7 +39,7 @@ const MIRROR_PROPERTY := "mirror"
 ## From one level's floor to the next, in meters, when a floor plan doesn't say.
 const DEFAULT_STORY := 3.0
 ## Object types the editor gives other meanings: never prop locations.
-const _NOT_LOCATION_TYPES := ["spot height", "water", WORLD_ORIGIN_TYPE, "contour", "ceiling"]
+const _NOT_LOCATION_TYPES := ["spot height", "water", WORLD_ORIGIN_TYPE, "contour", "ceiling", "ceiling (open)"]
 ## A group with no rule of its own uses exactly one of its locations.
 const DEFAULT_GROUP_RULE := {"min": 1, "max": 1}
 

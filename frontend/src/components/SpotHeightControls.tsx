@@ -27,11 +27,13 @@ export const GROWS: React.CSSProperties = { flexGrow: 1, minWidth: 0, maxWidth: 
  *   step however much you type. Give the field a `key` per object, so it starts afresh on
  *   each one.
  */
-export function ValueField<T>({ value, format, parse, onChange, commit, title, width = 70, label }: {
+export function ValueField<T>({ value, format, parse, onChange, commit, title, width = 70, label, placeholder }: {
   value: T; format: (v: T) => string; parse: (text: string) => T | null;
-  onChange: (v: T, merge?: string) => void; commit: 'change' | 'live'; title: string; width?: number;
+  onChange: (v: T, merge?: string) => void; commit: 'change' | 'live' | 'done'; title: string; width?: number;
   /** Accessible name, when there's no label around the field. */
   label?: string;
+  /** Shown grayed while it's blank: what blank means. */
+  placeholder?: string;
 }) {
   const [text, setText] = useState(format(value));
   const visit = useRef(`field-${++_visits}`);
@@ -44,16 +46,18 @@ export function ValueField<T>({ value, format, parse, onChange, commit, title, w
   const parsed = parse(text);
   return (
     <input
-      type="text" value={text} title={title} aria-label={label}
+      type="text" value={text} title={title} aria-label={label} placeholder={placeholder}
       style={{ width, ...(width >= 100 ? GROWS : {}), borderColor: parsed === null ? '#c44' : undefined }}
       onFocus={() => { visit.current = `field-${++_visits}`; }}
       onChange={(e) => {
         setText(e.target.value);
         const v = parse(e.target.value);
-        if (v === null || format(v) === format(value)) return;
+        if (commit === 'done' || v === null || format(v) === format(value)) return;
         if (commit === 'live') onChange(v, visit.current);
         else onChange(v);
       }}
+      onKeyDown={(e) => { if (commit === 'done' && e.key === 'Enter') e.currentTarget.blur(); }}
+      onBlur={() => { if (commit === 'done' && parsed !== null && format(parsed) !== format(value)) onChange(parsed); }}
     />
   );
 }

@@ -377,7 +377,7 @@ With neither there is no ceiling: open sky.
 
 **Buildings** placed from [floor plans](floorplans.md#heights-and-headroom) have a headroom of their
 own inside, from their levels. A floor plan's levels are stacked by their heights, with a roof over the
-top one.
+top one. The map's own ceiling still counts where it's lower: a building in a cave stops at the cave's.
 
 **Floor thickness** is set for the whole world set in **File → World Sets…** (0.3 m unless set).
 A map's own, in the Height tool's Ceiling panel, overrides it: it's the thickness under that map's floor.

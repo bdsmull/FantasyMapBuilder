@@ -26,6 +26,7 @@ describe('placing a new map as it is made', () => {
     const r = childRect(20, 20, 2, 50, at.parentAnchor!, at.parentOffset);
     expect(r.left + r.width / 2).toBeCloseTo(12.5, 9);
     expect(r.top + r.height / 2).toBeCloseTo(8.3, 9);
+    expect(childNodeAt('vault', child, 2, 'town', parent, 50, undefined, { z: -1, zLabel: 'Vault' })).toMatchObject({ z: -1, zLabel: 'Vault' });
     const middle = childNodeAt('house', child, 2, 'town', parent, 50);
     const m = childRect(20, 20, 2, 50, middle.parentAnchor!, middle.parentOffset);
     expect([m.left + m.width / 2, m.top + m.height / 2]).toEqual([20, 15]);
@@ -52,6 +53,7 @@ describe('placing a new map as it is made', () => {
     const data = (filled.layers[0] as { data: number[] }).data;
     expect(data.slice(0, 20)).toEqual([...new Array(10).fill(1), ...new Array(10).fill(2)]);
     expect(data.every((g) => g > 0)).toBe(true);
+    expect(withParentTerrain(child, 5, { ...node, z: -1 }, parent, 50)).toBe(child); // not underground
     expect(withParentTerrain(filled, 5, node, parent, 50)).toBe(filled); // not blank: left alone
     expect(withParentTerrain(child, undefined, node, parent, 50)).toBe(child);
   });

@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Z level where you make and edit maps**: **New Map…** sets it once **Place under** names a map, and
+  **Map Properties…** changes it later. In the hierarchy panel's menu it's under **Parent, position and Z
+  level…** (was **Change parent**).
 - **Floor thickness for each level of a floor plan**, in its **Edit…** dialog beside the level's height, and in
   the Height tool's Ceiling panel.
 - **Hex floor plans** (issue #86, phase 6): choose **Hex** cells for a new floor plan. Its outline
@@ -77,6 +80,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   map's line shows only inside its own map's area.
 
 ### Fixed
+- **A Z level below 0 can be typed**: the minus sign used to turn into 0. There are also − and + buttons,
+  for tablets.
+- **New maps above or below ground start empty**, not with the terrain of the ground they're over or under.
 - **Headroom shading drifted off the map**: panning moved it twice as far as the map, so it only
   lined up until you panned or zoomed. It now stays on its cells.
 - **Merged tiles stay after an import** (issue #86): importing a map with **Merge** while another map

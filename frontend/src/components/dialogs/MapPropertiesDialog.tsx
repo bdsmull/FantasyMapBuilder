@@ -8,9 +8,25 @@ import { openMapIsRoot } from '../../tools/pointTool';
 import { SEAM_BLEND_CELLS, seamStepCm, withWrap, wrapProblem, wrapsX, hasSeamTwin } from '../../utils/worldWrap';
 import { formatHeight, hasHeightsProperty } from '../../utils/heightGrid';
 import { closeOnBackdrop } from '../../utils/backdrop';
+import { ZLevelRows } from '../ZLevelRows';
 
 interface Props {
   onClose: () => void;
+}
+
+type Level = { z: number; zLabel: string | null };
+
+/** Give a placed map another Z level or label, and save the world set; as it was if that fails. */
+async function saveLevel(mapName: string, from: Level, to: Level): Promise<void> {
+  if (from.z === to.z && from.zLabel === to.zLabel) return;
+  const { updateNode, saveWorldSet } = useWorldSetStore.getState();
+  updateNode(mapName, to);
+  try {
+    await saveWorldSet();
+  } catch (e) {
+    updateNode(mapName, from);
+    throw e;
+  }
 }
 
 export const MapPropertiesDialog: React.FC<Props> = ({ onClose }) => {
@@ -22,6 +38,10 @@ export const MapPropertiesDialog: React.FC<Props> = ({ onClose }) => {
   const [selectedScaleId, setSelectedScaleId] = useState<string>(currentScaleId);
   // undefined = inherit from the world set
   const [units, setUnits] = useState<UnitSystem | undefined>(mapData?.units);
+  // Its Z level, for a map placed on another; saved with the world set
+  const node = useWorldSetStore((s) => (mapWorldSet === s.activeWorldSetName ? s.activeWorldSet?.nodes.find((n) => n.mapName === mapName && n.parentMapName) : undefined));
+  const [z, setZ] = useState(node?.z ?? 0);
+  const [zLabel, setZLabel] = useState(node?.zLabel ?? '');
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -43,6 +63,7 @@ export const MapPropertiesDialog: React.FC<Props> = ({ onClose }) => {
     if (wrap !== wrapsNow) setWrapX(wrap);
     try {
       await saveMapToServer();
+      if (node) await saveLevel(node.mapName, { z: node.z, zLabel: node.zLabel ?? null }, { z, zLabel: zLabel.trim() || null });
       onClose();
     } catch (e) {
       setError(`Save failed: ${e}`);
@@ -73,6 +94,8 @@ export const MapPropertiesDialog: React.FC<Props> = ({ onClose }) => {
             ))}
           </select>
         </div>
+
+        {node && <ZLevelRows z={z} label={zLabel} onZ={setZ} onLabel={setZLabel} />}
 
         {showWrap && (
           <div className="dialog-row">

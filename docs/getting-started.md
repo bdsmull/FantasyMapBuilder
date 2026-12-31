@@ -136,12 +136,13 @@ from its header; the editor remembers which ones you closed.
 The new map opens as soon as you click **Create**. **Place under** puts it inside a map of the
 world set: it starts at the open map, and the new map is centred in your view there, at the next
 finer scale. **Nothing (top level)** keeps it outside the other maps; a world set's first map is its top.
+For a cellar or a cave, set its **Z level** below 0.
 To place it at a particular spot, see [Placing a child map](world-sets.md#placing-a-child-map).
 
 **File → Open…** (`Ctrl+O`) lists the maps of the active world set, or of **All world sets**.
 You can also upload a `.tmj` file from your device.
 
-**File → Map Properties…** changes a map's scale and units.
+**File → Map Properties…** changes a map's scale and units, and its [Z level](world-sets.md#z-levels) when it's placed on another.
 
 ---
 

@@ -73,6 +73,7 @@ import { formatHeight } from '../utils/heightGrid';
 import { hexTopLeft, hexPolygon } from '../canvas/hexGeometry';
 import { renderFootprintOverlay, footprintAtPoint } from '../canvas/footprintOverlay';
 import { childRect, placementAt } from '../utils/worldSetUtils';
+import { removeFromWorldSet } from '../utils/removeMap';
 import type { ChildRect } from '../utils/worldSetUtils';
 import { pixelToCell } from '../utils/worldSurface';
 import type { MapPlacing } from './InspectorCard';
@@ -1536,11 +1537,10 @@ export const MapCanvas: React.FC<MapCanvasProps> = (props) => {
               <li
                 role="menuitem"
                 className="danger"
-                onClick={async () => {
+                onClick={() => {
                   const fp = canvasCtxMenu.footprintMapName!;
                   setCanvasCtxMenu(null);
-                  worldSetStore.removeNode(fp);
-                  await worldSetStore.saveWorldSet();
+                  void removeFromWorldSet(fp);
                 }}
               >
                 Remove {canvasCtxMenu.footprintMapName} from world set

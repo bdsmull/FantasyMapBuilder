@@ -19,7 +19,7 @@ pytest
 pytest --cov=map_editor --cov=server --cov-report=term-missing
 ```
 
-**Frontend** (876 Vitest tests):
+**Frontend** (885 Vitest tests):
 
 ```bash
 cd frontend

@@ -96,13 +96,16 @@ See [World Sets & Scales](world-sets.md#on-disk) for what's inside a world set f
 |------|----------|
 | **Menu bar** | File, Edit and View menus |
 | **Toolbar** | Tools, undo/redo, zoom, grid |
-| **Left panel** | What the map is: the **World set** hierarchy, **Layers**, and **Show** (what's drawn over the map). Click a section's title to collapse it |
+| **Left panel** | What the map is: the **World set** hierarchy, its **Floor plans**, **Layers**, and **Show** (what's drawn over the map). Click a section's title to collapse it |
 | **Canvas** | The map |
 | **Tool panel** (right) | The active tool's settings, e.g. the tile palette for Terrain (hide it with × or `P`; show it again from View → Tool Panel, or by choosing the tool again) |
 | **Status bar** | Parent map link, map name (`*` = unsaved), size, scale, elevation under the cursor, zoom |
 
 Drag the inner edge of either side panel to make it wider or narrower; double-click the edge for its
 usual width. Each browser remembers its own sizes, and the map always keeps some room.
+
+In the left panel, **World set** and **Floor plans** each scroll on their own. Drag the divider under one to
+give it more or less room; double-click a divider for the usual heights.
 
 For more room for the map, the **View** menu hides the **Toolbar**, **Left Panel**, **Tool Panel**
 and **Status Bar** (a check mark means shown). The editor remembers your choice in this browser.

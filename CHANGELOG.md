@@ -8,6 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **A divider between the world set's maps and the floor plans** in the left panel. Drag it, or the one above
+  Layers, to choose how much room each gets; double-click for the usual heights. The browser remembers them.
+
+### Fixed
+- **World set and Floor plans collapse separately** in the left panel. Hiding the world set's maps also hid the
+  floor plans.
+- **A long list of floor plans scrolls**, and no longer squeezes out the world set's maps.
+
 ---
 
 ## [2.6.0] - 2026-12-31

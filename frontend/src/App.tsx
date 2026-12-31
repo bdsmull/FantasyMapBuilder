@@ -21,10 +21,8 @@ import { WorldSetDialog } from './components/dialogs/WorldSetDialog';
 import { MapPropertiesDialog } from './components/dialogs/MapPropertiesDialog';
 import { WorldHierarchyPanel } from './components/WorldHierarchyPanel';
 import { PanelSizer } from './components/PanelSizer';
-import { usePanelCollapsed } from './components/PanelSection';
 import type { OpenWorldSetDialogArgs } from './components/WorldHierarchyPanel';
 import { useMapStore } from './store/mapStore';
-import { useWorldSetStore } from './store/worldSetStore';
 import { useViewStore } from './store/viewStore';
 import { lineToolKey } from './tools/lineTool';
 import { contourKey } from './tools/contourMode';
@@ -42,10 +40,6 @@ type Dialog = 'new' | 'open' | 'tilesets' | 'worldSets' | 'mapProperties' | null
 export const App: React.FC = () => {
   const [activeDialog, setActiveDialog] = useState<Dialog>(null);
   const [leftPanelOpen, setLeftPanelOpen] = useState<boolean>(false);
-  const { activeWorldSetName } = useWorldSetStore();
-  const [hierarchyHeight, setHierarchyHeight] = useState<number>(240);
-  // The world set section collapses to its header, like Layers and Show (#4)
-  const [worldSetCollapsed, toggleWorldSetCollapsed] = usePanelCollapsed('left.worldSet');
   const leftPanelRef = useRef<HTMLElement>(null);
   // New map from the map or the map tree: where it's placed
   const [newMapUnder, setNewMapUnder] = useState<{ parent: string; at?: { x: number; y: number } } | undefined>();
@@ -75,26 +69,6 @@ export const App: React.FC = () => {
     setWorldSetDialogKey((k) => k + 1); // force remount so useState seeds re-init (Pitfall 5)
     setActiveDialog('worldSets');
   }, []);
-
-  const handleResizePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const startY = e.clientY;
-    const startHeight = hierarchyHeight;
-    const onMove = (moveEvent: PointerEvent) => {
-      const delta = moveEvent.clientY - startY;
-      const maxHeight = leftPanelRef.current
-        ? leftPanelRef.current.clientHeight - 60   // 60px minimum for LayerPanel
-        : 9999;
-      const newHeight = Math.min(maxHeight, Math.max(80, startHeight + delta));
-      setHierarchyHeight(newHeight);
-    };
-    const onUp = () => {
-      document.removeEventListener('pointermove', onMove);
-      document.removeEventListener('pointerup', onUp);
-    };
-    document.addEventListener('pointermove', onMove);
-    document.addEventListener('pointerup', onUp);
-  };
 
   // Global keyboard shortcuts
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
@@ -193,20 +167,11 @@ export const App: React.FC = () => {
           className={`left-panel${leftPanelOpen ? ' left-panel--open' : ''}`}
           ref={leftPanelRef}
         >
-          {activeWorldSetName !== null && (
-            <>
-              <div style={{ flex: worldSetCollapsed ? 'none' : `0 0 ${hierarchyHeight}px`, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-                <WorldHierarchyPanel
-                  onOpenWorldSetDialog={handleOpenWorldSetDialog}
-                  onNewMap={(parent) => newMapAt(parent)}
-                  collapsed={worldSetCollapsed}
-                  onToggleCollapsed={toggleWorldSetCollapsed}
-                />
-              </div>
-              {!worldSetCollapsed && <div className="panel-resize-handle" onPointerDown={handleResizePointerDown} />}
-            </>
-          )}
-          <div style={{ flex: '1 1 60px', minHeight: 60, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+          <WorldHierarchyPanel
+            onOpenWorldSetDialog={handleOpenWorldSetDialog}
+            onNewMap={(parent) => newMapAt(parent)}
+          />
+          <div className="left-panel-rest">
             <LayerPanel />
           </div>
         </aside>

@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+---
+
+## [2.6.0] - 2026-12-31
+
 ### Added
 - **Z level where you make and edit maps**: **New Map…** sets it once **Place under** names a map, and
   **Map Properties…** changes it later. In the hierarchy panel's menu it's under **Parent, position and Z

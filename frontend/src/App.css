@@ -383,6 +383,9 @@ label.show-group-header:hover { color: #ccc; }
   width: 80px;
 }
 .dialog-row input[type="text"] { width: 160px; }
+.dialog-row.plan-levels-head { margin-bottom: 4px; color: #aaa; font-size: 12px; }
+.plan-levels-head span { width: 64px; white-space: nowrap; }
+.plan-levels-head label + span { width: 160px; }
 .dialog-row select { width: 220px; }
 .dialog-section-label { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 6px; }
 .dialog-error { color: #f87171; font-size: 12px; margin-top: 8px; }

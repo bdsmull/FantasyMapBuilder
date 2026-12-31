@@ -15,7 +15,7 @@ const _MODES: { mode: HeightBrushMode; label: string; hint: string }[] = [
   { mode: 'release', label: 'Release', hint: 'Unprotect hand-set heights without changing them' },
   { mode: 'spot', label: 'Spot', hint: 'Place and edit spot heights (known heights at points)' },
   { mode: 'contour', label: 'Contour', hint: 'Draw and edit contour lines (lines of known height)' },
-  { mode: 'ceiling', label: 'Ceiling', hint: 'This map\'s own headroom and floor thickness. For one room, draw a ceiling with the Shapes tool' },
+  { mode: 'ceiling', label: 'Ceiling', hint: 'This level\'s height and floor thickness. For one room, draw a ceiling with the Shapes tool' },
 ];
 
 /** A height typed in the map's units, applied when it parses. */

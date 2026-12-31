@@ -7,7 +7,7 @@ import { readMap, readHeights } from '../store/mapReads';
 import { resolveMetersPerUnit } from '../data/mapScales';
 import { hasHeightsProperty } from '../utils/heightGrid';
 import { placeChild } from '../utils/worldSurface';
-import { NO_CEILING_CONTEXT, slabCm } from '../utils/ceilings';
+import { NO_CEILING_CONTEXT, nextFloorUp, slabCm, usualSlabCm } from '../utils/ceilings';
 import type { CeilingContext, LevelAbove } from '../utils/ceilings';
 import type { FloorPlanLevel } from '../types/floorPlan';
 import { levelMapName, parseLevelMapName } from '../utils/floorPlans';
@@ -24,9 +24,10 @@ export function useCeilingContext(): CeilingContext {
   const units = useWorldSetStore((s) => s.activeWorldSet?.units);
   const slabM = useWorldSetStore((s) => s.activeWorldSet?.floorSlabM);
   const store = useCeilingStore();
-  const placed = store.key === surfaceKey(mapWorldSet, mapName) ? store.context : NO_CEILING_CONTEXT;
+  const context = store.key === surfaceKey(mapWorldSet, mapName) ? store.context : NO_CEILING_CONTEXT;
   const { plans } = store;
   return useMemo(() => {
+    const placed = { ...context, floorAbove: context.floorAbove ?? { cm: usualSlabCm(slabM), name: '' } };
     const mpu = mapData ? resolveMetersPerUnit(mapData, units) : undefined;
     if (!mapData || !mpu || plans.size === 0) return placed;
     const level = parseLevelMapName(mapName);
@@ -36,7 +37,7 @@ export function useCeilingContext(): CeilingContext {
     }
     const buildings = buildingsOn(mapData, pixelsPerMeter(mapData, mpu)!, plans, slabM);
     return buildings.length ? { ...placed, buildings } : placed;
-  }, [mapData, mapName, plans, placed, units, slabM]);
+  }, [mapData, mapName, plans, context, units, slabM]);
 }
 
 /** Read the levels of the floor plans whose copies are on the open map, or of the open level's plan (#86). */
@@ -119,13 +120,12 @@ export function useCeilings(): void {
       const parentMap = await readMap(mapWorldSet, parentMapName);
       const parentMPU = resolveMetersPerUnit(parentMap, defaultUnits);
       if (!parentMPU) return { ...NO_CEILING_CONTEXT, z };
-      const above = (await Promise.all(levels.map(async (n): Promise<LevelAbove | null> => {
+      const siblings = (await Promise.all(levels.map(async (n): Promise<LevelAbove | null> => {
         try {
           const lvl = await readMap(mapWorldSet, n.mapName);
           const lvlMPU = resolveMetersPerUnit(lvl, defaultUnits);
-          if (!lvlMPU || !hasHeightsProperty(lvl)) return null;
-          const patch = await readHeights(mapWorldSet, n.mapName);
-          if (!patch) return null;
+          if (!lvlMPU) return null;
+          const patch = hasHeightsProperty(lvl) ? await readHeights(mapWorldSet, n.mapName) : null;
           return {
             name: n.mapName, z: n.z, map: lvl, patch, slabCm: slabCm(lvl, slabM),
             place: placeChild(lvl.width, lvl.height, lvlMPU, parentMPU, n.parentAnchor!, n.parentOffset),
@@ -135,10 +135,12 @@ export function useCeilings(): void {
         }
       }))).filter((l): l is LevelAbove => l !== null).sort((a, b) => a.z - b.z);
       const groundPatch = z < 0 && hasHeightsProperty(parentMap) ? await readHeights(mapWorldSet, parentMapName) : null;
+      const place = placeChild(map.width, map.height, mpu, parentMPU, parentAnchor, parentOffset);
       return {
         z,
-        place: placeChild(map.width, map.height, mpu, parentMPU, parentAnchor, parentOffset),
-        above,
+        place,
+        above: siblings.filter((l) => l.patch), // without heights, how high its floor is isn't known
+        floorAbove: nextFloorUp(place, siblings),
         ground: groundPatch ? { name: parentMapName, map: parentMap, patch: groundPatch } : null,
       } satisfies CeilingContext;
     })()

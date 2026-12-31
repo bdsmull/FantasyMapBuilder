@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Floor thickness for each level of a floor plan**, in its **Edit…** dialog beside the level's height, and in
+  the Height tool's Ceiling panel.
 - **Open ceilings**: a shape of type **ceiling (open)** takes the roof off a patio, porch or courtyard.
   Where a higher level hangs over it, that level's floor is still its ceiling.
 - **Mirrored floor plans open mirrored** (issue #108): a plan opened from a mirrored copy is shown
@@ -55,10 +57,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - **Ceilings are drawn with the Shapes tool**: to set the headroom of one room, draw a shape of type
   **ceiling** and give it a **Headroom**. Drag out a rectangle, and move, turn and reshape it like any
-  other shape. It works without elevation. The Height tool's **Ceiling** panel keeps the whole map's
-  headroom and floor thickness, now without elevation too, and says where to draw a ceiling. On a
-  floor plan's level it shows the headroom the story height gives. Existing
+  other shape. It works without elevation. The Height tool's **Ceiling** panel keeps the level's
+  height and floor thickness, now without elevation too, and says where to draw a ceiling. Existing
   ceiling shapes work as before.
+- **Level height instead of headroom**: the Ceiling panel sets a level's full height, from its floor to the
+  next one's, and shows the headroom that leaves under the floor above. On a floor plan's level it's the
+  height in the plan's **Edit…** dialog. Maps with a headroom keep it.
 - **A bigger status bar**: larger text and buttons, easier to read on a desktop.
 - **Copy to this map** on a road or river that crosses the map more than once is one undo step.
 - **Maps open with less loading**: the maps around the open one are each read once, not up to six

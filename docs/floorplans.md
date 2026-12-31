@@ -78,10 +78,13 @@ Level 0's floor is on the ground, wherever a copy stands. The other levels are s
 - **A level's own height**, beside its label: a low cellar, or a tall lobby. The levels beyond it move
   to match. With a 4.5 m lobby, level 1's floor is 4.5 m up; with a 2.2 m cellar, the cellar's is
   2.2 m down.
+- **A level's floor thickness**, beside its height. Blank: the world set's, or 0.3 m.
 
-A height includes the thickness of the floor above (0.3 m, unless the world set or that level sets
-another), so a 3 m story has 2.7 m of headroom. A level keeps its height when you add or delete
-others.
+A height includes the thickness of the floor above, so a 3 m story under a 0.3 m floor has 2.7 m of
+headroom. A level keeps its height and thickness when you add or delete others.
+
+With a level open, the **Height** tool's [Ceiling panel](elevation.md#the-level-height) sets that level's
+height and floor thickness too, and shows the headroom they give. They're the same settings in both places.
 
 A level doesn't need elevation. If you add some with the **Height** tool, 0 is **that level's own
 floor**: use it for steps, a stage or a sunken bath. It keeps its shape when the levels'
@@ -91,11 +94,11 @@ The **headroom** over a spot is up to the lowest of:
 
 - **The floor above:** of the next level up with something drawn there, less its floor thickness.
   Leave cells empty on level 1 for a hall open to the floor of level 2.
-- **The roof**, where no higher level has anything drawn: the level's height up, less a floor thickness.
-  That's the top floor, and any wing with fewer floors.
-- **The ground**, less a floor thickness, over the parts of a cellar that reach past the ground floor.
+- **The roof**, where no higher level has anything drawn: the level's height up, less the floor thickness
+  of the next level, or the world set's on the top one. That's the top floor, and any wing with fewer floors.
+- **The ground**, less level 0's floor thickness, over the parts of a cellar that reach past the ground floor.
 
-A level's own headroom and [ceiling shapes](elevation.md#ceiling-shapes) replace the roof, up to the
+[Ceiling shapes](elevation.md#ceiling-shapes) replace the roof, up to the
 floor above: a high vault, or a low passage. To lower the ceiling of one room, draw a shape of type
 **ceiling** over it with the Shapes tool. For a patio, porch or courtyard with no roof, use the type
 **ceiling (open)**: the parts under a higher level still have its floor over them. Neither needs elevation.

@@ -15,7 +15,7 @@ import { hasSeamTwin, mod, wrapsX } from './worldWrap';
 
 /**
  * 'spot' places and selects spot heights, 'contour' draws and edits contour lines,
- * 'ceiling' only shows the map's own headroom and floor thickness, instead of painting (see
+ * 'ceiling' only shows the level's height and floor thickness, instead of painting (see
  * utils/spotHeights.ts, utils/contours.ts and utils/ceilings.ts). Lakes and seas have a tool of their own (Water).
  */
 export type HeightBrushMode = 'raise' | 'lower' | 'set' | 'smooth' | 'release' | 'spot' | 'contour' | 'ceiling';

@@ -211,8 +211,8 @@ export interface MapStore {
   // ---- Ceilings (#45): drawn and edited as shapes ----
   /** Add a ceiling object (a closed shape, map pixels) to the "Ceilings" layer (created if needed), an open one for OPEN_SKY; returns its object ID. */
   addCeiling: (points: Pt[], headroomCm: number) => number | null;
-  /** Set the map's own headroom or floor thickness (cm), or remove it (null). Saved with the map. */
-  setMapLength: (property: 'headroom' | 'slab', cm: number | null) => void;
+  /** Set the map's own level height or floor thickness (cm), or remove it (null). Saved with the map. */
+  setMapLength: (property: 'levelHeight' | 'slab', cm: number | null) => void;
 
   // ---- Named regions (#10; each change is one undo step) ----
   /** Add a region (a closed shape, map pixels) to the "Regions" layer (created if needed); returns its object ID. */
@@ -1005,7 +1005,9 @@ export const useMapStore = create<MapStore>((set, get) => ({
   setMapLength: (property, cm) => {
     const { mapData } = get();
     if (!mapData) return;
-    const properties = withLengthProperty(mapData.properties, property, cm);
+    // A level height replaces the headroom maps had before
+    const kept = property === 'levelHeight' ? mapData.properties?.filter((p) => p.name !== HEADROOM_PROPERTY) : mapData.properties;
+    const properties = withLengthProperty(kept, property, cm);
     set({ mapData: { ...mapData, ...(properties.length ? { properties } : { properties: undefined }) }, isDirty: true });
   },
 

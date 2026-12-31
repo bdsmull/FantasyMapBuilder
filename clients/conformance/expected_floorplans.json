@@ -4,10 +4,18 @@
     {
       "name": "Empty Plot",
       "type": "",
+      "story": 3,
       "levels": [
         [
           0,
           ""
+        ]
+      ],
+      "heights": [
+        [
+          0,
+          3,
+          0
         ]
       ],
       "outline": []
@@ -15,6 +23,7 @@
     {
       "name": "Great Hall",
       "type": "inn",
+      "story": 3.5,
       "levels": [
         [
           -1,
@@ -27,6 +36,23 @@
         [
           1,
           ""
+        ]
+      ],
+      "heights": [
+        [
+          -1,
+          2.4,
+          -2.4
+        ],
+        [
+          0,
+          4.2,
+          0
+        ],
+        [
+          1,
+          3.5,
+          4.2
         ]
       ],
       "outline": [
@@ -562,8 +588,12 @@
         "seed": "city#20",
         "properties": {
           "owner": "Ünna",
-          "storeys": 2.5
+          "stories": 2.5
         },
+        "groundPoint": [
+          391351.629174,
+          -292899.711028
+        ],
         "spots": [
           {
             "plan": [
@@ -614,6 +644,10 @@
         ],
         "seed": "city#21",
         "properties": {},
+        "groundPoint": [
+          391976.21095,
+          -292270.927435
+        ],
         "spots": [
           {
             "plan": [
@@ -664,6 +698,10 @@
         ],
         "seed": "city#22",
         "properties": {},
+        "groundPoint": [
+          390769.08275,
+          -293183.397929
+        ],
         "spots": [
           {
             "plan": [
@@ -714,6 +752,10 @@
         ],
         "seed": "city#23",
         "properties": {},
+        "groundPoint": [
+          391354.98455,
+          -292903.020029
+        ],
         "spots": [
           {
             "plan": [
@@ -764,6 +806,10 @@
         ],
         "seed": "city#24",
         "properties": {},
+        "groundPoint": [
+          391352.941686,
+          -292899.562951
+        ],
         "spots": [
           {
             "plan": [
@@ -814,6 +860,10 @@
         ],
         "seed": "city#25",
         "properties": {},
+        "groundPoint": [
+          389210.174,
+          -291390.745429
+        ],
         "spots": [
           {
             "plan": [
@@ -868,6 +918,10 @@
         "properties": {
           "refines": "city#20"
         },
+        "groundPoint": [
+          396308.88524,
+          -296614.54372
+        ],
         "spots": [
           {
             "plan": [
@@ -920,6 +974,10 @@
         ],
         "seed": "ring#20",
         "properties": {},
+        "groundPoint": [
+          3495.656725,
+          1.505752
+        ],
         "spots": [
           {
             "plan": [
@@ -969,6 +1027,7 @@
         "world": null,
         "seed": "vault#30",
         "properties": {},
+        "groundPoint": null,
         "spots": [
           {
             "plan": [

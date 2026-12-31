@@ -27,6 +27,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   In the Shapes tool, this map's own shapes stay whole and the more detailed versions of them show
   over them; other tools show one version in each place. A copy and its original meet one cell past
   the child map's edge, where the copy was cut off, and look like one shape.
+- **Heights and headroom in buildings** (issue #86, phase 5): a floor plan has a **story height**
+  (3 m unless you set it in **Edit…**), and a level can have a **height of its own**, such as a low
+  cellar or a tall lobby. They stack its levels, so every room has a headroom: up to the floor above,
+  or the roof. The status bar and Inspect show it on a floor plan's levels, and on a
+  map inside its buildings, along with the ground a building stands on. **Show → Headroom** shades
+  both. None of it needs elevation; a level's elevation, if you add it, is measured from its own
+  floor. The client libraries (0.6.0) give the height of each level's floor (`floors`) and the spot a
+  copy stands on (`ground_point`).
 - **Move floor plans between world sets** (issue #86, phase 4): **Import…** in the Floor plans section
   copies a plan, with its levels, heights, labels, props and tilesets, from another world set or a
   `.mapset` file. **Export…** in a plan's menu saves it as a small `.mapset` file of its own. When
@@ -53,6 +61,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   map's line shows only inside its own map's area.
 
 ### Fixed
+- **Headroom shading drifted off the map**: panning moved it twice as far as the map, so it only
+  lined up until you panned or zoomed. It now stays on its cells.
 - **Merged tiles stay after an import** (issue #86): importing a map with **Merge** while another map
   using that tileset was open lost the added tiles when the open map was saved. Importing a map again
   after its tileset had grown by a merge could also mix up tiles of two tilesets.

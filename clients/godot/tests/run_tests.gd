@@ -279,7 +279,9 @@ func _run_floor_plans(ws: WorldSetCoords, expected: Dictionary) -> void:
 		var levels := []
 		for z in plan.levels:
 			levels.append([float(z), plan.levels[z]])
-		_check(plan.type == want["type"] and _same(levels, want["levels"]), "floor plan %s: got %s" % [want["name"], str(plan)])
+		for h in want["heights"]:
+			_pair([plan.heights[int(h[0])], plan.floors[int(h[0])]], [h[1], h[2]], "heights of %s level %d" % [want["name"], h[0]])
+		_check(plan.story == want["story"] and plan.type == want["type"] and _same(levels, want["levels"]), "floor plan %s: got %s" % [want["name"], str(plan)])
 		_check(_same(plan.outline, want["outline"]), "outline of %s: got %s" % [want["name"], str(plan.outline)])
 	names.sort()
 	_check(Array(ws.floor_plans()) == names, "floor_plans: got %s" % str(ws.floor_plans()))
@@ -313,6 +315,7 @@ func _run_floor_plans(ws: WorldSetCoords, expected: Dictionary) -> void:
 			_check(absf(g.rotation - float(w["rotation"])) <= TOL, "%s rotation %s" % [what, str(g.rotation)])
 			_pair([g.x, g.y], w["pixel"], what + " pixel")
 			_spot(g.world, w["world"], what + " world")
+			_spot(ws.ground_point(g), w["groundPoint"], what + " ground_point")
 			for s in w["spots"]:
 				_spot(ws.plan_to_world(g, s["plan"][0], s["plan"][1]), s["world"], "%s plan_to_world %s" % [what, s["plan"]])
 				if s["world"] != null:

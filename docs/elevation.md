@@ -374,6 +374,10 @@ over a spot, and so the **headroom** (ceiling less floor), is the lower of:
 
 With neither there is no ceiling: open sky.
 
+**Buildings** placed from [floor plans](floorplans.md#heights-and-headroom) have a headroom of their
+own inside, from their levels. A floor plan's levels are stacked by their heights, with a roof over the
+top one.
+
 **Floor thickness** is set for the whole world set in **File → World Sets…** (0.3 m unless set).
 A map's own, in its Ceiling mode panel, overrides it: it's the thickness under that map's floor.
 

@@ -8,9 +8,10 @@ import { resolveUnits } from '../data/mapScales';
 import { formatHeight, hasHeightsProperty, patchRange } from '../utils/heightGrid';
 import { defaultStreamSamples } from '../utils/flow';
 import { shownLines } from '../utils/lines';
-import { mapHeadroomCm } from '../utils/ceilings';
+import { mapHeadroomCm, usualHeadroomCm } from '../utils/ceilings';
 import { readRegions } from '../utils/regions';
 import { shownGhostRegions } from '../utils/crossScaleRegions';
+import { useCeilingContext } from './useCeilings';
 import { useGhostLines, useGhostRegions, useGhostShapes } from './useAcrossMaps';
 
 /** The Flow view's stream detail: fewer (only big streams) to more. */
@@ -117,6 +118,7 @@ export const ShowPanel: React.FC = () => {
   const view = useViewStore();
   const surface = useWorldSurfaceStore();
   const terrainChecks = useTerrainCheckStore();
+  const ceilingCtx = useCeilingContext();
   const otherLines = useGhostLines();
   const otherRegions = useGhostRegions();
   const otherShapes = useGhostShapes().filter((g) => !g.covers); // those that are drawn
@@ -141,11 +143,23 @@ export const ShowPanel: React.FC = () => {
   const shapesNote = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'shape' : 'shapes'}`;
   const regionsNote = (n: number) => `${n} ${n === 1 ? 'region' : 'regions'}`;
   const range = heights ? patchRange(heights) : null;
-  const headroomOwn = mapHeadroomCm(mapData);
+  const headroomOwn = usualHeadroomCm(mapData, ceilingCtx);
   const regionCount = readRegions(mapData).length;
   const count = (n: number) => `${n} here`;
   const lines = (n: number) => `${n} ${n === 1 ? 'line' : 'lines'}`;
   const belowRows = [view.showFootprints, view.showLinesBelow, view.showRegionsBelow, view.showShapesBelow, ...(heights && childNames.length ? [view.showChildHeights] : []), ...(checkedChildren.length ? [view.showTerrainChecks] : [])];
+
+  // Floor plan levels and maps with buildings have headroom without elevation of their own
+  const headroomRow = (
+    <ShowRow
+      icon="↕" name="Headroom"
+      note={headroomOwn !== null ? `differs from ${formatHeight(headroomOwn, units)}` : 'under a ceiling'}
+      title={headroomOwn !== null
+        ? `Shade where the headroom isn't ${mapHeadroomCm(mapData) === null ? 'this level\'s usual' : 'this map\'s own'} ${formatHeight(headroomOwn, units)}: orange lower (a floor above, a low passage), blue higher (a tall hall)`
+        : 'Shade where there is a ceiling (a floor above, the ground, a ceiling shape, inside a building). Set a headroom for this map in the Height tool\'s Ceiling mode.'}
+      checked={elevationView.headroom} onChange={(v) => setElevationView({ headroom: v })}
+    />
+  );
 
   return (
     <div className="show-panel">
@@ -197,21 +211,17 @@ export const ShowPanel: React.FC = () => {
               checked={elevationView.flow} onChange={(v) => setElevationView({ flow: v })}
             />
             {elevationView.flow && <StreamSlider />}
-            <ShowRow
-              icon="↕" name="Headroom"
-              note={headroomOwn !== null ? `differs from ${formatHeight(headroomOwn, units)}` : 'under a ceiling'}
-              title={headroomOwn !== null
-                ? `Shade where the headroom isn't this map's own ${formatHeight(headroomOwn, units)}: orange lower (a floor above, a low passage), blue higher (a tall hall)`
-                : 'Shade where there is a ceiling (a floor above, the ground, a ceiling shape). Set a headroom for this map in the Height tool\'s Ceiling mode.'}
-              checked={elevationView.headroom} onChange={(v) => setElevationView({ headroom: v })}
-            />
+            {headroomRow}
           </>
         ) : (
-          <div className="panel-empty" style={{ padding: '6px 8px' }}>
-            {hasHeightsProperty(mapData)
-              ? 'Loading elevation…'
-              : 'No elevation on this map. The Height tool adds it; then its overlay, water and flow show here.'}
-          </div>
+          <>
+            <div className="panel-empty" style={{ padding: '6px 8px' }}>
+              {hasHeightsProperty(mapData)
+                ? 'Loading elevation…'
+                : 'No elevation on this map. The Height tool adds it; then its overlay, water and flow show here.'}
+            </div>
+            {(ceilingCtx.level || ceilingCtx.buildings) && headroomRow}
+          </>
         )}
       </ShowGroup>
 

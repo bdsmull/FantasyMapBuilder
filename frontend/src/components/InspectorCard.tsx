@@ -16,7 +16,7 @@ import { FLOORPLAN_PROPERTY } from '../utils/planCopies';
 import type { ChildRect } from '../utils/worldSetUtils';
 import { waterAt } from '../utils/water';
 import { useWaterView } from './useWaterView';
-import { ceilingAtPixel, describeCeiling, readCeilings } from '../utils/ceilings';
+import { buildingAt, ceilingAtPixel, describeCeiling, openSkyShown, readCeilings } from '../utils/ceilings';
 import { useCeilingContext } from './useCeilings';
 import { useAncestorFrames, useWorldFrame } from './useWorldFrame';
 import { regionsAt } from '../utils/regions';
@@ -177,17 +177,31 @@ export const InspectorCard: React.FC<Props> = ({ footprints, onOpenMap, placing 
         </div>
       )}
 
-      {heights && info && (() => {
+      {info && (() => {
+        // A floor plan's level, and the building the point is in (#86): how high their floors are
+        const base = ceilingCtx.level?.baseCm, inside = buildingAt(ceilingCtx, inspected.x, inspected.y);
+        if (base === undefined && !inside) return null;
+        return (
+          <div style={_section}>
+            <div style={_label}>{inside ? 'Building' : 'Level'}</div>
+            {inside
+              ? <>{inside.building.name}<span style={{ color: '#888' }}> · {heights ? `ground floor on ${formatHeight(heightAt(mapData, heights, inside.building.centre.x, inside.building.centre.y), units)}` : 'ground floor on the ground here'}</span></>
+              : base === 0 ? 'Floor on the ground' : `Floor ${formatHeight(Math.abs(base!), units)} ${base! < 0 ? 'under' : 'above'} the ground`}
+          </div>
+        );
+      })()}
+
+      {info && (() => {
         // Ceiling (#45): only where there is one, or on levels off the ground
         const ceiling = ceilingAtPixel(mapData, heights, ceilingCtx, readCeilings(mapData), inspected.x, inspected.y);
-        if (!ceiling && ceilingCtx.z === 0) return null;
+        if (!ceiling && !openSkyShown(ceilingCtx, heights)) return null;
         return (
           <div style={_section}>
             <div style={_label}>Ceiling</div>
             {ceiling ? (
               <>
                 {formatHeight(ceiling.headroomCm, units)} headroom
-                <span style={{ color: '#888' }}> · ceiling {formatHeight(ceiling.cm, units)} · {describeCeiling(ceiling)}</span>
+                <span style={{ color: '#888' }}> · ceiling {formatHeight(ceiling.cm, units)}{ceilingCtx.level || !heights ? ' above the ground' : ''} · {describeCeiling(ceiling)}</span>
               </>
             ) : <span style={{ color: '#888' }}>Open sky</span>}
           </div>

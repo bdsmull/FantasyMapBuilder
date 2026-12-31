@@ -2,13 +2,16 @@
   "name": "Great Hall",
   "version": 1,
   "type": "inn",
+  "storyM": 3.5,
   "levels": [
     {
       "z": -1,
+      "heightM": 2.4,
       "label": "Cellar"
     },
     {
       "z": 0,
+      "heightM": 4.2,
       "label": "Ground"
     },
     {

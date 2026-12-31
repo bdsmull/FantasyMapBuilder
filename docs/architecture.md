@@ -82,7 +82,7 @@ FantasyMapBuilder/
 │   │                            # line (roads, rivers), point, region, shape; shapeEditor (closed shapes)
 │   ├── utils/                   # heightGrid, heightBrush, terrainHeights, heightGeneration,
 │   │                            # spotHeights, contours, surfaceFit, water, flow, carve, elevationFit,
-│   │                            # worldSurface, worldHeights, worldSetUtils, worldWrap, ceilings, regions, shapes, locations, locationChoice, toolLayers, heightmap, floorPlans, planCopies, planCoords, floorPlanLibrary, planCopies, blankMap,
+│   │                            # worldSurface, worldHeights, worldSetUtils, worldWrap, ceilings, regions, shapes, locations, locationChoice, toolLayers, heightmap, floorPlans, planCopies, planCoords, planCeilings, floorPlanLibrary, planCopies, blankMap,
 │   │                            # lines, crossScale (placing related maps and what's on them; crossScaleLines, crossScaleAreas,
 │   │                            # crossScaleRegions and crossScaleShapes build on it), terrainMismatch, terrainFill, inspect, importPlan, navigation, …
 │   ├── components/              # MapCanvas, LayerPanel + ShowPanel (left), ToolPanel (right:

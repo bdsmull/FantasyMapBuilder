@@ -70,6 +70,16 @@ export function worldToPlan(copy: PlacedCopy, x: number, y: number, circumferenc
   return [copy.mirror ? -e : e, dx * s + dy * c];
 }
 
+/**
+ * Where the ground a copy stands on is read: the middle of its outline's largest piece (of its own
+ * corners when the plan is missing), in world meters. The levels are stacked from there (planCeilings.ts).
+ */
+export function copyGroundPoint(copy: PlacedCopy, plan: FloorPlan | undefined): PlanPoint | null {
+  const ring = plan && hasOutline(plan) ? plan.outline![0].outer : copy.corners;
+  const middle = (i: 0 | 1) => (Math.min(...ring.map((p) => p[i])) + Math.max(...ring.map((p) => p[i]))) / 2;
+  return planToWorld(copy, middle(0), middle(1));
+}
+
 /** A direction on the plan (degrees clockwise from north), as it is in the world. */
 export const facingInWorld = (copy: PlacedCopy, facing: number): number => normalFacing((copy.mirror ? -facing : facing) + copy.rotation);
 

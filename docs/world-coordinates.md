@@ -296,6 +296,13 @@ smallest first; equal areas keep drawing order. If the plan is missing or has no
 object's own corners: `east = x / ppm` (negated if `mirror`), `north = −y / ppm`, with `ppm` the map's
 pixels per meter (the mean of its cell-space pitch in x and y, divided by the cell size).
 
+**Heights.** Level 0's floor stands on the ground at the copy's *ground point*: the middle (of the
+bounding box) of its outline's first piece, or of the object's own corners if the plan is missing,
+converted to the world. A level's *height*, from its floor to the next one's, is its `heightM`, else the
+plan's `storyM`, else 3 m. Level `z`'s floor is then the heights of levels 0 to `z − 1` above the
+ground, or for a cellar those of levels `z` to −1 below it. A level's own [heights](file-format.md#floor-plans), if any, are added
+to its floor.
+
 **A copy's seed** is the text `<map>#<object id>`, e.g. `nauram-town#12`. It stays the same when other
 copies are added, moved or removed, so a house seeded with it keeps its furnishing.
 
@@ -381,10 +388,11 @@ For [floor plans](#9-floor-plans):
 | Method | Gives |
 |---|---|
 | `floor_plans` | The library's plans, by name (Python: a property) |
-| `floor_plan(name)` | A plan: `type`, `levels` (z → label) and `outline` in plan meters |
+| `floor_plan(name)` | A plan: `type`, `levels` (z → label), `heights` (z → meters to the next floor), `floors` (z → the floor's meters above the ground), `story` and `outline` in plan meters |
 | `level_name(plan, z)` | A level's name, `House A@0`. Everything that takes a map's name takes a level's too: `cell_size`, `locations`, `choose_locations`, `map_data`… but a level has no world position |
 | `copies(map)` | A map's copies: `id`, `layer`, `name` (the building's own, or empty), `plan`, `x`, `y`, `world`, `mirror`, `rotation`, `seed` and `properties` |
 | `copies_at(map, x, y)` | The copies a world point is in, each with its `copy` and the `plan_point` there |
+| `ground_point(copy)` | The world point whose ground the copy stands on. The libraries don't read a map's own heights: ask your game's terrain |
 | `plan_to_world(copy, east, north)`, `world_to_plan(copy, x, y)` | Between a plan and the world, for one copy |
 | `cell_to_plan`, `pixel_to_plan`, `plan_to_cell`, `plan_to_pixel` | Between a level's cells or pixels and plan meters |
 | `place_locations(copy, locations)` | A level's prop locations with `world` and `facing` as they are for that copy |

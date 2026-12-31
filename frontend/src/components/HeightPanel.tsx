@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useMapStore } from '../store/mapStore';
 import { useWorldSetStore } from '../store/worldSetStore';
+import { parseLevelMapName } from '../utils/floorPlans';
 import { resolveUnits } from '../data/mapScales';
 import { createPatch, formatHeight, hasHeightsProperty, parseHeightToCm } from '../utils/heightGrid';
 import { HeightBrushControls } from './HeightBrushControls';
@@ -146,6 +147,11 @@ export const HeightPanel: React.FC = () => {
         <div style={{ color: '#888', fontSize: 12, marginBottom: 6 }}>
           This map has no elevation yet. Add a height surface to shape the ground, and for lakes, the sea and flow.
         </div>
+        {parseLevelMapName(mapName) && (
+          <div style={{ color: '#888', fontSize: 12, marginBottom: 6 }}>
+            On a floor plan, 0 is this level's own floor: use heights for steps and slopes, not to raise the level. Its height above the ground comes from the levels' heights, in the plan's Edit… dialog.
+          </div>
+        )}
         {!adding ? (
           <button className="btn-secondary" onClick={() => setAdding(true)} title="Give this map a height surface">
             Add elevation…

@@ -15,7 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   follows its hexes, which keep their shape on square and hex maps alike, and everything else works as
   for square plans: levels, headroom, mirroring, copies and the client libraries.
 - **Open ceilings**: a shape of type **ceiling (open)** takes the roof off a patio, porch or courtyard.
-  Where a higher level hangs over it, that level's floor is still its ceiling.
+  Where a higher level hangs over it, that level's floor is still its ceiling, and in a building placed in a
+  cave, so is the cave's.
 - **Mirrored floor plans open mirrored** (issue #108): a plan opened from a mirrored copy is shown
   the way that building is on the map, so left is left on both. It's edited as usual, with names
   and icons readable, and the saved plan isn't flipped. **Show mirrored** in the Shapes panel

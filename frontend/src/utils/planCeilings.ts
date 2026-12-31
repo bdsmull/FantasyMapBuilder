@@ -17,7 +17,7 @@ import type { FloorPlan } from '../types/floorPlan';
 import type { TmjMap } from '../types/tmj';
 import { isObjectLayer } from '../types/tmj';
 import type { HeightPatch } from './heightGrid';
-import { NO_CEILING_CONTEXT, ceilingAtPixel, cellFilled, headroomUnder, readCeilings, usualSlabCm } from './ceilings';
+import { NO_CEILING_CONTEXT, ceilingAtPixel, cellFilled, floorAt, headroomUnder, readCeilings, usualSlabCm } from './ceilings';
 import type { Building, CeilingContext } from './ceilings';
 import { levelTitle } from './floorPlans';
 import { planToLevel, planUnit } from './planCoords';
@@ -115,7 +115,7 @@ export function buildingsOn(map: TmjMap, ppm: number, plans: Map<string, { plan:
           const across = (dx * c + dy * s) / ppm, down = (dy * c - dx * s) / ppm; // turned back, in meters
           const p = planToLevel(level, copy.mirror ? -across : across, -down);
           if (!cellFilled(level.map, p.x, p.y)) continue;
-          return { ceiling: ceilingAtPixel(level.map, level.patch, ctx, areas, p.x, p.y) };
+          return { floorCm: floorAt(level.map, level.patch, ctx, p.x, p.y)!, ceiling: ceilingAtPixel(level.map, level.patch, ctx, areas, p.x, p.y) };
         }
         return undefined;
       },

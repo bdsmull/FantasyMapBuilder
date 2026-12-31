@@ -278,6 +278,8 @@ A tileset can grow after a map using it was saved: an import merged tiles into i
 Tiled. If it then needs more GIDs than there are before the next tileset's `firstgid`, opening the map
 moves the later tilesets up and renumbers the cells painted with them. The map looks the same, and the
 added tiles can be painted. The file changes the next time you save the map.
+A map from Tiled with encoded or chunked tile layers is left as it is: in Tiled, set the map's
+**Tile Layer Format** to CSV and turn off **Infinite** first.
 
 For a sprite sheet, a tile's position follows from its local ID:
 

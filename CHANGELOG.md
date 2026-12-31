@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Z level where you make and edit maps**: **New Map…** sets it once **Place under** names a map, and
+  **Map Properties…** changes it later. In the hierarchy panel's menu it's under **Parent, position and Z
+  level…** (was **Change parent**).
 - **Mirrored floor plans open mirrored** (issue #108): a plan opened from a mirrored copy is shown
   the way that building is on the map, so left is left on both. It's edited as usual, with names
   and icons readable, and the saved plan isn't flipped. **Show mirrored** in the Shapes panel
@@ -61,6 +64,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   map's line shows only inside its own map's area.
 
 ### Fixed
+- **A Z level below 0 can be typed**: the minus sign used to turn into 0. There are also − and + buttons,
+  for tablets.
+- **New maps above or below ground start empty**, not with the terrain of the ground they're over or under.
 - **Headroom shading drifted off the map**: panning moved it twice as far as the map, so it only
   lined up until you panned or zoomed. It now stays on its cells.
 - **Merged tiles stay after an import** (issue #86): importing a map with **Merge** while another map

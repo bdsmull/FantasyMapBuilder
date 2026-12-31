@@ -11,6 +11,7 @@ import { blankMap } from '../../utils/blankMap';
 import { closeOnBackdrop } from '../../utils/backdrop';
 import { childNodeAt, finerScale, viewCentre, withParentTerrain } from '../../utils/newMapPlacement';
 import type { WorldSetNode } from '../../types/worldSet';
+import { ZLevelRows } from '../ZLevelRows';
 
 interface Props {
   onClose: () => void;
@@ -59,6 +60,8 @@ export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated, placeUnder }
     if (placeUnder) return placeUnder.parent;
     return openSet === activeWorldSetName && nodes.some((n) => n.mapName === openName) ? openName : '';
   });
+  const [z, setZ] = useState(0);
+  const [zLabel, setZLabel] = useState('');
   const [parentData, setParentData] = useState<TmjMap | null>(null);
   const [scaleChosen, setScaleChosen] = useState(false);
   const placing = !!parent && targetWorldSet === activeWorldSetName;
@@ -125,7 +128,7 @@ export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated, placeUnder }
       const canvas = typeof document !== 'undefined' ? document.querySelector('.canvas-area canvas') : null;
       if (!at && open.mapName === parent && canvas) at = viewCentre(open.zoom, open.pan, { width: canvas.clientWidth, height: canvas.clientHeight });
       const childMPU = resolveMetersPerUnit(mapData, wsUnits), parentMPU = resolveMetersPerUnit(parentData, wsUnits);
-      node = childNodeAt(name.trim(), mapData, childMPU, parent, parentData, parentMPU, at);
+      node = childNodeAt(name.trim(), mapData, childMPU, parent, parentData, parentMPU, at, { z, zLabel: zLabel.trim() || null });
       mapData = withParentTerrain(mapData, childMPU, node, parentData, parentMPU);
     }
 
@@ -209,6 +212,7 @@ export const NewMapDialog: React.FC<Props> = ({ onClose, onCreated, placeUnder }
             </select>
           </div>
         )}
+        {placing && !onCreated && <ZLevelRows z={z} label={zLabel} onZ={setZ} onLabel={setZLabel} />}
 
         <div className="dialog-row">
           <label>Units</label>

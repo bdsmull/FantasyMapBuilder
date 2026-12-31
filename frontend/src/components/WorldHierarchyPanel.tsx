@@ -331,7 +331,7 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, col
         >
           <li role="menuitem" onClick={() => { setContextMenu(null); onNewMap?.(contextMenu.mapName); }}>New map under this…</li>
           <li role="menuitem" onClick={() => handleAddChild(contextMenu.mapName)}>Place a map under this…</li>
-          <li role="menuitem" onClick={() => handleChangeParent(contextMenu.mapName)}>Change parent</li>
+          <li role="menuitem" onClick={() => handleChangeParent(contextMenu.mapName)}>Parent, position and Z level…</li>
           <li role="menuitem" className="danger" onClick={() => handleRemove(contextMenu.mapName)}>
             Remove from world set
           </li>

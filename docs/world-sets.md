@@ -51,7 +51,7 @@ footprint shows as a placeholder) and can't use generation.
     **Import map…** and **Remove**.
   - **Delete** moves the folder to the data folder's `.trash`, where it can be recovered by hand.
 - The **hierarchy panel** shows the active world set as a tree. Click a map to open it.
-  Right-click a map for **New map under this…**, **Place a map under this…**, **Change parent** and
+  Right-click a map for **New map under this…**, **Place a map under this…**, **Parent, position and Z level…** and
   **Remove from world set**. On a touch screen, press and hold the map, or tap its **⋯** button.
 - A map can exist in the world set's folder without being placed in the hierarchy ("unplaced");
   that's useful for drafts and imported maps.
@@ -66,7 +66,9 @@ footprint shows as a placeholder) and can't use generation.
 - With **Inspect** (`I`), tap or click the spot: the card has **New map here…** (handiest on a tablet).
 - In the hierarchy panel, **New map under this…** on the parent: in the middle of the view when it's open.
 
-The new map starts with its parent's terrain (see [Starting from the parent's terrain](#starting-from-the-parents-terrain)) and
+For a cellar, a cave or an upper floor, set its **Z level** in the dialog (see [Z levels](#z-levels)).
+
+The new map starts with its parent's terrain, if it's on the ground (see [Starting from the parent's terrain](#starting-from-the-parents-terrain)) and
 opens; the status bar's **↑** link goes back to the parent. Move it later as below.
 
 **A map that already exists:**
@@ -89,9 +91,13 @@ A map with no terrain yet (a new one, say) starts with its parent's: see
 Maps on the same spot at different heights, such as a building's floors or a cave under a
 town, share a parent and anchor but have different **Z levels** (0 = ground; +1, +2 … floors;
 −1 … below ground), each with an optional label like "Second Floor". Elevation and roads
-assemble only the ground level (Z = 0). Each level's heights are its floor, and the floor of
+assemble only the ground level (Z = 0), and only a map on the ground starts with its parent's terrain. Each level's heights are its floor, and the floor of
 the level above (or the ground, below ground) is its ceiling: see
 [Ceilings](elevation.md#ceilings).
+
+Set the Z level and label when you make the map (**File → New Map…**, once **Place under** names a map).
+To change them later, open the map and choose **File → Map Properties…**, or right-click it in the
+hierarchy panel → **Parent, position and Z level…**. Type the level or use **−** and **+**.
 
 ---
 
@@ -205,7 +211,7 @@ parent once the child is saved and the parent is opened.
 
 A child map can start from its parent's terrain, to paint the detail into:
 
-- **Automatically:** when a map with no tiles at all is added under a parent, each of its cells
+- **Automatically:** when a map with no tiles at all is added under a parent, on the ground (Z = 0), each of its cells
   gets the terrain of the parent cell under the cell's centre. Each parent cell becomes a patch of
   child cells (about 5 × 5 hexes for a continent map on a world map). The filled map is saved
   with the world set. If the map is open in the editor at the time, the fill is one undo step

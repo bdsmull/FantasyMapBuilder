@@ -4,6 +4,7 @@ import { useMapStore } from '../../store/mapStore';
 import { activateWorldSet, navigateToMap, openWorldSet } from '../../utils/navigation';
 import { ImportDialog } from './ImportDialog';
 import { NewMapDialog } from './NewMapDialog';
+import { ZLevelRows } from '../ZLevelRows';
 import {
   listWorldSets,
   saveWorldSet as apiSaveWorldSet,
@@ -458,13 +459,13 @@ export const WorldSetDialog: React.FC<Props> = ({
           z,
           zLabel: zLabel.trim() || null,
         };
-        // A blank map added under a parent starts with the parent's terrain (the open
+        // A blank map added on the ground under a parent starts with the parent's terrain (the open
         // map as the editor has it, unsaved strokes included)
         const editor = useMapStore.getState();
         const isOpen = editor.mapName === mapName && editor.mapWorldSet === activeWorldSetName && !!editor.mapData;
         const target = isOpen ? editor.mapData! : finalMapData;
         let fill: TerrainFill['changes'] = [];
-        if (parentData && parentMPU && childMPU && node.parentAnchor && isBlank(target)) {
+        if (parentData && parentMPU && childMPU && node.parentAnchor && z === 0 && isBlank(target)) {
           fill = fillFromParent(
             parentData, target,
             childToParent(target, childMPU, parentData, parentMPU, node.parentAnchor, null),
@@ -815,26 +816,7 @@ export const WorldSetDialog: React.FC<Props> = ({
               </>
             )}
 
-            <div className="dialog-row">
-              <label>Z level</label>
-              <input
-                type="number"
-                value={z}
-                onChange={(e) => setZ(Number(e.target.value))}
-                disabled={loading}
-              />
-            </div>
-
-            <div className="dialog-row">
-              <label>Z label</label>
-              <input
-                type="text"
-                value={zLabel}
-                onChange={(e) => setZLabel(e.target.value)}
-                placeholder="(optional)"
-                disabled={loading}
-              />
-            </div>
+            <ZLevelRows z={z} label={zLabel} onZ={setZ} onLabel={setZLabel} disabled={loading} />
 
             {warnings.length > 0 && (
               <div className="dialog-warn">

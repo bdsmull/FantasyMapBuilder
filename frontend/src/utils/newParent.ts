@@ -28,10 +28,10 @@ export function placeOnNewParent(
   name: string, parentName: string, nodes: WorldSetNode[], lookup: (name: string) => WorldMapSource | undefined,
 ): NewParentPlace {
   const child = lookup(name), parent = lookup(parentName);
-  if (!child) return { problem: `"${name}" has no scale` };
-  if (!parent) return { problem: `"${parentName}" has no scale` };
+  if (!child) return { problem: `"${name}" has no scale, or its file can't be read` };
+  if (!parent) return { problem: `"${parentName}" has no scale, or its file can't be read` };
   const from = mapFrame(name, nodes, lookup), to = mapFrame(parentName, nodes, lookup);
-  if (!from || !to) return { problem: `a map above "${from ? parentName : name}" has no scale` };
+  if (!from || !to) return { problem: `a map above "${from ? parentName : name}" has no scale, or its file can't be read` };
   if (from.root !== to.root) return { problem: `"${parentName}" isn't part of the same world` };
   const middle = cellToPixel(child.map, child.map.width / 2, child.map.height / 2);
   const world = pixelToWorld(from, child.map, middle.x, middle.y);

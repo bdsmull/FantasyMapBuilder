@@ -91,7 +91,7 @@ A map with no terrain yet (a new one, say) starts with its parent's: see
 Right-click the map in the hierarchy panel → **Parent, position and Z level…**. When you choose another
 **Parent**, the form fills in the position that keeps the map where it is in the world, down to the part
 of a cell, and the maps below come along. You can still change it before saving. If its place can't be
-kept, because the new parent doesn't cover it, isn't part of the same world, or a map has no scale, the
+kept, because the new parent doesn't cover it, isn't part of the same world, or a map has no scale or can't be read, the
 form says so and starts from the middle of the new parent. A map can't go under one below it, so those
 aren't in the list.
 

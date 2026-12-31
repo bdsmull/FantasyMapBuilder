@@ -42,11 +42,11 @@ describe('a placed map given another parent', () => {
   it('says why it can’t', () => {
     expect(move('town', 'isles')).toEqual({ problem: '"isles" doesn\'t cover that spot' });
     expect(move('town', 'moon')).toEqual({ problem: '"moon" isn\'t part of the same world' });
-    expect(move('town', 'blank')).toEqual({ problem: '"blank" has no scale' });
-    expect(move('blank', 'kingdom')).toEqual({ problem: '"blank" has no scale' });
+    expect(move('town', 'blank')).toEqual({ problem: '"blank" has no scale, or its file can\'t be read' });
+    expect(move('blank', 'kingdom')).toEqual({ problem: '"blank" has no scale, or its file can\'t be read' });
     MAPS.hut = map(5, 5, 1);
-    expect(move('hut', 'town')).toEqual({ problem: 'a map above "hut" has no scale' });
-    expect(move('town', 'hut')).toEqual({ problem: 'a map above "hut" has no scale' });
+    expect(move('hut', 'town')).toEqual({ problem: 'a map above "hut" has no scale, or its file can\'t be read' });
+    expect(move('town', 'hut')).toEqual({ problem: 'a map above "hut" has no scale, or its file can\'t be read' });
   });
 
   it('finds its place across the seam of a wrapped world', () => {

@@ -86,6 +86,19 @@ The child is centred on its anchor cell. To put it at an exact spot, see below.
 A map with no terrain yet (a new one, say) starts with its parent's: see
 [Starting from the parent's terrain](#starting-from-the-parents-terrain).
 
+### Changing a map's parent, or removing it
+
+Right-click the map in the hierarchy panel → **Parent, position and Z level…**. When you choose another
+**Parent**, the form fills in the position that keeps the map where it is in the world, down to the part
+of a cell, and the maps below come along. You can still change it before saving. If its place can't be
+kept, because the new parent doesn't cover it, isn't part of the same world, or a map has no scale or can't be read, the
+form says so and starts from the middle of the new parent. A map can't go under one below it, so those
+aren't in the list.
+
+**Remove from world set** takes out the map **and every map below it**. If there are any, it lists them
+and asks first. The map files are kept, but where the maps were placed is lost. To keep the maps below,
+give them another parent first. **Remove** in the World Sets dialog does the same.
+
 ### Z levels
 
 Maps on the same spot at different heights, such as a building's floors or a cave under a

@@ -1,3 +1,14 @@
+import type { WorldSetNode } from '../types/worldSet';
+
+/** Every map below `mapName` in the hierarchy, nearest first. */
+export function mapsBelow(nodes: WorldSetNode[], mapName: string): string[] {
+  const found = [mapName];
+  for (let i = 0; i < found.length; i++) {
+    for (const n of nodes) if (n.parentMapName === found[i] && !found.includes(n.mapName)) found.push(n.mapName);
+  }
+  return found.slice(1);
+}
+
 export interface Footprint {
   colMin: number;
   colMax: number;

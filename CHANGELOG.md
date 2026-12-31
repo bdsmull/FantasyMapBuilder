@@ -8,6 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- **A map given another parent stays where it is in the world** (issue #116): the form works out its
+  position on the new parent. If it can't, because that parent doesn't cover the spot or a map has no scale,
+  it says so and starts from the middle.
+
+### Fixed
+- **Removing a map asks before taking the maps below it** (issue #116), and lists them. A map with none
+  below it is still removed right away.
+
 ---
 
 ## [2.6.0] - 2026-12-31

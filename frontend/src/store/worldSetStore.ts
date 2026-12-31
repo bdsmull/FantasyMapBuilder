@@ -21,6 +21,7 @@ import {
 } from '../api/client';
 import type { FloorPlan } from '../types/floorPlan';
 import type { PlanUses } from '../utils/planCopies';
+import { mapsBelow } from '../utils/worldSetUtils';
 
 // ---------------------------------------------------------------------------
 // Action result types
@@ -54,7 +55,7 @@ export interface WorldSetStore {
   addNode: (node: WorldSetNode) => AddNodeResult;
   /** Place a map somewhere else, under another parent too. The maps below it stay below it, as they are. */
   moveNode: (node: WorldSetNode) => AddNodeResult;
-  /** Take a map out of the world set, with every map below it. To change its parent, use moveNode. */
+  /** Take a map out of the world set, with every map below it. To change its parent, use moveNode; for the user, removeFromWorldSet (utils/removeMap.ts) asks first. */
   removeNode: (mapName: string) => void;
   updateNode: (
     mapName: string,
@@ -241,19 +242,7 @@ export const useWorldSetStore = create<WorldSetStore>((set, get) => ({
     if (!activeWorldSet) return;
     if (!activeWorldSet.nodes.some((n) => n.mapName === mapName)) return;
 
-    // BFS from mapName: collect the target plus every descendant (parentMapName chain).
-    const toRemove = new Set<string>([mapName]);
-    const queue: string[] = [mapName];
-    while (queue.length > 0) {
-      const current = queue.shift()!;
-      for (const n of activeWorldSet.nodes) {
-        if (n.parentMapName === current && !toRemove.has(n.mapName)) {
-          toRemove.add(n.mapName);
-          queue.push(n.mapName);
-        }
-      }
-    }
-
+    const toRemove = new Set([mapName, ...mapsBelow(activeWorldSet.nodes, mapName)]);
     set({
       activeWorldSet: {
         ...activeWorldSet,

@@ -23,6 +23,7 @@ import { WithRowMenu } from './RowMenu';
 import type { RowMenu } from './RowMenu';
 import { FloorPlansSection } from './FloorPlansSection';
 import { closeOnBackdrop } from '../utils/backdrop';
+import { removeFromWorldSet } from '../utils/removeMap';
 
 export interface OpenWorldSetDialogArgs {
   initialView?: 'list' | 'nodes' | 'configure';
@@ -50,8 +51,6 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, col
   const {
     activeWorldSetName,
     activeWorldSet,
-    removeNode,
-    saveWorldSet,
     rootNodes,
     childrenOf,
   } = useWorldSetStore();
@@ -166,14 +165,9 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, col
     onOpenWorldSetDialog({ initialView: 'configure', initialMapName: mapName });
   };
 
-  const handleRemove = async (mapName: string) => {
+  const handleRemove = (mapName: string) => {
     setContextMenu(null);
-    removeNode(mapName);
-    try {
-      await saveWorldSet();
-    } catch (e) {
-      console.error('Failed to save world set after remove', e);
-    }
+    void removeFromWorldSet(mapName);
   };
 
   const handleDirtyGuardSave = () => {

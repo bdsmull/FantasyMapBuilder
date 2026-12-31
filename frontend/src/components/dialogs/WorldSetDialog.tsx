@@ -5,6 +5,9 @@ import { activateWorldSet, navigateToMap, openWorldSet } from '../../utils/navig
 import { ImportDialog } from './ImportDialog';
 import { NewMapDialog } from './NewMapDialog';
 import { ZLevelRows } from '../ZLevelRows';
+import { removeFromWorldSet } from '../../utils/removeMap';
+import { placeOnNewParent, withMapsAbove } from '../../utils/newParent';
+import type { NewParentPlace } from '../../utils/newParent';
 import {
   listWorldSets,
   saveWorldSet as apiSaveWorldSet,
@@ -20,7 +23,7 @@ import {
   scaleLabel, resolveUnits, resolveMetersPerUnit, defaultScaleForShape,
 } from '../../data/mapScales';
 import type { UnitSystem } from '../../data/mapScales';
-import { childRect, detectRectOverlaps } from '../../utils/worldSetUtils';
+import { childRect, detectRectOverlaps, mapsBelow } from '../../utils/worldSetUtils';
 import type { RectNode } from '../../utils/worldSetUtils';
 import { wrapsX } from '../../utils/worldWrap';
 import { applyFill, fillFromParent, isBlank } from '../../utils/terrainFill';
@@ -92,6 +95,10 @@ export const WorldSetDialog: React.FC<Props> = ({
   const [zLabel, setZLabel] = useState('');
   const [chosenScale, setChosenScale] = useState(defaultScaleForShape('tile'));
   const [warnings, setWarnings] = useState<string[]>([]);
+  // Edit mode, with another parent chosen: where the map is on it now, or why that isn't known
+  const [newPlace, setNewPlace] = useState<NewParentPlace | null>(null);
+  const [placing, setPlacing] = useState(false);
+  const parentPick = useRef(0);
 
   const {
     activeWorldSetName,
@@ -99,7 +106,6 @@ export const WorldSetDialog: React.FC<Props> = ({
     addNode,
     moveNode,
     updateNode,
-    removeNode,
     setUnits,
     setFloorSlab,
     saveWorldSet,
@@ -146,6 +152,43 @@ export const WorldSetDialog: React.FC<Props> = ({
     // callers to pass a `key` prop to remount when reopening for a different node.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /** Choose a parent. A placed map given another one starts at the same place in the world on it. */
+  const handleParentChange = async (to: string | null) => {
+    const pick = ++parentPick.current;
+    setParentMapName(to);
+    setNewPlace(null);
+    setPlacing(false);
+    const nodes = activeWorldSet?.nodes ?? [];
+    const node = nodes.find((n) => n.mapName === initialMapName);
+    if (!node?.parentMapName || !to) return;
+    if (to === node.parentMapName) {
+      setAnchorCol(node.parentAnchor?.col ?? 0);
+      setAnchorRow(node.parentAnchor?.row ?? 0);
+      return;
+    }
+    setPlacing(true);
+    const maps = await readMaps(activeWorldSetName ?? '', withMapsAbove(nodes, [node.mapName, to]));
+    if (pick !== parentPick.current) return; // another parent was chosen meanwhile
+    const place = placeOnNewParent(node.mapName, to, nodes, (name) => {
+      const map = maps.get(name), mpu = map && resolveMetersPerUnit(map, worldSetUnits);
+      return map && mpu ? { map, mpu } : undefined;
+    });
+    const parent = maps.get(to);
+    const anchor = 'anchor' in place ? place.anchor : { col: Math.floor((parent?.width ?? 0) / 2), row: Math.floor((parent?.height ?? 0) / 2) };
+    setAnchorCol(anchor.col);
+    setAnchorRow(anchor.row);
+    setNewPlace(place);
+    setPlacing(false);
+  };
+
+  /** The fine position that goes with the form's anchor cell: the map's own on its parent, or the one worked out for a new one. */
+  const offsetOnParent = () => {
+    const existing = activeWorldSet?.nodes.find((n) => n.mapName === initialMapName);
+    const [anchor, offset] = existing?.parentMapName === parentMapName ? [existing.parentAnchor, existing.parentOffset]
+      : newPlace && 'anchor' in newPlace ? [newPlace.anchor, newPlace.offset] : [null, null];
+    return anchor?.col === anchorCol && anchor.row === anchorRow ? offset ?? null : null;
+  };
 
   /** Open a world set (its top map) and close the dialog. */
   const handleSelect = async (name: string) => {
@@ -289,14 +332,8 @@ export const WorldSetDialog: React.FC<Props> = ({
   const handleRemoveNode = async (mapName: string) => {
     setLoading(true);
     setError('');
-    try {
-      removeNode(mapName);
-      await saveWorldSet();
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setLoading(false);
-    }
+    await removeFromWorldSet(mapName);
+    setLoading(false);
   };
 
   const resetConfigureForm = () => {
@@ -330,6 +367,8 @@ export const WorldSetDialog: React.FC<Props> = ({
   };
 
   // Derived state — declared right above the return statement
+  /** The maps below the one being edited: none of them can be its parent. */
+  const below = initialMapName ? mapsBelow(activeWorldSet?.nodes ?? [], initialMapName) : [];
   const needsScale =
     !!selectedMapData && resolveMetersPerUnit(selectedMapData, worldSetUnits) == null;
 
@@ -381,9 +420,6 @@ export const WorldSetDialog: React.FC<Props> = ({
 
         // Overlap of real areas against existing siblings at same parent + same z.
         if (parentMPU && activeWorldSet) {
-          // A node keeps its fine position while its anchor cell stays the same
-          const existing = activeWorldSet.nodes.find((n) => n.mapName === mapName);
-          const sameCell = existing?.parentAnchor?.col === anchorCol && existing?.parentAnchor?.row === anchorRow;
           const candidate: RectNode = {
             mapName: mapName,
             z,
@@ -391,7 +427,7 @@ export const WorldSetDialog: React.FC<Props> = ({
               finalMapData.width, finalMapData.height,
               childMPU, parentMPU,
               { col: anchorCol, row: anchorRow },
-              sameCell ? existing?.parentOffset : null,
+              offsetOnParent(),
             ),
           };
           const siblings = activeWorldSet.nodes.filter(
@@ -428,10 +464,12 @@ export const WorldSetDialog: React.FC<Props> = ({
         }
         const parentChanged = existing.parentMapName !== parentMapName;
         if (parentChanged) {
+          const offset = parentMapName ? offsetOnParent() : null;
           const result = moveNode({
             mapName: initialMapName,
             parentMapName,
             parentAnchor: parentMapName ? { col: anchorCol, row: anchorRow } : null,
+            ...(offset ? { parentOffset: offset } : {}),
             z,
             zLabel: zLabel.trim() || null,
           });
@@ -780,12 +818,12 @@ export const WorldSetDialog: React.FC<Props> = ({
                 <label>Parent</label>
                 <select
                   value={parentMapName ?? ''}
-                  onChange={(e) => setParentMapName(e.target.value || null)}
+                  onChange={(e) => void handleParentChange(e.target.value || null)}
                   disabled={loading}
                 >
                   <option value="">None (root)</option>
                   {(activeWorldSet?.nodes ?? [])
-                    .filter((n) => n.mapName !== selectedMap)
+                    .filter((n) => n.mapName !== selectedMap && !below.includes(n.mapName))
                     .map((n) => (
                       <option key={n.mapName} value={n.mapName}>{n.mapName}</option>
                     ))}
@@ -815,6 +853,18 @@ export const WorldSetDialog: React.FC<Props> = ({
                 </div>
               </>
             )}
+
+            {newPlace && ('problem' in newPlace ? (
+              <div className="dialog-warn" style={{ maxWidth: 380, margin: '0 0 10px' }}>
+                <p>Its place in the world can't be kept: {newPlace.problem}. Choose a position; it's in the middle of the new parent for now.</p>
+              </div>
+            ) : (
+              <p style={{ color: '#888', fontSize: 12, maxWidth: 380 }}>
+                {newPlace.anchor.col === anchorCol && newPlace.anchor.row === anchorRow
+                  ? 'This is where the map is in the world now, so it stays there.'
+                  : `To keep the map where it is in the world, use column ${newPlace.anchor.col}, row ${newPlace.anchor.row}.`}
+              </p>
+            ))}
 
             <ZLevelRows z={z} label={zLabel} onZ={setZ} onLabel={setZLabel} disabled={loading} />
 
@@ -850,7 +900,7 @@ export const WorldSetDialog: React.FC<Props> = ({
               <button
                 className="btn-primary"
                 onClick={handleAddNode}
-                disabled={!selectedMap || loading}
+                disabled={!selectedMap || loading || placing}
               >
                 {loading ? 'Saving…' : (initialMapName ? 'Save' : 'Add')}
               </button>

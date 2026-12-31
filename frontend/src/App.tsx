@@ -28,7 +28,6 @@ import { useWorldSetStore } from './store/worldSetStore';
 import { useViewStore } from './store/viewStore';
 import { lineToolKey } from './tools/lineTool';
 import { contourKey } from './tools/contourMode';
-import { ceilingKey } from './tools/ceilingMode';
 import { regionKey } from './tools/regionTool';
 import { shapeKey } from './tools/shapeTool';
 import { waterKey } from './tools/waterMode';
@@ -116,7 +115,6 @@ export const App: React.FC = () => {
       const view = useViewStore.getState();
       if (state.selectedTool === 'roads' && lineToolKey(e.key, state, 'road')) { e.preventDefault(); return; }
       if (state.selectedTool === 'height' && state.heightBrush.mode === 'contour' && contourKey(e.key, state)) { e.preventDefault(); return; }
-      if (state.selectedTool === 'height' && state.heightBrush.mode === 'ceiling' && ceilingKey(e.key, state)) { e.preventDefault(); return; }
       if (state.selectedTool === 'point' && pointKey(e.key, state)) { e.preventDefault(); return; }
       if (state.selectedTool === 'regions' && regionKey(e.key, state)) { e.preventDefault(); return; }
       if (state.selectedTool === 'shapes' && shapeKey(e.key, state)) { e.preventDefault(); return; }

@@ -669,7 +669,7 @@ export const WorldSetDialog: React.FC<Props> = ({
                 }}
                 commit="change"
                 width={60}
-                title={`Between Z levels: a level's ceiling is the floor above less this. Maps can set their own (Height tool, Ceiling mode). Blank: ${formatHeight(DEFAULT_SLAB_CM, worldSetUnits)}.`}
+                title={`Between Z levels: a level's ceiling is the floor above less this. Maps and floor plan levels can set their own (Height tool, Ceiling). Blank: ${formatHeight(DEFAULT_SLAB_CM, worldSetUnits)}.`}
                 onChange={(v) => handleFloorSlabChange(v === 'unset' ? null : v / 100)}
               />
               {activeWorldSet?.floorSlabM === undefined && (

@@ -13,7 +13,7 @@ import {
 import type { LevelMoves } from '../api/client';
 import { HEIGHTS_PROPERTY, heightsPropertyValue } from './heightGrid';
 import type { TmjMap } from '../types/tmj';
-import type { FloorPlan } from '../types/floorPlan';
+import type { FloorPlan, FloorPlanLevel } from '../types/floorPlan';
 import { isObjectLayer } from '../types/tmj';
 import { levelMapName, parseLevelMapName } from './floorPlans';
 import { copyProperties, planOf, readCopy } from './planCopies';
@@ -59,8 +59,8 @@ export async function addLevel(planName: string, nextTo: number, side: 'above' |
   return levelMapName(planName, z);
 }
 
-/** Change a plan's name, type, story height (meters; undefined: the default), and its levels' labels and own heights (meters). A new name renames its folder. */
-export async function editFloorPlan(planName: string, changes: { name: string; type: string; storyM?: number; labels: Record<number, string>; heights?: Record<number, number | undefined> }): Promise<void> {
+/** Change a plan's name, type, story height (meters; undefined: the default), and its levels' labels, own heights and floor thicknesses (meters). A new name renames its folder. */
+export async function editFloorPlan(planName: string, changes: { name: string; type: string; storyM?: number; labels: Record<number, string>; heights?: Record<number, number | undefined>; slabs?: Record<number, number | undefined> }): Promise<void> {
   const ws = activeWorldSet();
   let plan = planNamed(planName);
   const newName = changes.name.trim();
@@ -77,9 +77,28 @@ export async function editFloorPlan(planName: string, changes: { name: string; t
     storyM: changes.storyM,
     levels: plan.levels.map((l) => ({
       z: l.z, label: changes.labels[l.z]?.trim() || undefined, heightM: changes.heights ? changes.heights[l.z] : l.heightM,
+      slabM: changes.slabs ? changes.slabs[l.z] : l.slabM,
     })),
   });
   await reload();
+}
+
+let _lastMeasure: Promise<void> = Promise.resolve();
+
+/**
+ * Change one level's own height or floor thickness (meters; undefined: the usual), as the Height
+ * tool does. One at a time: a plan is saved whole, so each starts from what the last one saved.
+ */
+export async function setLevelMeasure(planName: string, z: number, change: Pick<FloorPlanLevel, 'heightM'> | Pick<FloorPlanLevel, 'slabM'>): Promise<void> {
+  const ws = activeWorldSet();
+  const done = _lastMeasure.catch(() => undefined).then(async () => {
+    if (activeWorldSet() !== ws) throw new Error('Another world set was opened first');
+    const plan = planNamed(planName);
+    await saveFloorPlan(ws, { ...plan, levels: plan.levels.map((l) => (l.z === z ? { ...l, ...change } : l)) });
+    await reload();
+  });
+  _lastMeasure = done;
+  return done;
 }
 
 /**

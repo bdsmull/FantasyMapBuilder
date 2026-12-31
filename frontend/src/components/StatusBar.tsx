@@ -125,6 +125,9 @@ export const StatusBar: React.FC = () => {
           const units = resolveUnits(mapData, worldSetStore.activeWorldSet?.units);
           const ceiling = ceilingAtPixel(mapData, heights, ceilingCtx, readCeilings(mapData), cursor.x, cursor.y);
           if (!ceiling && !openSkyShown(ceilingCtx, heights)) return null;
+          if (ceiling?.source === 'open') {
+            return <span className="status-headroom" title="No ceiling under the cursor">open sky<span style={{ color: '#888' }}> · {describeCeiling(ceiling)}</span></span>;
+          }
           return (
             <span
               className="status-headroom"

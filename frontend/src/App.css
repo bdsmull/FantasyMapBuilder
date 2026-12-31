@@ -260,7 +260,7 @@ label.show-group-header:hover { color: #ccc; }
 .shape-controls, .point-controls { padding: 6px 8px; font-size: 12px; }
 .shape-controls input[type="text"], .point-controls input[type="text"], .point-controls select { padding: 2px 4px; font-size: 12px; }
 .shape-field { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
-.shape-field > span:first-child { width: 36px; color: #bbb; }
+.shape-field > span:first-child { min-width: 36px; color: #bbb; }
 .point-controls .shape-field > span:first-child { width: 58px; }
 .prop-row { display: flex; align-items: center; gap: 4px; margin-bottom: 2px; }
 .prop-row > span { width: max(70px, 30%); flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #bbb; }
@@ -383,6 +383,9 @@ label.show-group-header:hover { color: #ccc; }
   width: 80px;
 }
 .dialog-row input[type="text"] { width: 160px; }
+.dialog-row.plan-levels-head { margin-bottom: 4px; color: #aaa; font-size: 12px; }
+.plan-levels-head span { width: 64px; white-space: nowrap; }
+.plan-levels-head label + span { width: 160px; }
 .dialog-row select { width: 220px; }
 .dialog-section-label { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 6px; }
 .dialog-error { color: #f87171; font-size: 12px; margin-top: 8px; }
@@ -801,3 +804,10 @@ button { cursor: pointer; }
 /* Prop Kinds dialog: a compact table */
 .prop-kinds-dialog .tileset-table th, .prop-kinds-dialog .tileset-table td { padding: 3px 4px; }
 .prop-kinds-dialog .tileset-table td .btn-small + .btn-small { margin-left: 2px; }
+
+/* Height tool, Ceiling: where to set the ceiling over part of the map */
+.ceiling-note {
+  border-top: 1px solid #333;
+  padding-top: 6px;
+  color: #aaa;
+}

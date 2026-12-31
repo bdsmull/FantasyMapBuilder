@@ -19,7 +19,7 @@ pytest
 pytest --cov=map_editor --cov=server --cov-report=term-missing
 ```
 
-**Frontend** (857 Vitest tests):
+**Frontend** (872 Vitest tests):
 
 ```bash
 cd frontend
@@ -86,7 +86,7 @@ branch cancels the run still in progress.
 | Tiled format | `tmjFile`, `tilesetRefs`, `hexGeometry` |
 | World sets | `worldSetStore`, `worldSetUtils`, `hierarchyPanelLogic`, `worldHierarchyPanel`, `worldSetDialog`, `navigation`, `mapReads`, `canvasContextMenu`, `placement`, `terrainMismatch`, `terrainFill` |
 | Import / export | `mapset`, `importPlan` |
-| Elevation | `heightGrid`, `elevation`, `heightBrush`, `worldSurface`, `worldHeights`, `elevationFit`, `terrainHeights`, `heightGeneration`, `spotHeights`, `contours`, `water`, `streamTrace` |
+| Elevation | `heightGrid`, `elevation`, `heightBrush`, `worldSurface`, `worldHeights`, `elevationFit`, `terrainHeights`, `heightGeneration`, `spotHeights`, `contours`, `ceilings`, `water`, `streamTrace` |
 | Roads and rivers | `lines`, `crossScaleLines`, `lineFit` |
 | Regions and shapes across maps | `crossScaleRegions`, `crossScaleShapes`, `showGroups` |
 | Floor plans | `floorPlans`, `floorPlanLibrary`, `planCopies`, `planCeilings`, `headroomOverlay`, `floorPlanConformance` |

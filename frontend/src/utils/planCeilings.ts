@@ -17,7 +17,7 @@ import type { FloorPlan } from '../types/floorPlan';
 import type { TmjMap } from '../types/tmj';
 import { isObjectLayer } from '../types/tmj';
 import type { HeightPatch } from './heightGrid';
-import { NO_CEILING_CONTEXT, ceilingAtPixel, cellFilled, readCeilings, slabCm } from './ceilings';
+import { NO_CEILING_CONTEXT, ceilingAtPixel, cellFilled, floorAt, headroomUnder, readCeilings, usualSlabCm } from './ceilings';
 import type { Building, CeilingContext } from './ceilings';
 import { levelTitle } from './floorPlans';
 import { copyCentre, readCopy } from './planCopies';
@@ -52,6 +52,11 @@ export function levelFloorCm(plan: LevelHeights, z: number): number {
   return cm;
 }
 
+/** The thickness of level z's floor, cm: its own, else the usual. */
+export function levelSlabCm(plan: LevelHeights, z: number, worldSetSlabM?: number): number {
+  return usualSlabCm(plan.levels.find((l) => l.z === z)?.slabM ?? worldSetSlabM);
+}
+
 /** A level's map, read to work out ceilings. */
 export interface PlanLevel {
   z: number;
@@ -70,15 +75,17 @@ function _place({ map, mpu }: Pick<PlanLevel, 'map' | 'mpu'>): ChildPlacement {
 
 /** What the ceilings of a level of `plan` depend on: its place in the stack and the levels above. */
 export function levelCeilings(own: Pick<PlanLevel, 'z' | 'map' | 'mpu'>, levels: PlanLevel[], plan: LevelHeights, worldSetSlabM?: number): CeilingContext {
-  const slab = slabCm({ ...own.map, properties: [] }, worldSetSlabM); // the plan's usual, not this level's own floor
+  const next = plan.levels.find((l) => l.z === own.z + 1);
+  const floorAbove = { cm: levelSlabCm(plan, own.z + 1, worldSetSlabM), name: next ? levelTitle(next) : '' };
   return {
     ...NO_CEILING_CONTEXT,
     z: own.z,
     place: _place(own),
     above: levels.filter((l) => l.z > own.z).sort((a, b) => a.z - b.z).map((l) => ({
-      name: levelTitle(l), z: l.z, map: l.map, patch: l.patch, baseCm: levelFloorCm(plan, l.z), slabCm: slabCm(l.map, worldSetSlabM), place: _place(l),
+      name: levelTitle(l), z: l.z, map: l.map, patch: l.patch, baseCm: levelFloorCm(plan, l.z), slabCm: levelSlabCm(plan, l.z, worldSetSlabM), place: _place(l),
     })),
-    level: { baseCm: levelFloorCm(plan, own.z), roofCm: Math.max(1, levelHeightCm(plan, own.z) - slab), slabCm: slab },
+    level: { baseCm: levelFloorCm(plan, own.z), roofCm: headroomUnder(levelHeightCm(plan, own.z), floorAbove.cm) },
+    floorAbove,
   };
 }
 
@@ -108,7 +115,7 @@ export function buildingsOn(map: TmjMap, ppm: number, plans: Map<string, { plan:
           const u = (copy.mirror ? -across : across) / level.mpu + level.map.width / 2, v = down / level.mpu + level.map.height / 2;
           if (!cellFilled(level.map, u, v)) continue;
           const p = cellToPixel(level.map, u, v);
-          return { ceiling: ceilingAtPixel(level.map, level.patch, ctx, areas, p.x, p.y) };
+          return { floorCm: floorAt(level.map, level.patch, ctx, p.x, p.y)!, ceiling: ceilingAtPixel(level.map, level.patch, ctx, areas, p.x, p.y) };
         }
         return undefined;
       },

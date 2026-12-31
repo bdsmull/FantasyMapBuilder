@@ -10,6 +10,8 @@ export interface FloorPlanLevel {
   label?: string;
   /** From this level's floor to the next one's, meters. Absent = the plan's story height. */
   heightM?: number;
+  /** The thickness of this level's floor, meters. Absent = the world set's. */
+  slabM?: number;
 }
 
 /** A point in plan meters, from the centre of level 0: x east, y north. */

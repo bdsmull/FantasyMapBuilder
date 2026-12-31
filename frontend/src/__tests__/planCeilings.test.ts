@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { FloorPlan } from '../types/floorPlan';
 import type { TmjMap, TmjObject } from '../types/tmj';
-import { NO_CEILING_CONTEXT, buildingAt, ceilingAtPixel, describeCeiling, floorAt, headroomGrid, openSkyShown, readCeilings, usualHeadroomCm } from '../utils/ceilings';
+import { NO_CEILING_CONTEXT, OPEN_SKY, buildingAt, ceilingAtPixel, describeCeiling, floorAt, headroomGrid, openSkyShown, readCeilings, usualHeadroomCm } from '../utils/ceilings';
 import type { CeilingContext } from '../utils/ceilings';
 import { createPatch } from '../utils/heightGrid';
 import { DEFAULT_STORY_CM, buildingsOn, levelCeilings, levelFloorCm, levelHeightCm, storyCm } from '../utils/planCeilings';
@@ -75,8 +75,6 @@ describe('ceilings of a floor plan’s levels', () => {
   it('follows the story height and floor thicknesses', () => {
     expect(say(ground, ctx(ground, 400), 1, 0)).toEqual([370, 370, "floor of 'Level 1 (Upstairs)'"]);
     expect(say(ground, ctx(ground, 300, 0.5), 3, 0)).toEqual([250, 250, 'roof']);
-    const thick = [ground, level(1, ['####', '####', '####'], { properties: [{ name: 'slab', type: 'float', value: 1 }] })];
-    expect(say(ground, levelCeilings(ground, thick, usual), 1, 0)?.[0]).toBe(200);
   });
 
   it('stacks levels with heights of their own: a low cellar, a tall lobby', () => {
@@ -93,6 +91,19 @@ describe('ceilings of a floor plan’s levels', () => {
     expect(usualHeadroomCm(cellar.map, on(cellar))).toBe(190);
   });
 
+  it('takes a floor’s own thickness off the level below, under its floor, the roof and the ground', () => {
+    const plan = { levels: [{ z: -1 }, { z: 0, slabM: 0.5 }, { z: 1, slabM: 1 }, { z: 2, slabM: 0 }] };
+    const on = (own: PlanLevel) => levelCeilings(own, house, plan, 0.4);
+    expect(say(ground, on(ground), 1, 0)).toEqual([200, 200, "floor of 'Level 1 (Upstairs)'"]);
+    expect(say(ground, on(ground), 3, 0)).toEqual([200, 200, 'roof']); // the wing is as high as the rest
+    expect(on(ground).floorAbove).toEqual({ cm: 100, name: 'Level 1' });
+    expect(say(first, on(first), 2, 1)).toEqual([300, 600, 'roof']);   // under a floor of no thickness
+    expect(say(attic, on(attic), 0, 0)?.[0]).toBe(260);                // nothing above: the world set's
+    expect(on(attic).floorAbove).toEqual({ cm: 40, name: '' });
+    const wide = level(-1, ['####', '####', '####']);
+    expect([say(wide, on(wide), 0, 1), say(wide, on(wide), 0, 2)]).toEqual([[250, -50, "floor of 'Level 0'"], [250, -50, 'the ground']]);
+  });
+
   it('takes heights from each level’s own floor', () => {
     const raised = { ...first, patch: createPatch(first.map, 50) };
     const stage = { ...ground, patch: createPatch(ground.map, 20) };
@@ -102,13 +113,35 @@ describe('ceilings of a floor plan’s levels', () => {
     expect(floorAt(raised.map, raised.patch, levelCeilings(raised, [], usual), 15, 5)).toBe(350);
   });
 
-  it('lets ceiling shapes and the level’s headroom replace the roof, under the floor above', () => {
+  it('lets ceiling shapes replace the roof, under the floor above; the height is the plan’s, not the map’s', () => {
     const shape = { id: 1, name: 'Vault', type: 'ceiling', x: 0, y: 0, polygon: [{ x: 20, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 20 }, { x: 20, y: 20 }], properties: [{ name: 'headroom', type: 'float', value: 5 }] } as unknown as TmjObject;
-    const own = level(0, ['####', '####', '####'], { objects: [shape], properties: [{ name: 'headroom', type: 'float', value: 2 }] });
+    const own = level(0, ['####', '####', '####'], { objects: [shape], properties: [{ name: 'headroom', type: 'float', value: 2 }, { name: 'levelHeight', type: 'float', value: 2 }] });
     const c = ctx(own);
     expect(say(own, c, 3, 0)).toEqual([500, 500, "ceiling shape 'Vault'"]);
     expect(say(own, c, 2, 0)?.[0]).toBe(270);
-    expect(say(own, c, 0, 2)).toEqual([200, 200, "this map's headroom"]);
+    expect(say(own, c, 0, 2)).toEqual([270, 270, 'roof']);
+  });
+
+  it('has no roof inside an open ceiling: a patio partly under an overhang, and a porch', () => {
+    const open = (cols: number, rows: number) => ({ id: 1, name: '', type: 'ceiling (open)', x: 0, y: 0, polygon: [{ x: 0, y: 0 }, { x: cols * 10, y: 0 }, { x: cols * 10, y: rows * 10 }, { x: 0, y: rows * 10 }] }) as unknown as TmjObject;
+    const patio = level(0, ['####', '####'], { objects: [open(3, 2)] });
+    const porch = level(1, ['.##.', '....'], { objects: [open(2, 1)] });
+    const levels = [patio, porch], down = levelCeilings(patio, levels, usual), up = levelCeilings(porch, levels, usual);
+    expect(at(patio, down, 0, 0)).toMatchObject({ source: 'open' });
+    expect(say(patio, down, 1, 0)).toEqual([270, 270, "floor of 'Level 1'"]); // under the overhang
+    expect(say(patio, down, 3, 0)).toEqual([270, 270, 'roof']);                // indoors
+    expect([at(porch, up, 1, 0)?.source, at(porch, up, 2, 0)?.source]).toEqual(['open', 'roof']);
+    expect(at(porch, up, 0, 0)).toBeNull(); // the shape reaches past the porch: still not the building
+    const grid = headroomGrid(patio.map, null, down, readCeilings(patio.map));
+    expect([...grid]).toEqual([OPEN_SKY, 270, 270, 270, OPEN_SKY, OPEN_SKY, OPEN_SKY, 270]);
+  });
+
+  it('opens a sunken yard to the sky, up to what overhangs it', () => {
+    const yard = { id: 1, name: '', type: 'ceiling (open)', x: 0, y: 0, polygon: [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 10 }, { x: 0, y: 10 }] } as unknown as TmjObject;
+    const own = level(-1, ['####'], { objects: [yard] });
+    const c = levelCeilings(own, [own, level(0, ['..##']), level(1, ['.###'])], usual);
+    expect([0, 1, 2].map((col) => at(own, c, col, 0)?.source)).toEqual(['open', 'level', 'level']);
+    expect([1, 2].map((col) => at(own, c, col, 0)?.headroomCm)).toEqual([570, 270]);
   });
 
   it('says "open sky" only on a level off the ground whose heights are known', () => {
@@ -157,6 +190,28 @@ describe('buildings on a map', () => {
     expect(describeCeiling(ceilingAtPixel(map, ground, ctx, [], 107.5, 97.5)!)).toBe("roof of 'The Old Hall'");
     expect(buildingAt(ctx, 97.5, 97.5)!.building.centre).toEqual({ x: 100, y: 100 });
     expect(buildingAt(ctx, 10, 10)).toBeNull();
+  });
+
+  it('are under the map’s own ceiling where it’s lower: a patio in a cave, not one in a field', () => {
+    const shape = (type: string, headroom?: number) => ({ id: 1, name: '', type, x: 0, y: 0, polygon: [{ x: 0, y: 0 }, { x: 200, y: 0 }, { x: 200, y: 200 }, { x: 0, y: 200 }], properties: headroom ? [{ name: 'headroom', type: 'float', value: headroom }] : [] }) as unknown as TmjObject;
+    const patio = level(0, ['####', '####', '..#.'], { objects: [{ ...shape('ceiling (open)'), polygon: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 30 }, { x: 0, y: 30 }] }] });
+    const yard = new Map([['House', { plan: { name: 'House', levels: [{ z: 0 }] }, levels: [patio] }]]);
+    /** The patio and the room beside it, on the map with a level height and ceiling shapes, its ground at `ground`. */
+    const spots = (heightM: number | null, shapes: TmjObject[] = [], ground: number | null = null, stage = 0) => {
+      const map = { ...town(0, false), properties: heightM ? [{ name: 'levelHeight', type: 'float', value: heightM }] : [] } as TmjMap;
+      const plans = stage ? new Map([['House', { ...yard.get('House')!, levels: [{ ...patio, patch: createPatch(patio.map, stage) }] }]]) : yard;
+      const ctx = { ...NO_CEILING_CONTEXT, z: -1, buildings: buildingsOn(map, 5, plans) };
+      const areas = readCeilings({ ...map, layers: [{ id: 9, name: 'C', type: 'objectgroup', visible: true, opacity: 1, objects: shapes }] } as unknown as TmjMap);
+      return [92.5, 97.5].map((x) => { const c = ceilingAtPixel(map, ground === null ? null : createPatch(map, ground), ctx, areas, x, 97.5); return c && [c.headroomCm, c.cm, describeCeiling(c)]; });
+    };
+    const room = [270, 270, "roof of 'House'"], sky = [OPEN_SKY, OPEN_SKY, "in 'House', open ceiling"];
+    expect(spots(null)).toEqual([sky, room]);                                                           // in a field
+    expect(spots(7.5)).toEqual([[720, 720, "this map's level height"], room]);                          // in a cave
+    expect(spots(7.5, [shape('ceiling', 5)])).toEqual([[500, 500, 'ceiling shape'], room]);             // in a lower room of it
+    expect(spots(7.5, [shape('ceiling (open)')])).toEqual([sky, room]);                                 // under a hole in it
+    expect(spots(2.3)).toEqual([[200, 200, "this map's level height"], [200, 200, "this map's level height"]]); // too tall for it
+    expect(spots(7.5, [], -1000)).toEqual([[720, -280, "this map's level height"], [270, -730, "roof of 'House'"]]);
+    expect(spots(7.5, [], null, 50)[0]).toEqual([670, 720, "this map's level height"]);                 // from a raised patio
   });
 
   it('are left out while their plan isn’t known', () => {

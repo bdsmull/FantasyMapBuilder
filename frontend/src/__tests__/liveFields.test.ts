@@ -24,7 +24,7 @@ describe('live field edits are one undo step per visit', () => {
     ['water body', () => s().addWaterBody(10, 10, 500)!, (id, n, m) => s().updateWaterBody(id, { name: n }, m)],
     ['spot height', () => s().addSpotHeight(10, 10, 500, 4)!, (id, n, m) => s().updateSpotHeight(id, { name: n }, m)],
     ['contour', () => s().addContour(square, true, 500, 4)!, (id, n, m) => s().updateContour(id, { name: n }, m)],
-    ['ceiling', () => s().addCeiling(square, 300)!, (id, n, m) => s().updateCeiling(id, { name: n }, m)],
+    ['ceiling', () => s().addCeiling(square, 300)!, (id, n, m) => s().updateShape(id, { name: n }, m)],
     ['shape', () => s().addShape(square, { name: '', type: 'house' })!, (id, n, m) => s().updateShape(id, { name: n }, m)],
   ];
 

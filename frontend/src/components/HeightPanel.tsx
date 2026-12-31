@@ -4,6 +4,7 @@ import { useWorldSetStore } from '../store/worldSetStore';
 import { parseLevelMapName } from '../utils/floorPlans';
 import { resolveUnits } from '../data/mapScales';
 import { createPatch, formatHeight, hasHeightsProperty, parseHeightToCm } from '../utils/heightGrid';
+import { CeilingControls } from './CeilingControls';
 import { HeightBrushControls } from './HeightBrushControls';
 import { GenerateControls } from './GenerateControls';
 import { HeightmapExport, HeightmapImport } from './HeightmapControls';
@@ -143,6 +144,7 @@ export const HeightPanel: React.FC = () => {
       return <div className="elevation-panel"><span className="layer-name" style={{ color: '#888' }}>Loading elevation…</span></div>;
     }
     return (
+      <>
       <div className="elevation-panel">
         <div style={{ color: '#888', fontSize: 12, marginBottom: 6 }}>
           This map has no elevation yet. Add a height surface to shape the ground, and for lakes, the sea and flow.
@@ -183,6 +185,11 @@ export const HeightPanel: React.FC = () => {
           </div>
         )}
       </div>
+      {/* Headroom needs no elevation */}
+      <PanelSection id="height.ceiling" title="Ceiling">
+        <div style={{ padding: '4px 8px', fontSize: 12 }}><CeilingControls units={units} /></div>
+      </PanelSection>
+      </>
     );
   }
 

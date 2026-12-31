@@ -83,15 +83,27 @@ export function copyGroundPoint(copy: PlacedCopy, plan: FloorPlan | undefined): 
 /** A direction on the plan (degrees clockwise from north), as it is in the world. */
 export const facingInWorld = (copy: PlacedCopy, facing: number): number => normalFacing((copy.mirror ? -facing : facing) + copy.rotation);
 
+/**
+ * Plan meters per unit of a level's cell space, across and down. Hexes are closer together one way
+ * than the other: one scale both ways (the mean, as pixelsPerMeter) lets them keep their shape, so
+ * a hex building looks as drawn and fits the hexes of a map at the same scale.
+ */
+export function planUnit({ map, mpu }: WorldMapSource): { across: number; down: number } {
+  if (map.orientation !== 'hexagonal') return { across: mpu, down: mpu };
+  const ppm = pixelsPerMeter(map, mpu)!, a = cellToPixel(map, 0, 0), b = cellToPixel(map, 1, 1);
+  return { across: Math.abs(b.x - a.x) / ppm, down: Math.abs(b.y - a.y) / ppm };
+}
+
 /** A level's pixel -> plan meters: every level is centred on the plan's origin. */
-export function levelToPlan({ map, mpu }: WorldMapSource, x: number, y: number): PlanPoint {
-  const { u, v } = pixelToCell(map, x, y);
-  return [(u - map.width / 2) * mpu, (map.height / 2 - v) * mpu];
+export function levelToPlan(level: WorldMapSource, x: number, y: number): PlanPoint {
+  const { map } = level, { across, down } = planUnit(level), { u, v } = pixelToCell(map, x, y);
+  return [(u - map.width / 2) * across, (map.height / 2 - v) * down];
 }
 
 /** Plan meters -> a level's pixel (which may lie off it). */
-export function planToLevel({ map, mpu }: WorldMapSource, east: number, north: number): { x: number; y: number } {
-  return cellToPixel(map, east / mpu + map.width / 2, map.height / 2 - north / mpu);
+export function planToLevel(level: WorldMapSource, east: number, north: number): { x: number; y: number } {
+  const { map } = level, { across, down } = planUnit(level);
+  return cellToPixel(map, east / across + map.width / 2, map.height / 2 - north / down);
 }
 
 const _points = (ring: PlanPoint[]): Pt[] => ring.map(([x, y]) => ({ x, y }));

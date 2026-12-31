@@ -24,6 +24,7 @@ Press **+ New** and give:
 | **Name** | The plan's name (no `@`, `/` or `\`) |
 | **Type** | A shape type (house, shop, inn…): it will tint the plan's copies on maps |
 | **Scale** | The cell size its levels are drawn at, e.g. Room Scale (1 m) |
+| **Cells** | Square or hex, for all the plan's levels. It doesn't have to match the maps you place it on |
 | **Size** | Level 0's size in cells |
 | **Default tiles for this scale** | Start with the built-in tiles for that scale |
 
@@ -192,6 +193,9 @@ A floor plan's **outline** is the shape its copies show on maps: level 0's fille
 only where it stands. A courtyard becomes a hole, and a separate outbuilding a second piece. The
 outline is worked out again each time level 0 is saved, so it always matches the building, and
 copies show the new one the next time their map is opened.
+
+A **hex** plan's outline runs along the sides of its hexes. They keep their shape on any map: on a hex
+map of the same scale they're the size of the map's own.
 
 Upper levels may overhang level 0 (inside its size: see the note above); the outline still follows level 0.
 

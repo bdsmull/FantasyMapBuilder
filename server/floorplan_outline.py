@@ -5,14 +5,16 @@ writes it into the plan's manifest whenever level 0 is saved.
 
 Cells touching only at a corner make separate pieces. Outer rings run counter-clockwise and
 holes clockwise (x east, y north); corners on a straight run are dropped. Pieces come largest
-first. Square maps only for now (hex floor plans are a later phase).
+first. A hex level's outline runs along its hexes' sides.
 """
 
 from __future__ import annotations
 
 from typing import Optional
 
-Vertex = tuple[int, int]  # a cell corner: column, row (rows down)
+from worldset_coords import MapGeometry
+
+Vertex = tuple[float, float]  # a cell corner: column, row (rows down); on a hex map, map pixels
 Point = list[float]       # plan meters: [x east, y north]
 
 
@@ -31,7 +33,7 @@ def filled_cells(map_data: dict) -> list[bool]:
 
 def trace_loops(filled: list[bool], width: int, height: int) -> list[list[Vertex]]:
     """
-    The boundary loops of a grid of filled cells, in cell corners. Each runs with the filled
+    The boundary loops of a grid of filled square cells, in cell corners. Each runs with the filled
     cells on its right (rows down): outer loops clockwise on screen, holes the other way.
     """
     def at(c: int, r: int) -> bool:
@@ -54,7 +56,36 @@ def trace_loops(filled: list[bool], width: int, height: int) -> list[list[Vertex
                 add((c + 1, r + 1), (c, r + 1))
             if not at(c - 1, r):
                 add((c, r + 1), (c, r))
+    return _join(out)
 
+
+def trace_hex_loops(filled: list[bool], geo: MapGeometry) -> list[list[Vertex]]:
+    """As ``trace_loops``, for a hex map: along the sides of its filled hexes, in map pixels."""
+    w, h = geo.hex_width, geo.hex_height
+    corners = [(0, geo.row_height), (0, geo.offset_y), (geo.offset_x, 0), (geo.column_width, 0),
+               (w, geo.offset_y), (w, geo.row_height), (geo.column_width, h), (geo.offset_x, h)]
+    corners = [p for i, p in enumerate(corners) if p != corners[i - 1]]  # two coincide, whichever way the hexes point
+    sides: dict[tuple[Vertex, Vertex], None] = {}
+    for i, full in enumerate(filled):
+        if not full:
+            continue
+        cx, cy = geo.hex_centre(i % geo.width, i // geo.width)
+        ring = [(cx - w / 2 + x, cy - h / 2 + y) for x, y in corners]
+        for k, b in enumerate(ring):
+            a = ring[k - 1]
+            # A side shared by two filled hexes is run both ways: it's inside
+            if (b, a) in sides:
+                del sides[(b, a)]
+            else:
+                sides[(a, b)] = None
+    out: dict[Vertex, list[Vertex]] = {}
+    for a, b in sides:
+        out.setdefault(a, []).append(b)
+    return _join(out)
+
+
+def _join(out: dict[Vertex, list[Vertex]]) -> list[list[Vertex]]:
+    """Boundary sides (corner -> the corners they lead to) joined into loops, without the corners on straight runs."""
     def take(frm: Vertex, direction: Optional[Vertex]) -> Optional[Vertex]:
         options = out.get(frm)
         if not options:
@@ -119,16 +150,27 @@ def _num(v: float) -> float:
 
 def trace_outline(map_data: dict, meters_per_cell: float) -> list[dict]:
     """A level's outline: ``[{"outer": [[x, y], …], "holes": [[[x, y], …], …]}, …]``, largest first."""
-    if map_data.get("orientation") != "orthogonal":
-        return []
     width, height = int(map_data.get("width", 0)), int(map_data.get("height", 0))
+    filled = filled_cells(map_data)
+    if map_data.get("orientation") == "hexagonal":
+        # One scale both ways, so hexes keep their shape (pixel_to_plan in the client libraries)
+        geo = MapGeometry(map_data)
+        (x0, y0), scale = geo.cell_space_to_pixel(width / 2, height / 2), meters_per_cell / geo.pitch
+        loops = trace_hex_loops(filled, geo)
 
-    def to_plan(v: Vertex) -> Point:
-        return [_num((v[0] - width / 2) * meters_per_cell), _num((height / 2 - v[1]) * meters_per_cell)]
+        def to_plan(v: Vertex) -> Point:
+            return [_num(round((v[0] - x0) * scale, 4)), _num(round((y0 - v[1]) * scale, 4))]
+    elif map_data.get("orientation") == "orthogonal":
+        loops = trace_loops(filled, width, height)
+
+        def to_plan(v: Vertex) -> Point:
+            return [_num((v[0] - width / 2) * meters_per_cell), _num((height / 2 - v[1]) * meters_per_cell)]
+    else:
+        return []
 
     # Loops run clockwise on screen, which stays clockwise with y north: reverse them, so
     # outer rings run counter-clockwise and holes clockwise
-    rings = [[to_plan(v) for v in reversed(loop)] for loop in trace_loops(filled_cells(map_data), width, height)]
+    rings = [[to_plan(v) for v in reversed(loop)] for loop in loops]
     outers = sorted((r for r in rings if _area2(r) > 0), key=_area2, reverse=True)
     pieces = [{"outer": r, "holes": []} for r in outers]
     for hole in (r for r in rings if _area2(r) < 0):

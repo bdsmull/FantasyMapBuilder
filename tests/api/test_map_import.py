@@ -7,7 +7,7 @@ import pytest
 import pytest_asyncio
 from PIL import Image
 
-from server.map_import import GID_FLAGS
+from server.tileset_files import GID_FLAGS
 
 
 pytestmark = pytest.mark.asyncio

@@ -9,7 +9,7 @@ import zipfile
 import pytest
 import pytest_asyncio
 
-from server.map_import import GID_FLAGS
+from server.tileset_files import GID_FLAGS
 from tests.api.test_map_import import GRASS, LAVA, SAND, SEA, _map, _tile, _tileset, make  # noqa: F401 (make: fixture)
 
 pytestmark = pytest.mark.asyncio

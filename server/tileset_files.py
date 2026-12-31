@@ -12,7 +12,8 @@ so every map in the world set shares one copy and Tiled can open the maps in pla
 The editor works with complete (embedded) tilesets. The server converts:
 
 - ``inline_tilesets``      map file  -> editor: replaces each reference with the
-                           tileset's content (keeping ``source``).
+                           tileset's content (keeping ``source``), and renumbers
+                           those a grown tileset has reached into.
 - ``externalize_tilesets`` editor    -> map file: writes each tileset to its .tsj and
                            replaces it with a reference.
 
@@ -38,6 +39,9 @@ from server import terrain_symbols
 TILESETS_DIR = "tilesets"
 SWATCH_PROPERTY = "mapeditor.swatch"
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
+
+#: Tiled stores flip/rotation flags in the top four bits of a GID.
+GID_FLAGS = 0xF0000000
 
 _UNSAFE_FILE_CHARS = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 _DEFAULT_COLOR = (200, 200, 200)
@@ -89,6 +93,74 @@ def same_tileset(a: dict, b: dict) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# Tile numbers (GIDs)
+# ---------------------------------------------------------------------------
+
+def tile_count(tileset: dict) -> int:
+    ids = [t["id"] for t in tileset.get("tiles", [])]
+    return max([int(tileset.get("tilecount", 0))] + [i + 1 for i in ids])
+
+
+def _remap_gid(gid: int, old: list[tuple[int, int, int, dict[int, int]]]) -> int:
+    """Map a GID through (old firstgid, count, new firstgid, id map) ranges, keeping flags."""
+    flags, raw = gid & GID_FLAGS, gid & ~GID_FLAGS
+    if raw == 0:
+        return gid
+    for old_first, count, new_first, id_map in old:
+        if old_first <= raw < old_first + count:
+            local = raw - old_first
+            return flags | (new_first + id_map.get(local, local))
+    return gid  # GID outside every tileset: leave it alone
+
+
+def remap_layers(layers: list, ranges: list) -> list:
+    result = []
+    for layer in layers:
+        layer = copy.deepcopy(layer)
+        if layer.get("type") == "tilelayer" and isinstance(layer.get("data"), list):
+            layer["data"] = [_remap_gid(g, ranges) for g in layer["data"]]
+        elif layer.get("type") == "objectgroup":
+            for obj in layer.get("objects", []):
+                if obj.get("gid"):
+                    obj["gid"] = _remap_gid(obj["gid"], ranges)
+        elif layer.get("type") == "group":
+            layer["layers"] = remap_layers(layer.get("layers", []), ranges)
+        result.append(layer)
+    return result
+
+
+def _plain_layers(layers: list) -> bool:
+    """Whether every tile layer lists its GIDs, as the editor saves them (Tiled can also encode or chunk them)."""
+    return all(
+        _plain_layers(layer.get("layers", [])) if layer.get("type") == "group"
+        else layer.get("type") != "tilelayer" or isinstance(layer.get("data"), list)
+        for layer in layers
+    )
+
+
+def _move_apart(map_data: dict) -> dict:
+    """
+    Give each tileset room for its tiles (#118). One that has grown since the map was saved (by an
+    import that merged into it, or in Tiled) can reach into the next one's GIDs, where its added tiles
+    can't be painted. The later ones move up by what's missing, and what's painted moves with them.
+    A map with layers that can't be renumbered stays as it is.
+    """
+    tilesets = map_data["tilesets"]
+    order = sorted(range(len(tilesets)), key=lambda i: tilesets[i]["firstgid"])
+    moved, ranges, shift = list(tilesets), [], 0
+    for i, after in zip(order, [*order[1:], None]):
+        first, count = tilesets[i]["firstgid"], tile_count(tilesets[i])
+        # Every GID up to the next tileset is this one's, also any past its last tile
+        room = tilesets[after]["firstgid"] - first if after is not None else GID_FLAGS
+        moved[i] = {**tilesets[i], "firstgid": first + shift}
+        ranges.append((first, room, first + shift, {}))
+        shift += max(0, count - room)
+    if not shift or not _plain_layers(map_data.get("layers", [])):
+        return map_data
+    return {**map_data, "tilesets": moved, "layers": remap_layers(map_data.get("layers", []), ranges)}
+
+
+# ---------------------------------------------------------------------------
 # Swatch images
 # ---------------------------------------------------------------------------
 
@@ -108,7 +180,7 @@ def write_swatch(tileset: dict, path: Path) -> None:
 
     tw, th = int(tileset["tilewidth"]), int(tileset["tileheight"])
     tiles = tileset.get("tiles", [])
-    count = max([int(tileset.get("tilecount", 0))] + [t["id"] + 1 for t in tiles])
+    count = tile_count(tileset)
     columns = max(1, int(tileset.get("columns") or 1))
     rows = max(1, math.ceil(count / columns))
     image = Image.new("RGBA", (columns * tw, rows * th), (0, 0, 0, 0))
@@ -146,7 +218,7 @@ def resolve_source(source: str, world_set_dir: Path) -> Optional[Path]:
 
 
 def inline_tilesets(map_data: dict, world_set_dir: Path, world_set: str) -> dict:
-    """Replace external tileset references with their content, for the editor."""
+    """Replace external tileset references with their content, for the editor, each with GIDs for all its tiles."""
     result = dict(map_data)
     inlined = []
     for entry in map_data.get("tilesets", []):
@@ -179,7 +251,7 @@ def inline_tilesets(map_data: dict, world_set_dir: Path, world_set: str) -> dict
             tileset.pop("properties", None)
         inlined.append({"firstgid": entry["firstgid"], "source": source, **tileset})
     result["tilesets"] = inlined
-    return result
+    return _move_apart(result)
 
 
 # ---------------------------------------------------------------------------

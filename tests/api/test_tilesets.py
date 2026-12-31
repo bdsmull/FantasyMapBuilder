@@ -212,3 +212,78 @@ async def test_list_world_set_tilesets(client, sample_tmj, tilesets_dir):
 
 async def test_list_tilesets_of_missing_world_set(client):
     assert (await client.get("/api/world_sets/nope/tilesets")).status_code == 404
+
+
+def _grow(tilesets_dir, name, *tiles):
+    """Add tiles to a stored tileset, as a merge or Tiled does."""
+    path = tilesets_dir / f"{name}.tsj"
+    tsj = json.loads(path.read_text(encoding="utf-8"))
+    tsj["tiles"] += tiles
+    tsj["tilecount"] = len(tsj["tiles"])
+    path.write_text(json.dumps(tsj), encoding="utf-8")
+
+
+def _three(sample_tmj):
+    """Terrain (GIDs 1-2), Town (3) and Extra (10, after a gap), painted, one cell flipped, with a tile object of Town."""
+    m = _map(sample_tmj, _tileset(), _tileset("Town", 3, [_tile(0, "Road", (90, 90, 90))]), _tileset("Extra", 10, [_tile(0, "Lava", (255, 0, 0))]))
+    layer = {**sample_tmj["layers"][0], "type": "tilelayer", "width": 6, "height": 1, "data": [0, 1, 2, 3, 0x80000003, 10]}
+    objects = {"id": 9, "name": "Signs", "type": "objectgroup", "objects": [{"id": 1, "gid": 3, "x": 0, "y": 0}, {"id": 2, "x": 5, "y": 5, "point": True}]}
+    return {**m, "width": 6, "height": 1, "layers": [layer, {"id": 8, "name": "G", "type": "group", "layers": [layer]}, objects]}
+
+
+async def test_tilesets_after_one_that_grew_move_up(client, sample_tmj, patch_maps_dir, tilesets_dir):
+    """#118: its added tiles get GIDs of their own, and every cell keeps its tile."""
+    await client.post(f"{MAPS}/m", json=_three(sample_tmj))
+    before = (patch_maps_dir / "m.tmj").read_bytes()
+    _grow(tilesets_dir, "Terrain", _tile(2, "Sand", (240, 220, 130)), _tile(3, "Snow", (250, 250, 250)))
+    m = (await client.get(f"{MAPS}/m")).json()
+    assert [(t["name"], t["firstgid"]) for t in m["tilesets"]] == [("Terrain", 1), ("Town", 5), ("Extra", 12)]
+    painted = [0, 1, 2, 5, 0x80000005, 12]
+    assert m["layers"][0]["data"] == painted and m["layers"][1]["layers"][0]["data"] == painted
+    assert [o.get("gid") for o in m["layers"][2]["objects"]] == [5, None]
+    assert (patch_maps_dir / "m.tmj").read_bytes() == before  # opening a map doesn't write it
+
+    await client.post(f"{MAPS}/m", json=m)
+    assert [t["firstgid"] for t in json.loads((patch_maps_dir / "m.tmj").read_text(encoding="utf-8"))["tilesets"]] == [1, 5, 12]
+    assert (await client.get(f"{MAPS}/m")).json()["layers"] == m["layers"]  # and it's settled
+
+
+async def test_tilesets_with_room_keep_their_gids(client, sample_tmj, tilesets_dir):
+    await client.post(f"{MAPS}/m", json=_three(sample_tmj))
+    _grow(tilesets_dir, "Town", *[_tile(i, f"T{i}", (i, i, i)) for i in range(1, 7)])  # 3-9: right up to Extra
+    _grow(tilesets_dir, "Extra", _tile(1, "Ash", (60, 60, 60)))  # the last one: nothing after it
+    m = (await client.get(f"{MAPS}/m")).json()
+    assert [t["firstgid"] for t in m["tilesets"]] == [1, 3, 10]
+    assert m["layers"][0]["data"] == [0, 1, 2, 3, 0x80000003, 10]
+
+
+async def test_tilesets_out_of_order_or_missing_keep_what_is_painted(client, sample_tmj, tilesets_dir):
+    m = _three(sample_tmj)
+    await client.post(f"{MAPS}/m", json={**m, "tilesets": m["tilesets"][::-1]})
+    _grow(tilesets_dir, "Terrain", _tile(2, "Sand", (240, 220, 130)))
+    (tilesets_dir / "Town.tsj").unlink()
+    m = (await client.get(f"{MAPS}/m")).json()
+    assert [t["firstgid"] for t in m["tilesets"]] == [11, 4, 1]
+    assert m["layers"][0]["data"] == [0, 1, 2, 4, 0x80000004, 11]
+
+
+async def test_a_floor_plan_level_makes_room_too(client, sample_tmj, tilesets_dir):
+    await client.put("/api/world_sets/ws/floorplans/House", json={"type": "house"})
+    assert (await client.post(f"{MAPS}/House@0", json=_three(sample_tmj))).status_code == 200
+    _grow(tilesets_dir, "Terrain", _tile(2, "Sand", (240, 220, 130)))
+    m = (await client.get(f"{MAPS}/House@0")).json()
+    assert [t["firstgid"] for t in m["tilesets"]] == [1, 4, 11]
+    assert m["layers"][0]["data"] == [0, 1, 2, 4, 0x80000004, 11]
+
+
+@pytest.mark.parametrize("encoded", [{"data": "AQAAAAMAAAA=", "encoding": "base64"}, {"chunks": [{"x": 0, "y": 0, "width": 2, "height": 1, "data": [1, 3]}]}])
+async def test_a_map_with_encoded_layers_is_not_renumbered(client, sample_tmj, tilesets_dir, encoded):
+    """Its cells would keep the old GIDs, and so change tile."""
+    m = _three(sample_tmj)
+    layer = {k: v for k, v in m["layers"][0].items() if k != "data"}
+    m["layers"][1]["layers"] = [{**layer, **encoded}]
+    await client.post(f"{MAPS}/m", json=m)
+    _grow(tilesets_dir, "Terrain", _tile(2, "Sand", (240, 220, 130)))
+    got = (await client.get(f"{MAPS}/m")).json()
+    assert [t["firstgid"] for t in got["tilesets"]] == [1, 3, 10]
+    assert got["layers"] == m["layers"]

@@ -376,20 +376,20 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, onN
       )}
     </div>
     {!sectionCollapsed && !plansCollapsed && (
-      <SectionDivider label="Height of the world set's maps" onDone={doneResizing} onReset={resetHeights}
+      <SectionDivider label="Height of the world set's maps" value={Math.round(heights.maps)} onDone={doneResizing} onReset={resetHeights}
         onMove={(maps, floorPlans) => resize({ maps, floorPlans })} />
     )}
     <FloorPlansSection onOpen={handleNodeClick} open={!plansCollapsed} onToggle={togglePlansCollapsed} height={heights.floorPlans} />
     {/* Above Layers: it resizes the section right over it, if that's open, else the maps */}
     {!plansCollapsed ? (
-      <SectionDivider label="Height of the floor plans" onDone={doneResizing} onReset={resetHeights}
+      <SectionDivider label="Height of the floor plans" value={Math.round(heights.floorPlans)} onDone={doneResizing} onReset={resetHeights}
         onMove={(floorPlans) => resize({
           // As shown: in a small window that's less than what was set
           maps: sectionCollapsed ? heights.maps : mapsRef.current?.getBoundingClientRect().height ?? heights.maps,
           floorPlans,
         })} />
     ) : !sectionCollapsed && (
-      <SectionDivider label="Height of the world set's maps" onDone={doneResizing} onReset={resetHeights}
+      <SectionDivider label="Height of the world set's maps" value={Math.round(heights.maps)} onDone={doneResizing} onReset={resetHeights}
         onMove={(maps) => resize({ ...heights, maps })} />
     )}
     </>

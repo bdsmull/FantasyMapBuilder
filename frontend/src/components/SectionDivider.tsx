@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { moveDivider } from '../utils/sectionHeights';
+import { MIN_SECTION_PX, moveDivider } from '../utils/sectionHeights';
 
 const _KEY_STEP = 10;
 
@@ -16,13 +16,15 @@ function _heightNextTo(divider: HTMLElement, side: 'previousElementSibling' | 'n
  */
 export const SectionDivider: React.FC<{
   label: string;
+  /** The height it sets, for screen readers. */
+  value: number;
   /** The sections' heights as it moves. */
   onMove: (above: number, below: number) => void;
   /** Moved: remember the heights. */
   onDone: () => void;
   /** Double-clicked: back to the usual heights. */
   onReset: () => void;
-}> = ({ label, onMove, onDone, onReset }) => {
+}> = ({ label, value, onMove, onDone, onReset }) => {
   const drag = useRef<{ from: number; above: number; below: number } | null>(null);
   const measured = (el: HTMLElement) => ({
     above: _heightNextTo(el, 'previousElementSibling'),
@@ -44,6 +46,9 @@ export const SectionDivider: React.FC<{
       role="separator"
       aria-orientation="horizontal"
       aria-label={label}
+      aria-valuenow={value}
+      aria-valuemin={MIN_SECTION_PX}
+      aria-valuetext={`${value} pixels`}
       tabIndex={0}
       title="Drag to resize; double-click for the usual size"
       onPointerDown={(e) => {

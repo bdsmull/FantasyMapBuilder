@@ -105,10 +105,15 @@ floor above: a high vault, or a low passage. To lower the ceiling of one room, d
 
 On a map, the headroom **inside a copy** is its ground floor's, turned and mirrored with it. The
 status bar and **Inspect** say so ("in 'House A', floor of 'Level 1'"), and Inspect gives the height
-of the ground it stands on: the map's elevation at the middle of the building. **Show → Headroom**
-shades buildings on maps. On a level it shades only what's lower or higher than that
-level's height gives.
-All of this also works on maps without elevation. There, a ceiling's height is given above the ground.
+of the ground it stands on: the map's elevation at the middle of the building.
+
+If the map's own [ceiling](elevation.md#ceilings) is lower over a spot, that counts instead. A patio
+with no roof is open to the sky in a town, but in a cavern it's under the cavern's ceiling. For a hole
+in the cavern too, draw a **ceiling (open)** on that map.
+
+**Show → Headroom** shades buildings on maps. On a level it shades only what's lower or higher than
+that level's height gives. All of this also works on maps without elevation. There, a ceiling's height
+is given above the ground.
 
 ### Moving floor plans between world sets
 

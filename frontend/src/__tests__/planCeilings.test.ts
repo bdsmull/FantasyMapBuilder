@@ -192,6 +192,28 @@ describe('buildings on a map', () => {
     expect(buildingAt(ctx, 10, 10)).toBeNull();
   });
 
+  it('are under the map’s own ceiling where it’s lower: a patio in a cave, not one in a field', () => {
+    const shape = (type: string, headroom?: number) => ({ id: 1, name: '', type, x: 0, y: 0, polygon: [{ x: 0, y: 0 }, { x: 200, y: 0 }, { x: 200, y: 200 }, { x: 0, y: 200 }], properties: headroom ? [{ name: 'headroom', type: 'float', value: headroom }] : [] }) as unknown as TmjObject;
+    const patio = level(0, ['####', '####', '..#.'], { objects: [{ ...shape('ceiling (open)'), polygon: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 30 }, { x: 0, y: 30 }] }] });
+    const yard = new Map([['House', { plan: { name: 'House', levels: [{ z: 0 }] }, levels: [patio] }]]);
+    /** The patio and the room beside it, on the map with a level height and ceiling shapes, its ground at `ground`. */
+    const spots = (heightM: number | null, shapes: TmjObject[] = [], ground: number | null = null, stage = 0) => {
+      const map = { ...town(0, false), properties: heightM ? [{ name: 'levelHeight', type: 'float', value: heightM }] : [] } as TmjMap;
+      const plans = stage ? new Map([['House', { ...yard.get('House')!, levels: [{ ...patio, patch: createPatch(patio.map, stage) }] }]]) : yard;
+      const ctx = { ...NO_CEILING_CONTEXT, z: -1, buildings: buildingsOn(map, 5, plans) };
+      const areas = readCeilings({ ...map, layers: [{ id: 9, name: 'C', type: 'objectgroup', visible: true, opacity: 1, objects: shapes }] } as unknown as TmjMap);
+      return [92.5, 97.5].map((x) => { const c = ceilingAtPixel(map, ground === null ? null : createPatch(map, ground), ctx, areas, x, 97.5); return c && [c.headroomCm, c.cm, describeCeiling(c)]; });
+    };
+    const room = [270, 270, "roof of 'House'"], sky = [OPEN_SKY, OPEN_SKY, "in 'House', open ceiling"];
+    expect(spots(null)).toEqual([sky, room]);                                                           // in a field
+    expect(spots(7.5)).toEqual([[720, 720, "this map's level height"], room]);                          // in a cave
+    expect(spots(7.5, [shape('ceiling', 5)])).toEqual([[500, 500, 'ceiling shape'], room]);             // in a lower room of it
+    expect(spots(7.5, [shape('ceiling (open)')])).toEqual([sky, room]);                                 // under a hole in it
+    expect(spots(2.3)).toEqual([[200, 200, "this map's level height"], [200, 200, "this map's level height"]]); // too tall for it
+    expect(spots(7.5, [], -1000)).toEqual([[720, -280, "this map's level height"], [270, -730, "roof of 'House'"]]);
+    expect(spots(7.5, [], null, 50)[0]).toEqual([670, 720, "this map's level height"]);                 // from a raised patio
+  });
+
   it('are left out while their plan isn’t known', () => {
     expect(buildingsOn(town(0, false), 5, new Map())).toEqual([]);
   });

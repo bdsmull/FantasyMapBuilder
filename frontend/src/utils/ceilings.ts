@@ -235,8 +235,8 @@ export interface CeilingContext {
 
 /** What a building does to the headroom inside it (planCeilings.ts). */
 export interface Building {
-  /** The ceiling over its ground floor at open-map pixel (x, y), in cm above the ground it stands on; undefined outside it. */
-  ceilingAt: (x: number, y: number) => { ceiling: Ceiling | null } | undefined;
+  /** Its ground floor at open-map pixel (x, y) and the ceiling over it, in cm above the ground it stands on; undefined outside it. */
+  ceilingAt: (x: number, y: number) => { floorCm: number; ceiling: Ceiling | null } | undefined;
   /** The building's name, else its plan's. */
   name: string;
   /** Where the ground it stands on is read, map pixels: the middle of its outline. */
@@ -361,31 +361,33 @@ export function describeCeiling(c: Pick<Ceiling, 'source' | 'name' | 'building'>
 }
 
 /** The building a map pixel is in (the topmost), or null. */
-export function buildingAt(ctx: CeilingContext, x: number, y: number): { building: Building; ceiling: Ceiling | null } | null {
+export function buildingAt(ctx: CeilingContext, x: number, y: number): { building: Building; floorCm: number; ceiling: Ceiling | null } | null {
   for (let i = (ctx.buildings?.length ?? 0) - 1; i >= 0; i--) {
     const building = ctx.buildings![i], found = building.ceilingAt(x, y);
-    if (found) return { building, ceiling: found.ceiling && { ...found.ceiling, building: building.name } };
+    if (found) return { building, floorCm: found.floorCm, ceiling: found.ceiling && { ...found.ceiling, building: building.name } };
   }
   return null;
 }
 
 /**
  * The ceiling at a map pixel, with the floor from the map's heights (`patch`). Inside a building
- * it's the building's own: its floor is its ground floor's, and its ceiling is in absolute cm when
- * the ground it stands on is known (the map has heights), else above that ground. Null for open sky,
+ * the floor is its ground floor's, and the ceiling is the building's own or the map's over it,
+ * whichever is lower: a patio with no roof in a cave is under the cave's. It's in absolute cm when the
+ * ground the building stands on is known (the map has heights), else above that ground. Null for open sky,
  * or when there's no telling (a map without heights, outside buildings).
  */
 export function ceilingAtPixel(
   map: TmjMap, patch: HeightPatch | null, ctx: CeilingContext, areas: CeilingArea[], x: number, y: number, own = mapHeadroomCm(map, ctx),
 ): Ceiling | null {
-  const inside = buildingAt(ctx, x, y);
-  if (inside) {
-    const { centre } = inside.building;
-    return inside.ceiling && { ...inside.ceiling, cm: inside.ceiling.cm + (patch ? heightAt(map, patch, centre.x, centre.y) : 0) };
-  }
   const floor = floorAt(map, patch, ctx, x, y);
   // Without heights, how the floor lies to other maps isn't known: only this map's own ceilings count
-  return floor === null ? ceilingAt(map, 0, NO_CEILING_CONTEXT, areas, own, x, y) : ceilingAt(map, floor, ctx, areas, own, x, y);
+  const over = floor === null ? ceilingAt(map, 0, NO_CEILING_CONTEXT, areas, own, x, y) : ceilingAt(map, floor, ctx, areas, own, x, y);
+  const inside = buildingAt(ctx, x, y);
+  if (!inside) return over;
+  const { centre } = inside.building, ground = patch ? heightAt(map, patch, centre.x, centre.y) : 0;
+  const within = inside.ceiling && { ...inside.ceiling, cm: inside.ceiling.cm + ground };
+  if (!over || over.source === 'open' || (within && within.cm <= over.cm)) return within;
+  return { ...over, headroomCm: Math.round(over.cm - ground - inside.floorCm) };
 }
 
 /** Whether a map has any headroom to show: heights (levels above, the ground), a floor plan's levels, buildings, or ceilings of its own. */

@@ -50,22 +50,29 @@ export const CeilingControls: React.FC<{ units: UnitSystem }> = ({ units }) => {
   return (
     <div className="ceiling-controls">
       <div style={{ color: '#aaa', marginBottom: 4 }} title={ctx.level
-        ? `The next level up with something over a spot is its ceiling; elsewhere the roof, ${top} up. The level's height is in the floor plan's Edit… dialog.`
+        ? `The next level up with something over a spot is its ceiling; elsewhere the roof, ${top} up.`
         : 'Levels share a parent map; the next level up covering a spot is its ceiling'}>
         Level Z {ctx.z > 0 ? '+' : ''}{ctx.z} · {above}
       </div>
       <label style={{ display: 'block', marginBottom: 4 }}>
         Whole map's headroom ({unit}){' '}
         <ValueField<Optional> value={mapHeadroomCm(mapData) ?? 'unset'} format={optionalText} parse={optional(1)} commit="change" width={60}
-          title="Ceiling height above the floor all over this map, wherever no ceiling shape or level above sets a lower one. Blank: none (open sky, or the level above)."
+          title={`Ceiling height above the floor all over this map, wherever no ceiling shape or level above sets a lower one. Blank: ${top ? `${top}, from the level's story height` : 'none (open sky, or the level above)'}.`}
+          placeholder={ctx.level && text(ctx.level.roofCm)}
           onChange={(v) => setMapLength('headroom', v === 'unset' ? null : v)} />
       </label>
+      {ctx.level && (
+        <div style={{ color: '#888', marginBottom: 6 }}>
+          This level's story height is {formatHeight(ctx.level.roofCm + ctx.level.slabCm, units)}: {top} of headroom and
+          a {formatHeight(ctx.level.slabCm, units)} floor above. Change it in the floor plan's <strong>Edit…</strong> dialog.
+        </div>
+      )}
       <label style={{ display: 'block', marginBottom: 6 }}>
         Floor thickness ({unit}){' '}
         <ValueField<Optional> value={mapSlabCm(mapData) ?? 'unset'} format={optionalText} parse={optional(0)} commit="change" width={60}
           title={`Thickness of this map's floor: the level below's ceiling is this much under it. Blank: the world set's ${formatHeight(defaultSlab, units)}.`}
+          placeholder={text(defaultSlab)}
           onChange={(v) => setMapLength('slab', v === 'unset' ? null : v)} />
-        {mapSlabCm(mapData) === null && <span style={{ color: '#888' }}> {formatHeight(defaultSlab, units)}</span>}
       </label>
       <div className="ceiling-note">
         <strong>Just one room or area?</strong> Use the <strong>Shapes</strong> tool: draw a shape of type <strong>ceiling</strong> and

@@ -387,7 +387,7 @@ The Height tool's **Ceiling** panel shows the level and what's above it, and set
 
 | Setting | Effect |
 |---|---|
-| Whole map's headroom | Headroom wherever no ceiling shape sets one. Blank: none |
+| Whole map's headroom | Headroom wherever no ceiling shape sets one. Blank: none, or on a floor plan's level what its [story height](floorplans.md#heights-and-headroom) gives, shown grayed in the field |
 | Floor thickness | Thickness of this map's floor, for the level below. Blank: the world set's |
 
 On a map with elevation it's one of the brush buttons; on a map without, it's a section of its own.

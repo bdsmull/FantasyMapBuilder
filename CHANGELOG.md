@@ -56,7 +56,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Ceilings are drawn with the Shapes tool**: to set the headroom of one room, draw a shape of type
   **ceiling** and give it a **Headroom**. Drag out a rectangle, and move, turn and reshape it like any
   other shape. It works without elevation. The Height tool's **Ceiling** panel keeps the whole map's
-  headroom and floor thickness, now without elevation too, and says where to draw a ceiling. Existing
+  headroom and floor thickness, now without elevation too, and says where to draw a ceiling. On a
+  floor plan's level it shows the headroom the story height gives. Existing
   ceiling shapes work as before.
 - **A bigger status bar**: larger text and buttons, easier to read on a desktop.
 - **Copy to this map** on a road or river that crosses the map more than once is one undo step.

@@ -45,7 +45,7 @@ Flat-topped (stagger axis x)      Pointy-topped (stagger axis y)
 
 ## Changing a map
 
-- **File → Map Properties…** — scale and units
+- **File → Map Properties…** — scale and units, and the [Z level](world-sets.md#z-levels) of a map placed on another
 - **Layers panel** — add, remove, reorder and fade layers ([Layers](layers.md))
 - The grid size and shape are fixed once a map is created.
 

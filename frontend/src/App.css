@@ -525,13 +525,23 @@ button { cursor: pointer; }
 /* ============================================================
    Hierarchy panel
    ============================================================ */
-.hierarchy-panel {
+/* The left panel's sections: these two have heights set with the dividers (utils/sectionHeights.ts),
+   and give way in a small window; Layers takes the rest */
+.hierarchy-panel, .floorplans-section {
   display: flex;
   flex-direction: column;
+  flex: 0 1 200px;
+  min-height: 100px;
+  min-width: 0;
   overflow: hidden;
 }
 
+.left-section--collapsed { flex: none; min-height: 0; }
+.floorplans-section > .panel-empty { overflow-y: auto; }
+.left-panel-rest { flex: 1 1 100px; min-height: 100px; overflow: hidden; display: flex; flex-direction: column; }
+
 .hierarchy-header {
+  flex-shrink: 0;
   font-size: 11px;
   font-weight: 600;
   color: #888;
@@ -632,15 +642,25 @@ button { cursor: pointer; }
   box-shadow: 0 4px 12px rgba(0,0,0,0.5);
 }
 
+/* The dividers between the left panel's sections. They catch the pointer a little over the
+   list above, more on touch screens, but not over the buttons below. */
 .panel-resize-handle {
+  position: relative;
+  z-index: 1;
   height: 4px;
   background: #333;
   cursor: ns-resize;
   flex-shrink: 0;
+  touch-action: none;
 }
-.panel-resize-handle:hover { background: #444; }
+.panel-resize-handle::before { content: ''; position: absolute; inset: -4px 0 0; }
+.panel-resize-handle:hover, .panel-resize-handle:focus-visible { background: #4a7ab0; }
+.panel-resize-handle:focus { outline: none; }
+@media (pointer: coarse) {
+  .panel-resize-handle { height: 8px; }
+  .panel-resize-handle::before { top: -10px; }
+}
 
-.floorplans-section { border-top: 1px solid #333; margin-top: 4px; }
 .floorplans-header .btn-small { white-space: nowrap; flex: 0 0 auto; text-transform: none; letter-spacing: normal; font-weight: normal; }
 .floorplans-header { flex-wrap: wrap; }
 .floorplans-buttons { display: flex; gap: 4px; margin-left: auto; }

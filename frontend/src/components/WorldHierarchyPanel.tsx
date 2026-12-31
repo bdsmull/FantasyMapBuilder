@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useWorldSetStore } from '../store/worldSetStore';
 import { useMapStore } from '../store/mapStore';
 import { navigateToMap, openWorldSet } from '../utils/navigation';
@@ -22,6 +22,10 @@ import { Caret } from './Caret';
 import { WithRowMenu } from './RowMenu';
 import type { RowMenu } from './RowMenu';
 import { FloorPlansSection } from './FloorPlansSection';
+import { SectionDivider } from './SectionDivider';
+import { usePanelCollapsed } from './PanelSection';
+import { USUAL_HEIGHTS, storeHeights, storedHeights } from '../utils/sectionHeights';
+import type { SectionHeights } from '../utils/sectionHeights';
 import { closeOnBackdrop } from '../utils/backdrop';
 
 export interface OpenWorldSetDialogArgs {
@@ -37,16 +41,21 @@ interface Props {
   onNewMap?: (parent: string) => void;
   /** Called when context menu items need to open the management dialog (D-07). */
   onOpenWorldSetDialog: (args: OpenWorldSetDialogArgs) => void;
-  /** The section is collapsed to its header (remembered by the left panel, like Layers and Show). */
-  collapsed: boolean;
-  onToggleCollapsed: () => void;
 }
 
 type ContextMenuState = { mapName: string; x: number; y: number } | null;
 type DirtyGuardState = { targetMap: string } | null;
 type TooltipState = { warnings: string[]; x: number; y: number } | null;
 
-export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, collapsed: sectionCollapsed, onToggleCollapsed, onNewMap }) => {
+/**
+ * The left panel's sections above Layers: the world set's map tree and its floor plans. Each
+ * collapses to its header, scrolls, and has a height of its own, set with the divider under it.
+ */
+export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, onNewMap }) => {
+  const [sectionCollapsed, onToggleCollapsed] = usePanelCollapsed('left.worldSet');
+  const [plansCollapsed, togglePlansCollapsed] = usePanelCollapsed('left.floorPlans');
+  const [heights, setHeights] = useState(storedHeights);
+  const mapsRef = useRef<HTMLDivElement>(null);
   const {
     activeWorldSetName,
     activeWorldSet,
@@ -222,6 +231,10 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, col
   }
 
   // PANEL-05: not mounted when no active world set
+  // The heights as last set, for the end of a drag (state may not have caught up)
+  const heightsNow = useRef(heights);
+  const resize = (next: SectionHeights) => { heightsNow.current = next; setHeights(next); };
+
   if (activeWorldSetName === null) return null;
 
   const ctx = {
@@ -286,8 +299,13 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, col
 
   const roots = rootNodes();
 
+  const doneResizing = () => storeHeights(heightsNow.current);
+  const resetHeights = () => { resize(USUAL_HEIGHTS); doneResizing(); };
+
   return (
-    <div className="hierarchy-panel">
+    <>
+    <div className={`hierarchy-panel${sectionCollapsed ? ' left-section--collapsed' : ''}`} ref={mapsRef}
+      style={sectionCollapsed ? undefined : { flexBasis: heights.maps }}>
       <div className="hierarchy-header">
         <button
           type="button"
@@ -319,7 +337,6 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, col
           {roots.map((root) => renderNode(root, 0))}
         </ul>
       )}
-      {!sectionCollapsed && <FloorPlansSection onOpen={handleNodeClick} />}
 
       {contextMenu && (
         <ul
@@ -358,5 +375,23 @@ export const WorldHierarchyPanel: React.FC<Props> = ({ onOpenWorldSetDialog, col
         </CursorTooltip>
       )}
     </div>
+    {!sectionCollapsed && !plansCollapsed && (
+      <SectionDivider label="Height of the world set's maps" onDone={doneResizing} onReset={resetHeights}
+        onMove={(maps, floorPlans) => resize({ maps, floorPlans })} />
+    )}
+    <FloorPlansSection onOpen={handleNodeClick} open={!plansCollapsed} onToggle={togglePlansCollapsed} height={heights.floorPlans} />
+    {/* Above Layers: it resizes the section right over it, if that's open, else the maps */}
+    {!plansCollapsed ? (
+      <SectionDivider label="Height of the floor plans" onDone={doneResizing} onReset={resetHeights}
+        onMove={(floorPlans) => resize({
+          // As shown: in a small window that's less than what was set
+          maps: sectionCollapsed ? heights.maps : mapsRef.current?.getBoundingClientRect().height ?? heights.maps,
+          floorPlans,
+        })} />
+    ) : !sectionCollapsed && (
+      <SectionDivider label="Height of the world set's maps" onDone={doneResizing} onReset={resetHeights}
+        onMove={(maps) => resize({ ...heights, maps })} />
+    )}
+    </>
   );
 };

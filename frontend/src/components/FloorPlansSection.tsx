@@ -11,8 +11,6 @@ import { WithRowMenu } from './RowMenu';
 import { FloorPlanDialog } from './dialogs/FloorPlanDialog';
 import { ImportDialog } from './dialogs/ImportDialog';
 
-const _OPEN_KEY = 'floorPlansOpen';
-
 type Menu = { plan: string; z: number | null; x: number; y: number } | null;
 
 /**
@@ -20,7 +18,13 @@ type Menu = { plan: string; z: number | null; x: number; y: number } | null;
  * top floor first. Click a level to open it; right-click for more. Plans are outside the
  * tree: they're placed on maps as copies.
  */
-export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> = ({ onOpen }) => {
+export const FloorPlansSection: React.FC<{
+  onOpen: (mapName: string) => void;
+  /** Whether it's open, or collapsed to its header; and its height when open. */
+  open: boolean;
+  onToggle: () => void;
+  height: number;
+}> = ({ onOpen, open, onToggle, height }) => {
   const plans = useWorldSetStore((s) => s.floorPlans);
   const openName = useMapStore((s) => s.mapName);
   const openMap = useMapStore((s) => s.mapData);
@@ -30,9 +34,6 @@ export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> 
   const onMap = openMap && openName && openSet === activeSet && !parseLevelMapName(openName) ? { name: openName, map: openMap } : undefined;
   const usesOf = (plan: string) => planUses(savedUses, plan, onMap);
   const openLevel = parseLevelMapName(openName);
-  const [open, setOpen] = useState(() => {
-    try { return localStorage.getItem(_OPEN_KEY) !== '0'; } catch { return true; }
-  });
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<Menu>(null);
   const [dialog, setDialog] = useState<{ plan?: string } | null>(null);
@@ -50,10 +51,6 @@ export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> 
     return () => { clearTimeout(t); document.removeEventListener('mousedown', close); };
   }, [menu]);
 
-  const toggleOpen = () => {
-    setOpen(!open);
-    try { localStorage.setItem(_OPEN_KEY, open ? '0' : '1'); } catch { /* not remembered */ }
-  };
   const toggle = (plan: string) => setExpanded((prev) => {
     const next = new Set(prev);
     if (next.has(plan)) next.delete(plan); else next.add(plan);
@@ -103,9 +100,9 @@ export const FloorPlansSection: React.FC<{ onOpen: (mapName: string) => void }> 
   };
 
   return (
-    <div className="floorplans-section">
+    <div className={`floorplans-section${open ? '' : ' left-section--collapsed'}`} style={open ? { flexBasis: height } : undefined}>
       <div className="hierarchy-header floorplans-header">
-        <button type="button" className="panel-section-toggle hierarchy-section-toggle" aria-expanded={open} onClick={toggleOpen}
+        <button type="button" className="panel-section-toggle hierarchy-section-toggle" aria-expanded={open} onClick={onToggle}
           title={open ? 'Hide the floor plans' : 'Show the floor plans'}>
           <Caret open={open} /> Floor plans
           {plans.length > 0 && <span className="floorplans-count">{plans.length}</span>}

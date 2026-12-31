@@ -274,3 +274,16 @@ async def test_a_floor_plan_level_makes_room_too(client, sample_tmj, tilesets_di
     m = (await client.get(f"{MAPS}/House@0")).json()
     assert [t["firstgid"] for t in m["tilesets"]] == [1, 4, 11]
     assert m["layers"][0]["data"] == [0, 1, 2, 4, 0x80000004, 11]
+
+
+@pytest.mark.parametrize("encoded", [{"data": "AQAAAAMAAAA=", "encoding": "base64"}, {"chunks": [{"x": 0, "y": 0, "width": 2, "height": 1, "data": [1, 3]}]}])
+async def test_a_map_with_encoded_layers_is_not_renumbered(client, sample_tmj, tilesets_dir, encoded):
+    """Its cells would keep the old GIDs, and so change tile."""
+    m = _three(sample_tmj)
+    layer = {k: v for k, v in m["layers"][0].items() if k != "data"}
+    m["layers"][1]["layers"] = [{**layer, **encoded}]
+    await client.post(f"{MAPS}/m", json=m)
+    _grow(tilesets_dir, "Terrain", _tile(2, "Sand", (240, 220, 130)))
+    got = (await client.get(f"{MAPS}/m")).json()
+    assert [t["firstgid"] for t in got["tilesets"]] == [1, 3, 10]
+    assert got["layers"] == m["layers"]

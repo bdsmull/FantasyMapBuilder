@@ -129,11 +129,21 @@ def remap_layers(layers: list, ranges: list) -> list:
     return result
 
 
+def _plain_layers(layers: list) -> bool:
+    """Whether every tile layer lists its GIDs, as the editor saves them (Tiled can also encode or chunk them)."""
+    return all(
+        _plain_layers(layer.get("layers", [])) if layer.get("type") == "group"
+        else layer.get("type") != "tilelayer" or isinstance(layer.get("data"), list)
+        for layer in layers
+    )
+
+
 def _move_apart(map_data: dict) -> dict:
     """
     Give each tileset room for its tiles (#118). One that has grown since the map was saved (by an
     import that merged into it, or in Tiled) can reach into the next one's GIDs, where its added tiles
     can't be painted. The later ones move up by what's missing, and what's painted moves with them.
+    A map with layers that can't be renumbered stays as it is.
     """
     tilesets = map_data["tilesets"]
     order = sorted(range(len(tilesets)), key=lambda i: tilesets[i]["firstgid"])
@@ -145,7 +155,7 @@ def _move_apart(map_data: dict) -> dict:
         moved[i] = {**tilesets[i], "firstgid": first + shift}
         ranges.append((first, room, first + shift, {}))
         shift += max(0, count - room)
-    if not shift:
+    if not shift or not _plain_layers(map_data.get("layers", [])):
         return map_data
     return {**map_data, "tilesets": moved, "layers": remap_layers(map_data.get("layers", []), ranges)}
 
@@ -170,7 +180,7 @@ def write_swatch(tileset: dict, path: Path) -> None:
 
     tw, th = int(tileset["tilewidth"]), int(tileset["tileheight"])
     tiles = tileset.get("tiles", [])
-    count = max([int(tileset.get("tilecount", 0))] + [t["id"] + 1 for t in tiles])
+    count = tile_count(tileset)
     columns = max(1, int(tileset.get("columns") or 1))
     rows = max(1, math.ceil(count / columns))
     image = Image.new("RGBA", (columns * tw, rows * th), (0, 0, 0, 0))

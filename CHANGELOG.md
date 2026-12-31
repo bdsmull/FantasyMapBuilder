@@ -11,6 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 - **Floor thickness for each level of a floor plan**, in its **Edit…** dialog beside the level's height, and in
   the Height tool's Ceiling panel.
+- **Hex floor plans** (issue #86, phase 6): choose **Hex** cells for a new floor plan. Its outline
+  follows its hexes, which keep their shape on square and hex maps alike, and everything else works as
+  for square plans: levels, headroom, mirroring, copies and the client libraries.
 - **Open ceilings**: a shape of type **ceiling (open)** takes the roof off a patio, porch or courtyard.
   Where a higher level hangs over it, that level's floor is still its ceiling, and in a building placed in a
   cave, so is the cave's.

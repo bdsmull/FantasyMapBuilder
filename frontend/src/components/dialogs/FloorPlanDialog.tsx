@@ -31,7 +31,7 @@ const _SCALES = MAP_SCALES.filter((s) => s.defaultShape === 'tile');
 
 /**
  * New Floor Plan / Edit Floor Plan (#86). New: a name, a type (tints its copies), and level 0's
- * scale and size; it opens level 0 to draw. Edit: the name, type, story height, and each level's label, own height and floor thickness.
+ * cells (square or hex), scale and size; it opens level 0 to draw. Edit: the name, type, story height, and each level's label, own height and floor thickness.
  */
 export const FloorPlanDialog: React.FC<Props> = ({ plan: editing, onClose }) => {
   const { activeWorldSetName, activeWorldSet, floorPlans } = useWorldSetStore();
@@ -51,6 +51,7 @@ export const FloorPlanDialog: React.FC<Props> = ({ plan: editing, onClose }) => 
     Object.fromEntries((existing?.levels ?? []).map((l) => [l.z, l.slabM !== undefined ? _meters(l.slabM * 100, units) : ''])),
   );
   const [scale, setScale] = useState('room');
+  const [hex, setHex] = useState(false);
   const [width, setWidth] = useState(12);
   const [height, setHeight] = useState(10);
   const [includeDefault, setIncludeDefault] = useState(true);
@@ -74,13 +75,13 @@ export const FloorPlanDialog: React.FC<Props> = ({ plan: editing, onClose }) => 
     try {
       const tilesets: TmjMap['tilesets'] = [];
       if (includeDefault && activeWorldSetName) {
-        for (const builtin of builtinTilesetsFor(scale, 'orthogonal')) {
+        for (const builtin of builtinTilesetsFor(scale, hex ? 'hexagonal' : 'orthogonal')) {
           const last = tilesets[tilesets.length - 1];
           const ts = await builtinTilesetIn(activeWorldSetName, builtin);
           tilesets.push({ ...ts, firstgid: last ? last.firstgid + last.tilecount : 1 });
         }
       }
-      const level0 = blankMap({ scale, hex: false, width, height, tilesets });
+      const level0 = blankMap({ scale, hex, width, height, tilesets });
       const opened = await createFloorPlan(name.trim(), type.trim(), level0);
       await navigateToMap(opened, { saveFirst: false });
       onClose();
@@ -141,6 +142,11 @@ export const FloorPlanDialog: React.FC<Props> = ({ plan: editing, onClose }) => 
               <select value={scale} aria-label="Scale" onChange={(e) => setScale(e.target.value)}>
                 {_SCALES.map((s) => <option key={s.id} value={s.id}>{scaleLabel(s.id, units)}</option>)}
               </select>
+            </div>
+            <div className="dialog-row">
+              <label>Cells</label>
+              <label style={{ minWidth: 0 }}><input type="radio" checked={!hex} onChange={() => setHex(false)} /> Square</label>
+              <label style={{ minWidth: 0 }}><input type="radio" checked={hex} onChange={() => setHex(true)} /> Hex</label>
             </div>
             <div className="dialog-row">
               <label>Size</label>

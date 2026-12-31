@@ -30,6 +30,7 @@ import { polygonPoints } from './lines';
 import type { ChildPlacement } from './worldSurface';
 import { reachShifts } from './worldWrap';
 import { pixelToCell, cellToPixel } from './worldSurface';
+import { pixelToCellIndex } from './worldCoords';
 import { hexLayout, hexCenter } from '../canvas/hexGeometry';
 
 export const CEILING_TYPE = 'ceiling';
@@ -269,17 +270,17 @@ function _onParent(map: TmjMap, place: ChildPlacement, x: number, y: number): { 
 
 const _filled = new WeakMap<TmjMap['layers'], Uint8Array>();
 
-/** Whether a cell of a floor plan's level has a tile on any layer, shown or not (as its outline is traced). */
-export function cellFilled(map: TmjMap, u: number, v: number): boolean {
-  const col = Math.floor(u), row = Math.floor(v);
-  if (col < 0 || row < 0 || col >= map.width || row >= map.height) return false;
+/** Whether the cell of a floor plan's level at a pixel has a tile on any layer, shown or not (as its outline is traced). */
+export function cellFilled(map: TmjMap, x: number, y: number): boolean {
+  const cell = pixelToCellIndex(map, x, y);
+  if (!cell) return false;
   let cells = _filled.get(map.layers);
   if (!cells) {
     cells = new Uint8Array(map.width * map.height);
     for (const layer of map.layers) if (isTileLayer(layer)) layer.data.forEach((gid, i) => { if (gid) cells![i] = 1; });
     _filled.set(map.layers, cells);
   }
-  return cells[row * map.width + col] === 1;
+  return cells[cell.row * map.width + cell.col] === 1;
 }
 
 /** The floor at a map pixel, cm: the map's heights, on the level's own floor for a floor plan's; null when it has neither. */
@@ -300,9 +301,8 @@ function _outsideCeiling(map: TmjMap, ctx: CeilingContext, x: number, y: number,
     if (z !== null && lvl.z !== z) break; // only the next level up that covers the spot
     if (underground && lvl.z > 0) break;
     const lu = (p.u - lvl.place.left) * lvl.place.scale, lv = (p.v - lvl.place.top) * lvl.place.scale;
-    if (lu < 0 || lv < 0 || lu > lvl.map.width || lv > lvl.map.height) continue;
-    if (lvl.baseCm !== undefined && !cellFilled(lvl.map, lu, lv)) continue;
     const at = cellToPixel(lvl.map, lu, lv);
+    if (lvl.baseCm !== undefined ? !cellFilled(lvl.map, at.x, at.y) : lu < 0 || lv < 0 || lu > lvl.map.width || lv > lvl.map.height) continue;
     const cm = (lvl.patch ? heightAt(lvl.map, lvl.patch, at.x, at.y) : 0) + (lvl.baseCm ?? 0) - lvl.slabCm;
     z = lvl.z;
     if (!best || cm < best.cm) best = { cm, source: 'level', name: lvl.name };
@@ -325,10 +325,7 @@ function _outsideCeiling(map: TmjMap, ctx: CeilingContext, x: number, y: number,
 export function ceilingAt(
   map: TmjMap, floorCm: number, ctx: CeilingContext, areas: CeilingArea[], headroomCm: number | null, x: number, y: number,
 ): Ceiling | null {
-  if (ctx.level) {
-    const { u, v } = pixelToCell(map, x, y);
-    if (!cellFilled(map, u, v)) return null; // not in the building
-  }
+  if (ctx.level && !cellFilled(map, x, y)) return null; // not in the building
   const shifts = areas.length ? reachShifts(map) : [];
   // Inside ceiling objects the lowest of theirs replaces the map's own headroom; an open one is higher than any
   let own: { cm: number; source: CeilingSource; name: string } | null = null, open = false;

@@ -20,9 +20,9 @@ import type { HeightPatch } from './heightGrid';
 import { NO_CEILING_CONTEXT, ceilingAtPixel, cellFilled, floorAt, headroomUnder, readCeilings, usualSlabCm } from './ceilings';
 import type { Building, CeilingContext } from './ceilings';
 import { levelTitle } from './floorPlans';
+import { planToLevel, planUnit } from './planCoords';
 import { copyCentre, readCopy } from './planCopies';
 import type { ChildPlacement } from './worldSurface';
-import { cellToPixel } from './worldSurface';
 import { reachShifts } from './worldWrap';
 
 /** A story when the plan doesn't set one. */
@@ -103,7 +103,8 @@ export function buildingsOn(map: TmjMap, ppm: number, plans: Map<string, { plan:
     if (!copy || !at) return [];
     const { level, ctx, areas } = at;
     const a = (copy.rotation * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
-    const reach = (Math.hypot(level.map.width, level.map.height) / 2) * level.mpu * ppm;
+    const { across: w, down: h } = planUnit(level);
+    const reach = (Math.hypot((level.map.width + 2) * w, (level.map.height + 2) * h) / 2) * ppm; // a hex map's edges stick out
     return [{
       name: o.name || copy.plan,
       centre: copyCentre(o),
@@ -112,9 +113,8 @@ export function buildingsOn(map: TmjMap, ppm: number, plans: Map<string, { plan:
           const dx = x + shift - o.x, dy = y - o.y;
           if (Math.hypot(dx, dy) > reach) continue;
           const across = (dx * c + dy * s) / ppm, down = (dy * c - dx * s) / ppm; // turned back, in meters
-          const u = (copy.mirror ? -across : across) / level.mpu + level.map.width / 2, v = down / level.mpu + level.map.height / 2;
-          if (!cellFilled(level.map, u, v)) continue;
-          const p = cellToPixel(level.map, u, v);
+          const p = planToLevel(level, copy.mirror ? -across : across, -down);
+          if (!cellFilled(level.map, p.x, p.y)) continue;
           return { floorCm: floorAt(level.map, level.patch, ctx, p.x, p.y)!, ceiling: ceilingAtPixel(level.map, level.patch, ctx, areas, p.x, p.y) };
         }
         return undefined;

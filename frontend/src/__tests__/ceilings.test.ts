@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
-  ceilingAt, ceilingAtPixel, hasHeadroom, headroomGrid, headroomDifference, readCeilings, slabCm, mapHeadroomCm,
+  ceilingAt, ceilingAtPixel, hasHeadroom, headroomGrid, headroomDifference, readCeilings, slabCm, mapHeadroomCm, mapLevelHeightCm, nextFloorUp,
   ceilingShape, ceilingProperties, withLengthProperty, NO_CEILING_CONTEXT, OPEN_SKY, DEFAULT_SLAB_CM, CEILING_TYPE, describeCeiling,
 } from '../utils/ceilings';
 import type { CeilingContext, CeilingArea } from '../utils/ceilings';
@@ -51,11 +51,29 @@ function building(upperCm: number, upperSlabCm = DEFAULT_SLAB_CM, upperWidth = 1
 
 describe('map settings', () => {
   it('reads headroom and slab, with the world set and built-in defaults', () => {
-    expect(mapHeadroomCm(square())).toBeNull();
-    expect(mapHeadroomCm(withProps(square(), 2.5))).toBe(250);
+    expect(mapHeadroomCm(square(), NO_CEILING_CONTEXT)).toBeNull();
+    expect(mapHeadroomCm(withProps(square(), 2.5), NO_CEILING_CONTEXT)).toBe(250);
     expect(slabCm(square())).toBe(DEFAULT_SLAB_CM);
     expect(slabCm(square(), 0.5)).toBe(50);
     expect(slabCm(withProps(square(), undefined, 0), 0.5)).toBe(0); // the map's own wins, even 0
+  });
+
+  it('has a level height that takes in the floor above', () => {
+    const map = (name: string, value: number) => ({ ...square(), properties: [{ name, type: 'float', value }] }) as TmjMap;
+    const under = { ...NO_CEILING_CONTEXT, floorAbove: { cm: 50, name: 'upper' } };
+    expect(mapHeadroomCm(map('levelHeight', 3), NO_CEILING_CONTEXT)).toBe(270); // the default floor
+    expect(mapHeadroomCm(map('levelHeight', 3), under)).toBe(250);
+    expect(mapHeadroomCm(map('levelHeight', 0.4), under)).toBe(1); // thinner than the floor
+    // A headroom from before stays as it is, and shows as the height that gives it
+    expect([mapHeadroomCm(map('headroom', 3), under), mapLevelHeightCm(map('headroom', 3), under)]).toEqual([300, 350]);
+    expect(mapLevelHeightCm(square(), under)).toBeNull();
+  });
+
+  it('finds the floor above: the next level up over the map', () => {
+    const at = (name: string, z: number, left: number, slabCm: number) => ({ name, z, slabCm, place: { left, top: 0, width: 2, height: 2, scale: 1, band: 0 } });
+    const own = at('own', 0, 0, 0).place;
+    expect(nextFloorUp(own, [at('top', 2, 0, 90), at('beside', 1, 2, 80), at('thin', 1, 1, 20), at('thick', 1, -1, 40)])).toEqual({ cm: 40, name: 'thick' });
+    expect(nextFloorUp(own, [at('beside', 1, 2, 80)])).toBeUndefined();
   });
 
   it('length properties are set in meters and removed with null', () => {
@@ -333,13 +351,14 @@ describe('ceilings in the Shapes tool', () => {
     expect(v().draftLine).toBeNull();
   });
 
-  it('the map\'s headroom and slab are map properties', () => {
-    s().setMapLength('headroom', 320);
+  it('the map\'s level height and slab are map properties, the height in place of an old headroom', () => {
+    useMapStore.setState({ mapData: withProps(s().mapData!, 2.5) }); // from before level heights
+    s().setMapLength('levelHeight', 320);
     s().setMapLength('slab', 0);
-    expect(mapHeadroomCm(s().mapData!)).toBe(320);
+    expect(s().mapData!.properties).toEqual([{ name: 'levelHeight', type: 'float', value: 3.2 }, { name: 'slab', type: 'float', value: 0 }]);
     expect(slabCm(s().mapData!, 0.5)).toBe(0);
-    s().setMapLength('headroom', null);
-    expect(mapHeadroomCm(s().mapData!)).toBeNull();
+    s().setMapLength('levelHeight', null);
+    expect(mapHeadroomCm(s().mapData!, NO_CEILING_CONTEXT)).toBeNull();
     expect(s().isDirty).toBe(true);
   });
 });

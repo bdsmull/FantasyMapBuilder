@@ -6,7 +6,7 @@
  * In Spot mode it places spot heights instead: a click on an existing spot selects
  * it for editing, a click elsewhere adds one at the target height (and selects it).
  * In Contour mode it draws and edits contour lines (see contourMode.ts). Ceiling mode
- * only sets the map's own headroom: ceilings over part of it are shapes (shapeTool.ts). Lakes and
+ * only sets the level's height and floor thickness: ceilings over part of it are shapes (shapeTool.ts). Lakes and
  * seas are the Water tool's (waterTool.ts).
  */
 

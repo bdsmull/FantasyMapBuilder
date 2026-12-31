@@ -29,7 +29,7 @@ export const GROWS: React.CSSProperties = { flexGrow: 1, minWidth: 0, maxWidth: 
  */
 export function ValueField<T>({ value, format, parse, onChange, commit, title, width = 70, label, placeholder }: {
   value: T; format: (v: T) => string; parse: (text: string) => T | null;
-  onChange: (v: T, merge?: string) => void; commit: 'change' | 'live'; title: string; width?: number;
+  onChange: (v: T, merge?: string) => void; commit: 'change' | 'live' | 'done'; title: string; width?: number;
   /** Accessible name, when there's no label around the field. */
   label?: string;
   /** Shown grayed while it's blank: what blank means. */
@@ -52,10 +52,12 @@ export function ValueField<T>({ value, format, parse, onChange, commit, title, w
       onChange={(e) => {
         setText(e.target.value);
         const v = parse(e.target.value);
-        if (v === null || format(v) === format(value)) return;
+        if (commit === 'done' || v === null || format(v) === format(value)) return;
         if (commit === 'live') onChange(v, visit.current);
         else onChange(v);
       }}
+      onKeyDown={(e) => { if (commit === 'done' && e.key === 'Enter') e.currentTarget.blur(); }}
+      onBlur={() => { if (commit === 'done' && parsed !== null && format(parsed) !== format(value)) onChange(parsed); }}
     />
   );
 }

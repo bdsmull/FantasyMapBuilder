@@ -7,6 +7,7 @@ import { MAP_SCALES, scaleLabel, DEFAULT_UNIT_SYSTEM } from '../../data/mapScale
 import type { UnitSystem } from '../../data/mapScales';
 import type { TmjMap } from '../../types/tmj';
 import { formatHeight, parseHeightToCm } from '../../utils/heightGrid';
+import { usualSlabCm } from '../../utils/ceilings';
 import { DEFAULT_STORY_CM, storyCm } from '../../utils/planCeilings';
 import { blankMap } from '../../utils/blankMap';
 import { createFloorPlan, editFloorPlan } from '../../utils/floorPlanLibrary';
@@ -30,7 +31,7 @@ const _SCALES = MAP_SCALES.filter((s) => s.defaultShape === 'tile');
 
 /**
  * New Floor Plan / Edit Floor Plan (#86). New: a name, a type (tints its copies), and level 0's
- * cells (square or hex), scale and size; it opens level 0 to draw. Edit: the name, type, story height, and each level's label and own height.
+ * cells (square or hex), scale and size; it opens level 0 to draw. Edit: the name, type, story height, and each level's label, own height and floor thickness.
  */
 export const FloorPlanDialog: React.FC<Props> = ({ plan: editing, onClose }) => {
   const { activeWorldSetName, activeWorldSet, floorPlans } = useWorldSetStore();
@@ -46,6 +47,9 @@ export const FloorPlanDialog: React.FC<Props> = ({ plan: editing, onClose }) => 
   const [heights, setHeights] = useState<Record<number, string>>(
     Object.fromEntries((existing?.levels ?? []).map((l) => [l.z, l.heightM ? _meters(l.heightM * 100, units) : ''])),
   );
+  const [slabs, setSlabs] = useState<Record<number, string>>(
+    Object.fromEntries((existing?.levels ?? []).map((l) => [l.z, l.slabM !== undefined ? _meters(l.slabM * 100, units) : ''])),
+  );
   const [scale, setScale] = useState('room');
   const [hex, setHex] = useState(false);
   const [width, setWidth] = useState(12);
@@ -56,13 +60,14 @@ export const FloorPlanDialog: React.FC<Props> = ({ plan: editing, onClose }) => 
   const [busy, setBusy] = useState(false);
   const types = [...new Set([...SHAPE_TYPES, ...floorPlans.map((p) => p.type ?? '').filter(Boolean)])].sort();
 
-  /** A height as typed, cm: undefined when blank, null when it isn't one. */
-  const typed = (text: string | undefined): number | null | undefined => {
+  /** A length as typed, cm (a height is at least 1, a thickness can be 0): undefined when blank, null when it isn't one. */
+  const typed = (text: string | undefined, min = 1): number | null | undefined => {
     if (!text?.trim()) return undefined;
     const cm = parseHeightToCm(text, units);
-    return cm !== null && cm > 0 ? cm : null;
+    return cm !== null && cm >= min ? cm : null;
   };
-  const inMeters = (text: string | undefined) => { const cm = typed(text); return cm ? cm / 100 : undefined; };
+  const inMeters = (text: string | undefined, min?: number) => { const cm = typed(text, min); return typeof cm === 'number' ? cm / 100 : undefined; };
+  const eachInMeters = (texts: Record<number, string>, min?: number) => Object.fromEntries(Object.entries(texts).map(([z, t]) => [z, inMeters(t, min)]));
   const unit = units === 'imperial' ? 'ft' : 'm';
 
   const create = async () => {
@@ -90,7 +95,7 @@ export const FloorPlanDialog: React.FC<Props> = ({ plan: editing, onClose }) => 
     if (!editing) return;
     setBusy(true);
     try {
-      await editFloorPlan(editing, { name, type, labels, storyM: inMeters(story), heights: Object.fromEntries(Object.entries(heights).map(([z, t]) => [z, inMeters(t)])) });
+      await editFloorPlan(editing, { name, type, labels, storyM: inMeters(story), heights: eachInMeters(heights), slabs: eachInMeters(slabs, 0) });
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -102,6 +107,7 @@ export const FloorPlanDialog: React.FC<Props> = ({ plan: editing, onClose }) => 
     if (!name.trim()) { setError('A name is required'); return; }
     if (/[@/\\]/.test(name)) { setError('A name can\'t hold @, / or \\'); return; }
     if (editing && [story, ...Object.values(heights)].some((t) => typed(t) === null)) { setError('A height must be a number more than 0'); return; }
+    if (editing && Object.values(slabs).some((t) => typed(t, 0) === null)) { setError('A floor thickness must be a number, 0 or more'); return; }
     if (editing) { void save(); return; }
     if (!(width >= 1 && height >= 1)) { setError('The size must be at least 1 × 1'); return; }
     // The new plan's level 0 opens in place of the open map
@@ -173,7 +179,12 @@ export const FloorPlanDialog: React.FC<Props> = ({ plan: editing, onClose }) => 
         )}
         {editing && existing && existing.levels.length > 0 && (
           <div style={{ marginBottom: 10 }}>
-            <div style={{ color: '#aaa', fontSize: 12, marginBottom: 4 }}>Levels: a label, and a height if it isn't the story height</div>
+            <div className="dialog-row plan-levels-head">
+              <label>Levels</label>
+              <span>Label</span>
+              <span title="From this level's floor to the next one's. Blank: the story height">Height ({unit})</span>
+              <span title="The thickness of this level's floor, which the level below's height includes. Blank: the world set's">Floor ({unit})</span>
+            </div>
             {[...existing.levels].reverse().map((l) => (
               <div className="dialog-row" key={l.z}>
                 <label>{levelTitle({ z: l.z })}</label>
@@ -182,7 +193,9 @@ export const FloorPlanDialog: React.FC<Props> = ({ plan: editing, onClose }) => 
                 <input type="text" value={heights[l.z] ?? ''} aria-label={`Height of level ${l.z}`} style={{ width: 64 }}
                   placeholder={_meters(typed(story) || DEFAULT_STORY_CM, units)} title="From this level's floor to the next one's. Blank: the story height. The levels beyond it move to match"
                   onChange={(e) => setHeights({ ...heights, [l.z]: e.target.value })} />
-                {unit}
+                <input type="text" value={slabs[l.z] ?? ''} aria-label={`Floor thickness of level ${l.z}`} style={{ width: 64 }}
+                  placeholder={_meters(usualSlabCm(activeWorldSet?.floorSlabM), units)} title="The thickness of this level's floor: it takes this much off the headroom of the level below. Blank: the world set's"
+                  onChange={(e) => setSlabs({ ...slabs, [l.z]: e.target.value })} />
               </div>
             ))}
           </div>
